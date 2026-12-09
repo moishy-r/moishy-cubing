@@ -101,8 +101,10 @@ dependencies don't resolve. The Release workflow's `all` publishes in exactly th
 Then merge to `main` and either push a tag `<pkg>-v<version>` or run the **Release** workflow from
 the Actions tab (choose a package, or `all`). **Don't publish by hand** — JSR and npm both
 authenticate the workflow over OIDC, there are no tokens, and a manual publish burns the version
-number for the automated path. Neither registry lets you republish a version, so a re-run after a
-partial failure needs a fresh bump; npm is a separate job gated on JSR for exactly that reason.
+number for the automated path. Neither registry lets you republish a version, so the workflow
+**skips any version a registry already has** — `all` is safe when only some packages were bumped,
+and a partial failure is fixed by re-running, not by bumping again. The catch: a package you changed
+but forgot to bump is skipped silently. Check the run summary, which lists published vs skipped.
 
 Both registries attach Sigstore provenance automatically — no flag. Don't be misled by JSR's API
 reporting `rekorLogId: null` and `hasProvenance: false`: the attestation is real and in the public

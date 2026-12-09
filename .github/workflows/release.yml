@@ -10,6 +10,13 @@ name: Release
 #      publishes every package in dependency order at whatever version its
 #      deno.json declares. `all` is the one to use for a coordinated release.
 #
+# A version a registry already has is skipped, not an error, so `all` works when
+# only some packages were bumped. Neither registry allows republishing, so the
+# skip loses nothing -- and it is what lets you simply re-run after a partial
+# failure. The flip side: forgetting to bump a package you changed is silent
+# here (the run is green, the change is not published). The run's summary lists
+# what was published and what was skipped; read it.
+#
 # JSR and npm are separate jobs on purpose. npm runs only after JSR succeeds, so a
 # problem on the npm side leaves a completed JSR release rather than a half-done
 # one, and you can re-run just the failed job.
@@ -118,9 +125,20 @@ jobs:
         run: |
           set -euo pipefail
           for pkg in ${{ needs.targets.outputs.packages }}; do
-            echo "::group::jsr publish $pkg"
+            NAME=$(deno eval "console.log(JSON.parse(Deno.readTextFileSync('packages/$pkg/deno.json')).name)")
+            VERSION=$(deno eval "console.log(JSON.parse(Deno.readTextFileSync('packages/$pkg/deno.json')).version)")
+            # Skip only on a positive answer. If the lookup itself fails, publish
+            # anyway and let the registry decide -- never skip on a guess.
+            if curl -fsS "https://jsr.io/$NAME/meta.json" \
+                | jq -e --arg v "$VERSION" '.versions | has($v)' > /dev/null 2>&1; then
+              echo "::notice::jsr: $NAME@$VERSION already published, skipping"
+              echo "- JSR: skipped $NAME@$VERSION (already published)" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            echo "::group::jsr publish $NAME@$VERSION"
             (cd "packages/$pkg" && deno publish --min-dep-age=0)
             echo "::endgroup::"
+            echo "- JSR: published $NAME@$VERSION" >> "$GITHUB_STEP_SUMMARY"
           done
 
   npm:
@@ -156,8 +174,17 @@ jobs:
         run: |
           set -euo pipefail
           for pkg in ${{ needs.targets.outputs.packages }}; do
+            NAME=$(deno eval "console.log(JSON.parse(Deno.readTextFileSync('packages/$pkg/deno.json')).name)")
             VERSION=$(deno eval "console.log(JSON.parse(Deno.readTextFileSync('packages/$pkg/deno.json')).version)")
-            echo "::group::npm publish $pkg@$VERSION"
+            # `npm view` exits non-zero both for "no such version" and for a
+            # network error, so match its output instead: skip only when the
+            # registry positively reports this exact version.
+            if [ "$(npm view "$NAME@$VERSION" version 2>/dev/null || true)" = "$VERSION" ]; then
+              echo "::notice::npm: $NAME@$VERSION already published, skipping"
+              echo "- npm: skipped $NAME@$VERSION (already published)" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            echo "::group::npm publish $NAME@$VERSION"
             (
               cd "packages/$pkg"
               # See the matching --min-dep-age note on the JSR publish step
@@ -170,4 +197,5 @@ jobs:
               npm publish --access public
             )
             echo "::endgroup::"
+            echo "- npm: published $NAME@$VERSION" >> "$GITHUB_STEP_SUMMARY"
           done
