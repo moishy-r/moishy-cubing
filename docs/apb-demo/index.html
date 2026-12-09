@@ -306,12 +306,14 @@
     });
     global.append(el("div", { class: "field" }, el("label", {}, "Color neutrality"), cnSel, cnCustom));
 
-    // Move cost model (createDefaultMoveCostModel options)
+    // Move cost model: the method's own (recommended — trangium's algSpeed), or a
+    // createDefaultMoveCostModel MCC variant.
     const mccMode = el(
       "select",
       { id: "mccMode" },
-      el("option", { value: "2H" }, "Two-handed (2H)"),
-      el("option", { value: "OH" }, "One-handed (OH)"),
+      el("option", { value: "recommended" }, "Recommended (algSpeed)"),
+      el("option", { value: "2H" }, "MCC two-handed (2H)"),
+      el("option", { value: "OH" }, "MCC one-handed (OH)"),
     );
     const mccHand = el(
       "select",
@@ -574,7 +576,7 @@
     function applyRecommended() {
       cnSel.value = "recommended";
       cnCustom.style.display = "none";
-      mccMode.value = "2H";
+      mccMode.value = "recommended";
       handWrap.style.display = "none";
       laDepth.value = String(REC_LA.depth ?? 1);
       laScopeMode.value = REC_LA.scope ? "restrict" : "all";
@@ -617,7 +619,9 @@
 
       // moveCostModel is built in the worker: it is an object with a `cost`
       // method, and structured clone drops functions. Send the description.
-      const mcc = mccMode.value === "OH" ? { mode: "OH", handedness: mccHand.value } : { mode: "2H" };
+      const mcc = mccMode.value === "OH"
+        ? { mode: "OH", handedness: mccHand.value }
+        : { mode: mccMode.value };
 
       // lookahead
       const depth = Number(laDepth.value) || 0;

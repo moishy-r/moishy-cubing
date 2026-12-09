@@ -81,6 +81,7 @@ import {
   type AlgorithmicPhase,
   applyMoves,
   axisCanonical,
+  createAlgSpeedCostModel,
   type CubeState,
   eoSignature,
   fallThrough,
@@ -494,7 +495,7 @@ const zblsExtra = {
 // point where the last pair is set up on top and a WV/SV case is recognized (no
 // hand-placed `checkpoints` needed — not every LXS case has a WV/SV form, and
 // annotating each alg would be error-prone); the runner races each such splice
-// against the normal LXS->ZBLL finish by MCC. This works across methods (e.g. the
+// against the normal LXS->ZBLL finish by cost. This works across methods (e.g. the
 // last F2L pair in CFOP). WV/SV recognize on last-layer orientation + the last-
 // pair setup (geometry.ts `wvSvSignature`) — the sets' default full-facelet
 // signature pinned the LL permutation PLL leaves, so it never matched a live
@@ -570,6 +571,12 @@ const backSlotEoLxs: Replacement = {
  * (disabled) and produce no candidate until then. Recommended defaults ship
  * Lookahead on (depth 1) across every adjacent core-Step pair plus the
  * intra-strategy `ocll->pll` / `eodr->ls` / `frPair->eoBackSlot->lxsBackSlot` pairs.
+ *
+ * **Costed by trangium's algSpeed** (`createAlgSpeedCostModel`), the same model CFOP uses:
+ * every alg choice and every search *result* is priced as a whole sequence by a finger
+ * simulation rather than by summing per-move MCC. The block searches keep their own
+ * move-count model (OnionHoney parity), and every search still expands on MCC — algSpeed
+ * cannot price a move in isolation — so a search is MCC-optimal and then re-priced.
  */
 export const apbDefinition: MethodDefinition = {
   id: "apb",
@@ -578,6 +585,7 @@ export const apbDefinition: MethodDefinition = {
   replacements: [ocllPll, collEpll, eoPair, eodrLs, backSlotEoLxs],
   extras: [ollExtra, zblsExtra, winterSummerVariation],
   recommendedSettings: {
+    moveCostModel: createAlgSpeedCostModel(),
     colorNeutrality: DUAL_CN_BOTTOM,
     lookahead: {
       depth: 1,

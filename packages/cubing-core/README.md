@@ -56,7 +56,19 @@ const oneHanded = createDefaultMoveCostModel({ mode: "OH", handedness: "left" })
 scoreAlg(parseAlg("R U R' U'"), twoHanded); // 3.60
 ```
 
-Any object with `cost(move, context)` works, so you can model your own hands. A block-building
+Any object with `cost(move, context)` works, so you can model your own hands.
+
+Some costs only make sense for a whole sequence. `createAlgSpeedCostModel()` prices every finished
+segment with `algSpeed` — a port of trangium's BatchSolver finger simulation, plus a 1.0 premium per
+`u` turn — through the model's optional `sequenceCost`; searches still expand on per-move MCC and
+have their results re-priced. Both shipped methods (`@moishy/apb`, `@moishy/cfop`) recommend it.
+
+````ts
+import { algSpeed, createAlgSpeedCostModel } from "@moishy/cubing-core";
+
+algSpeed("F' U2 F U F' U' F"); // 11.6
+algSpeed("y' R' U2 R U R' U' R"); // 10.4 — the rotation and R moves win, as they should
+``` A block-building
 variant (`createBlockCostModel`) is also exported — move-count-dominant and wide-averse, for the
 phases where blockbuilders care about turn count rather than smoothness.
 
@@ -76,7 +88,7 @@ const result = searchAStar({
 });
 result.moves; // cheapest sequence found
 result.nodesVisited;
-```
+````
 
 `search` (IDA*) and `searchAStar` (A*, best when you have a strong pruning table) both return the
 cost-optimal solution. `searchAStarMany` returns a _pool_ of distinct near-optimal solutions, which

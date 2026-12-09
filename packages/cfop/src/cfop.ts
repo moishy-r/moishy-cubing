@@ -28,6 +28,7 @@
 
 import {
   type BoundaryTrigger,
+  createAlgSpeedCostModel,
   createDefaultMoveCostModel,
   type Extra,
   type MethodDefinition,
@@ -36,6 +37,7 @@ import {
 } from "@moishy/cubing-core";
 import { advancedF2lBySlot } from "@moishy/algsets/advanced-f2l";
 import { f2lBySlot } from "@moishy/algsets/f2l";
+import { generatedF2lBySlot } from "@moishy/algsets/generated-f2l";
 import { oll as ollSet } from "@moishy/algsets/oll";
 import { pll as pllSet } from "@moishy/algsets/pll";
 import {
@@ -59,9 +61,19 @@ import { zbll as zbllSet } from "@moishy/algsets/zbll";
 import { sv as svSet } from "@moishy/algsets/sv";
 import { wv as wvSet } from "@moishy/algsets/wv";
 
-// The solve-global cost model, named so the cross can be built against the same one
-// everything else is scored by.
+// Two cost models, deliberately.
+//
+// Everything after the cross — every alg choice, the F2L pair order, the stuck-pair setups'
+// results — is priced by trangium's algSpeed (`SPEED`, the method's recommended
+// `moveCostModel`): a finger simulation that knows an `F'` straight after `R'` is an index
+// flick and an F-heavy insert is worse than a `y` and R moves, which MCC got backwards. It
+// only scores whole sequences, so the cross, a search, cannot run on it.
+//
+// The cross stays on MCC, searched and priced. So a solve's total cost is again a sum of two
+// units (see the cross note below). Nothing trades cross moves against later ones yet; an
+// X-cross would, and would have to settle the unit first.
 const MCC = createDefaultMoveCostModel();
+const SPEED = createAlgSpeedCostModel();
 
 // --- Step: cross -------------------------------------------------------------
 //
@@ -91,11 +103,12 @@ const cross: MethodDefinition["steps"][number] = {
 
 // --- Step: f2l ---------------------------------------------------------------
 //
-// Both sets are passed so their algs merge per pair position and compete on cost:
-// `advanced-f2l` covers pairs with a piece trapped in another slot, which the classic
-// 41 do not. Each step also carries a setup fallback for the mid-F2L tangles neither
-// set covers — see `@moishy/steps`' f2l module.
-const F2L_SETS = [f2lBySlot, advancedF2lBySlot];
+// All three sets merge per pair position and compete on cost: `advanced-f2l` covers pairs
+// with a piece trapped in another slot, which the classic 41 do not, and `generated-f2l`
+// covers every placement neither SpeedCubeDB set solves — and only those, so it never
+// displaces a SpeedCubeDB alg. Each step still carries a setup fallback, which with the
+// generated set loaded is rarely needed (10 setups in 20 solves before it, 1 after).
+const F2L_SETS = [f2lBySlot, advancedF2lBySlot, generatedF2lBySlot];
 const F2L_CASES = f2lSlotLookups(F2L_SETS);
 // 24 order strategies plus the greedy any-order one as a safety net; the race picks.
 const f2l = f2lOrderedStep(F2L_CASES, f2lLookup(F2L_SETS));
@@ -121,8 +134,8 @@ const pll = pllStep(pllSet);
  * ZBLS spends moves in F2L to save them in the last layer, so whether it wins is a real
  * cost question rather than something to decide in advance. Opt-in and off by default.
  *
- * **Measured: it does not pay for itself in CFOP, and `compete` correctly never fires
- * it.** Over 8 scrambles a ZBLS route exists on 4 and is cheaper on none — mean cost
+ * **Measured (under MCC, before the switch to algSpeed): it does not pay for itself in
+ * CFOP, and `compete` correctly never fired it.** Over 8 scrambles a ZBLS route exists on 4 and is cheaper on none — mean cost
  * 58.87 -> 68.31. The reason is structural rather than a wiring fault: ZBLS's payoff is
  * that OLL becomes one of the seven OCLL shapes, and full OLL was already about that
  * cheap, so the longer insert is not repaid. One scramble even got an OLL *skip* and was
@@ -250,6 +263,7 @@ export const cfopDefinition: MethodDefinition = {
   replacements: [f2lPseudo, zbls],
   extras: [zbll, collEpll, winterSummerVariation],
   recommendedSettings: {
+    moveCostModel: SPEED,
     colorNeutrality: DUAL_CN_BOTTOM,
     lookahead: {
       depth: 1,

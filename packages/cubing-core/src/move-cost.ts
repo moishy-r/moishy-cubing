@@ -49,6 +49,17 @@ export interface MoveCostContext {
  */
 export interface MoveCostModel {
   cost(move: Move, context: MoveCostContext): number;
+  /**
+   * Optional whole-segment price, for a model that cannot be expressed move by move
+   * (see {@link createAlgSpeedCostModel}, which simulates the hands across the whole
+   * sequence). When present, every place that prices a *finished* segment — an alg with
+   * its AUFs, a search result, {@link scoreAlg} — uses this instead of summing `cost`.
+   *
+   * `cost` is still required and still used by the search engines, which have to price
+   * one move at a time while they expand. A search phase's result is then re-priced with
+   * `sequenceCost`, so every candidate the runner compares is in the same unit.
+   */
+  sequenceCost?(moves: Move[], prevMove: Move | null): number;
 }
 
 export type MccMode = "2H" | "OH";
@@ -307,12 +318,14 @@ export function createBlockCostModel(): MoveCostModel {
 
 /**
  * Scores a move sequence in isolation with the given model: sums the per-move
- * cost threading `prevMove` from `null`. Rounded to 6 decimals to suppress
+ * cost threading `prevMove` from `null` (or, for a model with
+ * {@link MoveCostModel.sequenceCost}, prices it whole). Rounded to 6 decimals to suppress
  * floating-point noise in comparisons. For a live solve the pipeline runner
  * calls `model.cost` directly, threading `prevMove` across phase boundaries
  * instead of resetting to `null`.
  */
 export function scoreAlg(moves: Move[], model: MoveCostModel): number {
+  if (model.sequenceCost) return Math.round(model.sequenceCost(moves, null) * 1e6) / 1e6;
   let total = 0;
   let prev: Move | null = null;
   for (let i = 0; i < moves.length; i++) {

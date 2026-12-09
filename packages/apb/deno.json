@@ -1,11 +1,11 @@
 {
   "name": "@moishy/apb",
-  "version": "0.2.8",
+  "version": "0.3.0",
   "description": "A solver for the APB (Advanced Petrus Blocks) speedsolving method, producing human-executable solutions ranked by turning ergonomics.",
   "exports": "./mod.ts",
   "license": "MIT",
   "imports": {
-    "@moishy/cubing-core": "jsr:@moishy/cubing-core@^0.3.0",
+    "@moishy/cubing-core": "jsr:@moishy/cubing-core@^0.3.4",
     "@moishy/algsets": "jsr:@moishy/algsets@^0.3.3",
     "@moishy/steps": "jsr:@moishy/steps@^0.4.0"
   },
