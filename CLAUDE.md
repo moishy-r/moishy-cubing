@@ -152,7 +152,9 @@ a greedy any-order strategy, no estimate anywhere. Three things shape any such f
   Step minimises its own cost _plus_ the peek, so it will knowingly take a dearer region to leave a
   better next one. CFOP's F2L pool is measurably dearer than a greedy walk on the F2L span (27.06 vs
   26.70) and cheaper on the whole solve (54.11 vs 54.65). A test asserting the span fails for the
-  right reason.
+  right reason. But over a handful of scrambles the whole solve is decided by last-layer skips — two
+  PLL skips flipped a 10-scramble comparison — so a fixture test judges through the step the
+  lookahead sees (here OLL), and whole-solve claims are measured on 40+ scrambles.
 
 A cost-optimal search whose **goal is expensive** wants `useAStar: true`, not the IDA\* default.
 IDA\* re-expands its whole tree per cost threshold, and with real-valued MCC costs there are many

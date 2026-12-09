@@ -14,7 +14,12 @@
 // the method pipeline runner (step 6); `runPhase` is the primitive it builds on.
 
 import { applyMoves, type CubeState, homingRotation } from "./cube-state.ts";
-import { mergeAdjacentWithPrefixes, type Move, type MoveFamily } from "./notation.ts";
+import {
+  mergeAdjacent,
+  mergeAdjacentWithPrefixes,
+  type Move,
+  type MoveFamily,
+} from "./notation.ts";
 import { createDefaultMoveCostModel, type MoveCostModel } from "./move-cost.ts";
 import { search, searchAStar, searchAStarMany, searchMany } from "./search.ts";
 
@@ -284,8 +289,27 @@ export interface PhaseSegment {
   nodesVisited?: number;
 }
 
-/** Cost of a move sequence, threading `prevMove` in (continuous with the solve). */
+/**
+ * Cost of a move sequence, threading `prevMove` in (continuous with the solve).
+ *
+ * **A segment that opens on `prevMove`'s family is priced as the merge it becomes.**
+ * The finished solution cancels across step boundaries (`F` then `F` executes as `F2`,
+ * `F'` then `F` as nothing — see `SolveResult.solution`), so this segment's cost is what
+ * it adds to the merged sequence: the merged run minus the `prevMove` it absorbed. That
+ * can be negative — a full cancellation refunds a move the previous segment charged
+ * for — which is the point: it is what lets an alg or AUF that cancels into the move
+ * before it *win* its race, instead of an adjacency nobody would turn being free (a
+ * whole-sequence model like algSpeed sees no `prevMove` at all) or merely penalized.
+ */
 function segmentCost(moves: Move[], prevMove: Move | null, model: MoveCostModel): number {
+  if (prevMove !== null && moves.length > 0 && moves[0].family === prevMove.family) {
+    const merged = mergeAdjacent([prevMove, ...moves]);
+    return rawSegmentCost(merged, null, model) - rawSegmentCost([prevMove], null, model);
+  }
+  return rawSegmentCost(moves, prevMove, model);
+}
+
+function rawSegmentCost(moves: Move[], prevMove: Move | null, model: MoveCostModel): number {
   if (model.sequenceCost) return moves.length === 0 ? 0 : model.sequenceCost(moves, prevMove);
   let total = 0;
   let prev = prevMove;
@@ -423,12 +447,14 @@ function phaseBudget(
  * split they name (see {@link mergeAdjacentWithPrefixes}); a checkpoint that no
  * longer exists must not silently become a splice at the wrong index.
  *
- * Deliberately NOT applied across phase or step boundaries, though the same waste
- * occurs there (measured: 1 occurrence in 12 solves, against 2 within phases).
- * Merging there would change the intermediate state a segment ends on, so a step's
- * own goal would no longer hold at its own boundary — the per-step contract the
- * whole result object is built on. The cost model already charges overwork for the
- * adjacency, so the runner avoids it where it can choose to.
+ * Deliberately NOT applied across phase or step boundaries: merging there would
+ * change the intermediate state a segment ends on, so a step's own goal would no
+ * longer hold at its own boundary — the per-step contract the whole result object is
+ * built on. Those adjacencies are real, though (after the switch to algSpeed, which
+ * prices each segment from home grip, 8-13 of every 30 solves had one, ~40% of them an
+ * outright `F' F`), so they are handled in two other places: {@link segmentCost}
+ * prices a segment as the merge it becomes, and `Method` merges them in the finished
+ * `SolveResult.solution` while every segment keeps its own moves.
  */
 function assemble(
   parts: Move[][],

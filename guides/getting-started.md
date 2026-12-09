@@ -85,6 +85,11 @@ algorithm that make up `block223`), `startState`/`endState` snapshots, and `alte
 strategies that lost the race and what they would have cost. That last one is what makes the result
 useful for a trainer UI: you can show the road not taken.
 
+`solution` is the segments' moves joined the way you would turn them: where one step ends on the
+face the next begins with, the two merge (`F` then `F` is `F2`; `R'` then `R` is nothing). Each
+segment keeps its own unmerged moves, so it still ends exactly where its step's goal holds, and
+`solution.length` can be a move or two less than the segments' total.
+
 ### `cost` Is Not Move Count
 
 `cost` is the **MCC** (move-cost model) score: an ergonomic estimate of how hard the sequence is to
