@@ -834,7 +834,7 @@ Deno.test("compete replacement never worsens a solve; wins only when cheaper", a
   // (1) A scramble whose core path is genuinely best: enabling backSlotEoLxs must
   // NOT degrade it — compete equals pure-core (and keeps the core path). Before the
   // fix, compete forced a worse block223 and shipped a longer solution here.
-  const coreScr = "D' F2 L2 B2 F2 R' B2 R F2 L' F' L' B";
+  const coreScr = "D U2 R2 B' F' D2 L' U L D B2 U' F' L U' B2 U' D' R' F2";
   const [c1, k1] = [await withBS(coreScr), await pureCore(coreScr)];
   assert(c1.solved && k1.solved);
   assert(
@@ -851,8 +851,9 @@ Deno.test("compete replacement never worsens a solve; wins only when cheaper", a
   // seeded scrambles for one where enabling the replacement both fires it and lowers
   // total cost; the invariant in (1) is the part that must hold universally. Last
   // re-picked when the zbll/pll variant migration gave ZBLL its real alternatives
-  // back, which lowered the pure-core finish on the previous fixture.
-  const winScr = "D2 R' U' B' F2 L' D' F' R U L' D' U L F2 D R' B' U2 B";
+  // back, which lowered the pure-core finish on the previous fixture; and again (both
+  // fixtures) when APB moved from MCC to algSpeed costing.
+  const winScr = "F' D' L' D R' F' R L2 U2 F' U2 L2 D L' F2 U' R' F' L2 U2";
   const [c2, k2] = [await withBS(winScr), await pureCore(winScr)];
   assert(c2.solved && k2.solved);
   assert(picked(c2, "backSlotEoLxs"), "compete must pick backSlotEoLxs when it wins overall");
@@ -984,11 +985,12 @@ Deno.test("force-mode eodrLs fires on real solves and verifies", async () => {
 // Regression: forced zbls extra fires + verifies. These scrambles leave DR
 // solved right after brPair, satisfying zbls's boundary trigger. Guards the
 // zblsSignature projection + de-rotation (the old full-facelet signature never
-// matched a live state).
+// matched a live state). Coupled to which brPair alg the solve picks, so re-pick when
+// the costing changes (last: the move from MCC to algSpeed).
 Deno.test("force-mode zbls extra fires on triggering solves and verifies", async () => {
   const scrambles = [
-    "D F2 L U' B' F2 R D L2 R L D2 L2 U2 B' U L' R2 L' F2",
-    "B L U' D' F2 B' F' D2 L' D L' U' F U2 B R D2 L2 U F'",
+    "U2 R U B2 U2 F' B' D2 B' D' R2 L D' F' D B U' F2 D' F'",
+    "D F D B2 R L' U D2 B R' B F2 D' U' L' D' F D L' U",
   ];
   for (const scramble of scrambles) {
     const r = await apb.solve(scramble, {

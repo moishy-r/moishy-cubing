@@ -103,6 +103,11 @@ export interface MethodDefaults {
   lookahead?: LookaheadOptions;
   /** Recommended color-neutrality (orientation set raced through the first step). */
   colorNeutrality?: ColorNeutrality;
+  /**
+   * The method's own move cost model, used when the caller passes none. A phase that
+   * sets its own `costModel` (a cross or block search ranked on its own terms) keeps it.
+   */
+  moveCostModel?: MoveCostModel;
 }
 
 /** Everything needed to describe a method. */
@@ -175,7 +180,10 @@ export interface ReplacementOptions {
 
 /** Per-solve settings (all optional; sensible defaults applied). */
 export interface SolverSettings {
-  /** MCC cost model. Defaults to the library's built-in 2H model. */
+  /**
+   * MCC cost model. Defaults to the method's `recommendedSettings.moveCostModel`, then
+   * to the library's built-in 2H model.
+   */
   moveCostModel?: MoveCostModel;
   /** Color neutrality. Defaults to `"fixed"`. */
   colorNeutrality?: ColorNeutrality;
@@ -301,6 +309,7 @@ interface RunCtx {
 
 /** MCC cost of a move sequence, threading `prevMove` in. */
 function costOf(moves: Move[], prevMove: Move | null, model: MoveCostModel): number {
+  if (model.sequenceCost) return moves.length === 0 ? 0 : model.sequenceCost(moves, prevMove);
   let total = 0;
   let prev = prevMove;
   for (let i = 0; i < moves.length; i++) {
@@ -888,7 +897,7 @@ export class Method {
       lookahead.depth > 0 && (scopeSet === null || scopeSet.has(`${fromId}>${toId}`));
 
     return {
-      costModel: settings.moveCostModel ?? createDefaultMoveCostModel(),
+      costModel: settings.moveCostModel ?? rec.moveCostModel ?? createDefaultMoveCostModel(),
       def,
       stepIndex,
       regionAlts,

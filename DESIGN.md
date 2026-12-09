@@ -343,6 +343,7 @@ Pluggable, not hardcoded:
 ```ts
 interface MoveCostModel {
   cost(move: Move, context: { prevMove: Move | null; index: number }): number;
+  sequenceCost?(moves: Move[], prevMove: Move | null): number; // optional, whole-segment
 }
 ```
 
@@ -351,7 +352,17 @@ moves are cheap, opposite-hand transitions aren't) so that a real OH-aware model
 just a flat per-move-type lookup table. A flat table (à la Trangium's BatchSolver ESQ format:
 exact-move -> move-family -> turn-amount -> default fallback) is a trivial special case of this
 interface, not a separate mechanism. Solver settings accept `moveCostModel?: MoveCostModel`,
-defaulting to the library's built-in model - anyone can supply their own instead.
+defaulting to the method's `recommendedSettings.moveCostModel` and then to the library's built-in
+model - anyone can supply their own instead.
+
+**Whole-sequence models.** Some costs cannot be split per move. `createAlgSpeedCostModel` wraps
+trangium's algSpeed (a port of BatchSolver's finger simulation: wrist positions, which finger made
+each flick, regrip search), where a move's cost depends on the whole sequence before it. Such a
+model implements `sequenceCost`, and every place that prices a _finished_ segment - an alg with its
+AUFs, a search result - uses it instead of summing `cost`. Searches still expand on `cost` (the
+per-move proxy, MCC by default) and their results are re-priced whole, so a search is optimal for
+the proxy, not for algSpeed. Each segment is scored from a fresh grip. Both shipped methods
+recommend this model; CFOP's cross and APB's blocks keep their own phase-level models.
 
 **Default model**: port of `reference/mcc.ts` (kept in the repo verbatim as the source of truth for
 the port - do not treat it as scratch/throwaway). That file already decomposes cleanly into this

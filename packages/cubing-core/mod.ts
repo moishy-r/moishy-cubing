@@ -28,7 +28,7 @@
  * @module
  */
 
-export const VERSION = "0.3.3";
+export const VERSION = "0.3.4";
 
 export {
   formatAlg,
@@ -94,6 +94,14 @@ export {
   type OhHandedness,
   scoreAlg,
 } from "./src/move-cost.ts";
+
+// trangium's finger-simulation scorer, and a cost model that prices segments with it.
+export {
+  algSpeed,
+  type AlgSpeedCostOptions,
+  type AlgSpeedOptions,
+  createAlgSpeedCostModel,
+} from "./src/alg-speed.ts";
 
 export {
   search,

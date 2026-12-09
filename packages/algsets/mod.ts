@@ -9,8 +9,8 @@
  * This entrypoint ships the authoring and validation machinery. The data lives
  * behind subpath exports so consumers import only what they need:
  * `@moishy/algsets/zbll`, `/pll`, `/oll`, `/dfdb`, `/f2l`, and a dozen more (see
- * the package README for the full list). A few subpaths export several sets: `/f2l`
- * and `/advanced-f2l` each ship one `AlgSet` per F2L slot, since a case's recognition
+ * the package README for the full list). A few subpaths export several sets: `/f2l`,
+ * `/advanced-f2l` and `/generated-f2l` each ship one `AlgSet` per F2L slot, since a case's recognition
  * state is slot-specific.
  *
  * ```ts
@@ -24,7 +24,7 @@
  * @module
  */
 
-export const VERSION = "0.3.3";
+export const VERSION = "0.3.4";
 
 export {
   type AlgCaseInput,

@@ -286,6 +286,7 @@ export interface PhaseSegment {
 
 /** Cost of a move sequence, threading `prevMove` in (continuous with the solve). */
 function segmentCost(moves: Move[], prevMove: Move | null, model: MoveCostModel): number {
+  if (model.sequenceCost) return moves.length === 0 ? 0 : model.sequenceCost(moves, prevMove);
   let total = 0;
   let prev = prevMove;
   for (let i = 0; i < moves.length; i++) {
@@ -502,7 +503,11 @@ export function runPhase(
     const moves = homeMoves.length > 0 ? [...homeMoves, ...result.moves] : result.moves;
     // result.cost is threaded from innerPrev (the last homing move); prefix the
     // homing rotations' own cost, threaded from the external prevMove.
-    const cost = homeMoves.length > 0
+    // A whole-sequence model searched on its per-move proxy; re-price the result
+    // whole so it compares in the same unit as every algorithmic candidate.
+    const cost = costModel.sequenceCost
+      ? segmentCost(moves, prevMove, costModel)
+      : homeMoves.length > 0
       ? segmentCost(homeMoves, prevMove, costModel) + result.cost
       : result.cost;
     return {
