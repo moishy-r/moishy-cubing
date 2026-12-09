@@ -597,7 +597,10 @@ Deno.test("a force replacement that cannot solve its region throws, never falls 
 Deno.test("a compete unit that wins its region but loses the solve is not used", async () => {
   const SCRAMBLE = "U R F R' F'";
   const viaCore = st("U"); // core "a" lands here; "b" finishes in one move
-  const viaRepl = st("U R F R' F' R"); // replacement lands here; "b" needs six
+  // Replacement lands here; "b" needs ten. Its alg opens on `R'`, which cancels the
+  // replacement's `R` at the boundary, so it is padded with `D U D' U'` (the identity, no
+  // same-family neighbours) to stay genuinely dearer after that merge.
+  const viaRepl = st("U R F R' F' R");
 
   const method = new Method({
     id: "demo",
@@ -620,7 +623,7 @@ Deno.test("a compete unit that wins its region but loses the solve is not used",
             { state: viaCore, case: { id: "cheap", algs: [{ moves: parseAlg("U'") }] } },
             {
               state: viaRepl,
-              case: { id: "dear", algs: [{ moves: parseAlg("R' F R F' R' U'") }] },
+              case: { id: "dear", algs: [{ moves: parseAlg("R' F R F' R' U' D U D' U'") }] },
             },
           ])],
         }],
@@ -707,4 +710,44 @@ Deno.test("a compete unit that improves the solve is still used", async () => {
     competed.segments.some((s) => s.unitId === "short"),
     "compete declined a unit that improves the solve",
   );
+});
+
+// Two steps meeting on the same face: step A's only route ends in `F`, step B's opens
+// with `F'`. A human turns neither. The finished solution must cancel them, while each
+// segment keeps its own moves so its step's goal still holds at its own boundary, and
+// B's cost must refund the `F` that A charged for, so `cost` describes what is executed.
+Deno.test("moves that meet at a step boundary cancel in the solution, not in the segments", async () => {
+  const afterA = st("F"); // A takes the scramble `R` to `F`; B takes `F` to solved
+  const method = new Method({
+    id: "demo",
+    steps: [
+      {
+        id: "a",
+        strategies: [{
+          id: "a",
+          phases: [algPhase("a", eq(afterA), [{
+            state: st("R"),
+            case: { id: "a", algs: [{ moves: parseAlg("R' F") }] },
+          }])],
+        }],
+      },
+      {
+        id: "b",
+        strategies: [{
+          id: "b",
+          phases: [algPhase("b", isSolved, [{
+            state: afterA,
+            case: { id: "b", algs: [{ moves: parseAlg("F'") }] },
+          }])],
+        }],
+      },
+    ],
+  });
+  const r = await method.solve("R");
+  assert(r.solved);
+  assertEquals(formatAlg(r.segments[0].moves), "R' F");
+  assertEquals(formatAlg(r.segments[1].moves), "F'");
+  assert(statesEqual(applyMoves(st("R"), r.segments[0].moves), afterA), "A's goal holds at A");
+  assertEquals(r.solutionString, "R'");
+  assert(r.segments[1].cost < 0, `B should refund A's F, got ${r.segments[1].cost}`);
 });

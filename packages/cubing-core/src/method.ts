@@ -18,7 +18,7 @@
 //     *continuation*, not just the locally cheapest.
 
 import { applyMoves, type CubeState, isSolved, solvedCube } from "./cube-state.ts";
-import { formatAlg, invert, type Move, parseAlg } from "./notation.ts";
+import { formatAlg, invert, mergeAdjacent, type Move, parseAlg } from "./notation.ts";
 import { createDefaultMoveCostModel, type MoveCostModel } from "./move-cost.ts";
 import {
   type Phase,
@@ -243,6 +243,14 @@ export interface SolveResult {
   scramble: string;
   /** Free pre-rotation chosen for color neutrality (not part of the solution cost). */
   orientation: Move[];
+  /**
+   * The moves to execute: every segment's moves in order, with same-family moves that
+   * meet at a step boundary merged (`F` then `F` is `F2`; `F'` then `F` is nothing), as
+   * a human executing the solve would. So `solution.length` can be less than the sum of
+   * the segments' lengths; each segment keeps its own unmerged moves, so its step's goal
+   * still holds at its own boundary. Segment costs already price those merges, so
+   * `cost` describes this sequence.
+   */
   solution: Move[];
   solutionString: string;
   cost: number;
@@ -978,7 +986,7 @@ export class Method {
     finalState: CubeState,
     solved: boolean,
   ): SolveResult {
-    const solution = segments.flatMap((s) => s.moves);
+    const solution = mergeAdjacent(segments.flatMap((s) => s.moves));
     return {
       scramble,
       orientation,

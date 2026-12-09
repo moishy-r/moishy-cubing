@@ -715,6 +715,42 @@ Deno.test("dual-CN solves verify as solved even in a rotated final frame", async
   );
 });
 
+// Moves that meet at a step boundary are merged in the finished solution (`R2` then `R`
+// is `R'`), as a human executes them, while each segment keeps its own moves. Before this,
+// 13 of 30 APB solves carried such a pair, ~40% of them outright inverses.
+Deno.test("no APB solution has two moves of the same family in a row", async () => {
+  let s = 4242;
+  const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const faces = ["U", "D", "R", "L", "F", "B"], sufs = ["", "'", "2"];
+  let merged = 0;
+  for (let n = 0; n < 12; n++) {
+    const toks: string[] = [];
+    let last = -1;
+    while (toks.length < 20) {
+      const f = Math.floor(rnd() * 6);
+      if (f === last) continue;
+      last = f;
+      toks.push(faces[f] + sufs[Math.floor(rnd() * 3)]);
+    }
+    const scramble = toks.join(" ");
+    const r = await apb.solve(scramble);
+    assert(r.solved, scramble);
+    const asHeld = applyMoves(applyMoves(solvedCube(), parseAlg(scramble)), [
+      ...r.orientation,
+      ...r.solution,
+    ]);
+    assert(isSolved(asHeld), `merged solution must still solve "${scramble}"`);
+    if (r.solution.length < r.segments.reduce((a, g) => a + g.moves.length, 0)) merged++;
+    for (let i = 1; i < r.solution.length; i++) {
+      assert(
+        r.solution[i - 1].family !== r.solution[i].family,
+        `adjacent same-family moves at ${i} in "${r.solutionString}" for "${scramble}"`,
+      );
+    }
+  }
+  assert(merged > 0, "no solve merged anything at a step boundary");
+});
+
 // Req: an alg that contains a whole-cube rotation is EXECUTED verbatim — never
 // rewritten into other moves.
 //

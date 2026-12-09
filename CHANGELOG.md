@@ -10,6 +10,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Changed
 
+- **`@moishy/cubing-core`: moves that meet at a step boundary now cancel, and are priced as
+  cancelling.** `SolveResult.solution` merges same-family moves where one segment ends and the next
+  begins — `F` then `F` is `F2`, `R'` then `R` is nothing — as a person executes them. Each segment
+  keeps its own unmerged moves, so a step's goal still holds at its own boundary and
+  `solution.length` can be less than the segments' total. Pricing follows: a segment whose first
+  move shares the previous move's family is costed as what it adds to the merged sequence, which is
+  negative when it fully cancels, so an alg or AUF that cancels into the step before can win its
+  race. Since the switch to algSpeed, which prices each segment from home grip and ignores
+  `prevMove`, nothing had penalised these pairs: 8 of 30 CFOP, 11 of 30 ZB and 13 of 30 APB solves
+  carried one, about 40% of them an outright inverse. Now none do. Over 40 seeded scrambles, CFOP
+  52.2 → 51.3 moves (better on 19, worse on 3) and APB 41.0 → 39.9 (better on 16, worse on 5);
+  CFOP's F2L order pool now beats a greedy walk on the whole solve by 0.91 rather than 0.35. The
+  CFOP test of that pool now judges through OLL, since on its ten fixture scrambles two PLL skips
+  decide the whole-solve total.
+
 - **`@moishy/cfop@0.5.0` and `@moishy/apb@0.3.0` now rank by trangium's algSpeed, not MCC.** Both
   methods set `recommendedSettings.moveCostModel` to the new `createAlgSpeedCostModel()`, so every
   alg choice, F2L pair order and search result is priced by a finger simulation instead of summed
