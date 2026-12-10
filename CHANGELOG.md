@@ -1,12 +1,14 @@
 # Changelog
 
-All four packages version independently but are released together when a change spans them, so this
+All five packages version independently but are released together when a change spans them, so this
 is one file. Each entry lists the versions it shipped as.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are
 [semver](https://semver.org/) — on a `0.x` line, a **minor** bump is the breaking one.
 
 ## Unreleased
+
+## 2026-12-10 — `cubing-core@0.3.5` · `steps@0.4.1`
 
 ### Changed
 
@@ -24,6 +26,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
   CFOP's F2L order pool now beats a greedy walk on the whole solve by 0.91 rather than 0.35. The
   CFOP test of that pool now judges through OLL, since on its ten fixture scrambles two PLL skips
   decide the whole-solve total.
+
+### Fixed
+
+- **`@moishy/steps`: its `@moishy/cubing-core` range was `^0.3.0`, which admits a version without
+  what it imports.** `steps` uses `aufOptions` and `regionSolvedUpToD`, which first shipped in
+  `cubing-core@0.3.3`; the range is now `^0.3.3`. JSR checks subpath imports against a range's floor
+  but not named exports, so nothing caught it at publish time.
+
+## Through 2026-12-09 — `cubing-core@0.3.4` · `algsets@0.3.4` · `steps@0.4.0` · `apb@0.3.0` · `cfop@0.5.0`
+
+These shipped over several releases after `2026-08-02` and were logged together; each entry names
+the package it applies to.
+
+### Changed
 
 - **`@moishy/cfop@0.5.0` and `@moishy/apb@0.3.0` now rank by trangium's algSpeed, not MCC.** Both
   methods set `recommendedSettings.moveCostModel` to the new `createAlgSpeedCostModel()`, so every
