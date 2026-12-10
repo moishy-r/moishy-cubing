@@ -1,10 +1,11 @@
 /**
  * A solver for the CFOP method (Cross, F2L, OLL, PLL).
  *
- * Wires the cross, four interchangeable F2L pair steps, OLL and PLL as core steps,
- * plus the opt-in two-look last-layer replacements (OCLL+PLL, COLL+EPLL), on top of
- * `@moishy/cubing-core`, the shared steps in `@moishy/steps` and the case data in
- * `@moishy/algsets`.
+ * Wires the cross, F2L (one step whose strategies are the pair orders), OLL and PLL
+ * as core steps, plus opt-in ZBLS, ZBLL, COLL+EPLL, Winter/Summer Variation and
+ * pseudo-slotting, on top of `@moishy/cubing-core`, the shared steps in
+ * `@moishy/steps` and the case data in `@moishy/algsets`. Solutions are ranked by
+ * trangium's algSpeed, the cross included.
  *
  * ```ts
  * import { cfop } from "@moishy/cfop";
@@ -17,9 +18,7 @@
  * Unlike APB, this method uses rotations: its F2L data contains them and they are
  * executed as written, with the frame an alg leaves carried into the next step.
  *
- * Pre-1.0. The four F2L steps are interchangeable — each solves whichever pair is
- * cheapest — which is also what will let an X-cross replace only the cross step, and
- * a last-slot variant replace only `f2l4`. Neither is wired yet; see src/cfop.ts.
+ * Pre-1.0. Not here yet: X-cross and two-look OLL; see src/cfop.ts.
  *
  * @module
  */

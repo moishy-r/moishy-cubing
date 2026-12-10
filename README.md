@@ -14,12 +14,12 @@ import { apb } from "@moishy/apb";
 
 const res = await apb.solve("R U2 F' L D B2 R' U F2 D' L2 B R2 U' F D2 B' L U2 R'");
 
-console.log(res.solutionString); // r2 U R2 U F B2 M' D' U r U2 R' U f R' f' ...
-console.log(res.solved, res.solution.length, res.cost); // true 44 46.45
+console.log(res.solutionString); // r2 U R2 U F B2 M' D' U M' R U' R' f' R' U' R U2 f ...
+console.log(res.solved, res.solution.length, res.cost); // true 40 45.33
 
 for (const seg of res.segments) {
   console.log(seg.unitId, seg.strategyId, seg.moves.length);
-  // block223 fbDfdb 10 · brPair brPair 6 · eo eo 5 · lxs lxs 8 · zbll zbll 15
+  // block223 fbDfdb 10 · brPair brPair 8 · eo eo 3 · lxs lxs 8 · zbll zbll 13
 }
 ```
 
@@ -28,9 +28,10 @@ for (const seg of res.segments) {
 - **Method-shaped, not god's-algorithm.** A solve is a pipeline of named steps (`block223` →
   `brPair` → `eo` → `lxs` → `zbll`), each solved by a _strategy_ — either a search or a lookup into
   a real algorithm set. The output is a solve you could learn from, with every step labeled.
-- **Ergonomics are the objective.** Solutions are ranked by a pluggable move-cost model (MCC), not
-  by move count, so a longer smooth solution can legitimately beat a shorter awkward one. Two-handed
-  and one-handed models ship in the box.
+- **Ergonomics are the objective.** Solutions are ranked by a pluggable move-cost model, not by move
+  count, so a longer smooth solution can legitimately beat a shorter awkward one. Both shipped
+  methods rank by trangium's algSpeed finger simulation; a per-move model (MCC, two-handed and
+  one-handed) drives the searches and can be used on its own.
 - **Every step races alternatives.** Multiple strategies per step, multiple algs per case, and
   optional _lookahead_ that picks the choice minimizing this step **plus** the next.
 - **Color neutrality is close to free.** Racing 8 (or 24) starting orientations costs only the first

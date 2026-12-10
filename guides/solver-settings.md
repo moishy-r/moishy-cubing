@@ -31,24 +31,37 @@ const res = await apb.solve(scramble, {
 
 ## Move Cost Model
 
-The objective function. Defaults to the built-in two-handed MCC model.
+The objective function. `MethodSettings` falls back to the built-in two-handed MCC model, but both
+shipped methods recommend `createAlgSpeedCostModel()` — trangium's algSpeed finger simulation plus
+1.0 per `u` turn — and that is what `apb.solve()` and `cfop.solve()` use unless you pass another.
+
+algSpeed scores a whole sequence at once, so searches can't expand on it: they run on the model's
+per-move `searchModel` (MCC by default) and their results are re-priced by algSpeed.
 
 ```ts
-import { createDefaultMoveCostModel } from "@moishy/cubing-core";
+import { createAlgSpeedCostModel, createDefaultMoveCostModel } from "@moishy/cubing-core";
 
-// One-handed, left hand
+// The previous ranking: per-move MCC throughout
+await apb.solve(scramble, { moveCostModel: createDefaultMoveCostModel() });
+
+// One-handed, left hand: MCC's OH mode (algSpeed has no one-handed mode)
 await apb.solve(scramble, {
   moveCostModel: createDefaultMoveCostModel({ mode: "OH", handedness: "left" }),
 });
+
+// algSpeed with its own tuning knobs, e.g. a different u-turn premium
+await apb.solve(scramble, { moveCostModel: createAlgSpeedCostModel({ uPremium: 0.5 }) });
 ```
 
-`mode` is `"2H"` (default) or `"OH"`. The model prices each move by base difficulty plus transition
+MCC's `mode` is `"2H"` (default) or `"OH"`. It prices each move by base difficulty plus transition
 penalties (regrips, awkward same-axis sequences). Any object with a `cost(move, context)` method
-works, so you can supply your own.
+works, so you can supply your own; give it an optional `sequenceCost(moves)` to price whole
+segments.
 
 Note that some steps deliberately override this: APB's block-building phases rank by _move count_
-(matching how blockbuilders think) while the last layer keeps ergonomic MCC. That's a property of
-the method, not something you set here.
+(matching how blockbuilders think). That's a property of the method, not something you set here —
+and it means an APB solve's `cost` adds move-count units for its blocks to ergonomic units for the
+rest. CFOP's is one unit throughout.
 
 ## Color Neutrality
 

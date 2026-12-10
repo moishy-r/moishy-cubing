@@ -4,7 +4,8 @@ The engine has no idea what APB is. A method is pure configuration: you describe
 the description to `Method`, and the runner does the racing, lookahead, color neutrality and scoring
 for you.
 
-`@moishy/apb` is the worked example — copying its shape is the recipe. This guide is the map.
+`@moishy/apb` and `@moishy/cfop` are the worked examples — copying their shape is the recipe. CFOP,
+built almost entirely from `@moishy/steps` parts, is the shorter read. This guide is the map.
 
 Before writing a search, check whether [`@moishy/steps`](../packages/steps) already has it. A Roux
 first block, a 2x2x2, a 2x2x3, a cross — those are the same searches whatever method calls them, and
@@ -27,19 +28,30 @@ A strategy is just an ordered list of phases. APB's `fbDfdb` is
 `[SearchPhase(Roux first block), AlgorithmicPhase(DF/DB pair)]` — search to build the block, then a
 lookup to finish it.
 
-```ts
-import { Method, type MethodDefinition } from "@moishy/cubing-core";
+CFOP's definition, lightly abridged from
+[`packages/cfop/src/cfop.ts`](../packages/cfop/src/cfop.ts):
 
-const myMethod: MethodDefinition = {
+```ts
+import { createAlgSpeedCostModel, Method, type MethodDefinition } from "@moishy/cubing-core";
+import { f2lLookup, f2lOrderedStep, ollStep, pllStep } from "@moishy/steps";
+
+const f2l = f2lOrderedStep(F2L_CASES, f2lLookup(F2L_SETS)); // one step, raced over pair orders
+const oll = ollStep(ollSet);
+const pll = pllStep(pllSet);
+
+export const cfopDefinition: MethodDefinition = {
   id: "cfop",
   label: "CFOP",
-  steps: [crossStep, f2lStep, ollStep, pllStep],
-  replacements: [],
-  extras: [],
-  recommendedSettings: { colorNeutrality: "fixed", lookahead: { depth: 1 } },
+  steps: [cross, f2l, oll, pll],
+  replacements: [f2lPseudo, zbls],
+  extras: [zbll, collEpll, winterSummerVariation],
+  recommendedSettings: {
+    moveCostModel: createAlgSpeedCostModel(),
+    lookahead: { depth: 1, scope: [["cross", "f2l"], ["f2l", "oll"], ["oll", "pll"]] },
+  },
 };
 
-export const cfop = new Method(myMethod);
+export const cfop = new Method(cfopDefinition);
 ```
 
 That's the whole integration surface. `Method` provides `.solve()`.
@@ -126,7 +138,8 @@ Pair and EO together instead of separately. In `compete` mode the runner solves 
 and keeps the cheaper, so it can never make a solve worse.
 
 An **Extra** is a conditional insertion at a step boundary or mid-algorithm, gated by a `trigger` —
-Winter Variation fires part-way through the last slot only when the case allows.
+CFOP's ZBLL fires at the `oll` boundary only when the last-layer edges are already oriented, and
+Winter Variation part-way through the last slot only when the case allows.
 
 ## Checklist
 
@@ -134,7 +147,7 @@ Winter Variation fires part-way through the last slot only when the case allows.
 2. Author or reuse algsets for the algorithmic steps; verify recognition is collision-free.
 3. Build pruning heuristics for the search steps.
 4. Assemble steps → strategies → phases into a `MethodDefinition`.
-5. Set `recommendedSettings` — color neutrality and lookahead scope.
+5. Set `recommendedSettings` — cost model, color neutrality and lookahead scope.
 6. Test end to end: apply the solution to the scramble and assert the cube is solved. Do it across
    many seeded scrambles, not one.
 
@@ -143,6 +156,8 @@ Winter Variation fires part-way through the last slot only when the case allows.
 | For                            | Read                                                                            |
 | ------------------------------ | ------------------------------------------------------------------------------- |
 | A full method definition       | [`packages/apb/src/apb.ts`](../packages/apb/src/apb.ts)                         |
+| A method that is mostly wiring | [`packages/cfop/src/cfop.ts`](../packages/cfop/src/cfop.ts)                     |
+| Ready-made steps (F2L, LL)     | [`packages/steps/mod.ts`](../packages/steps/mod.ts)                             |
 | Ready-made block searches      | [`packages/steps/src/blocks.ts`](../packages/steps/src/blocks.ts)               |
 | Block strategies to compose    | [`packages/steps/src/block223.ts`](../packages/steps/src/block223.ts)           |
 | Regions, goals, signatures     | [`packages/cubing-core/src/regions.ts`](../packages/cubing-core/src/regions.ts) |

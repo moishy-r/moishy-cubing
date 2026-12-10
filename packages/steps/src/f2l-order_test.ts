@@ -17,7 +17,7 @@ import {
   crossPlus,
   dCorrectionPhase,
   exactProgress,
-  f2lOrderReplacement,
+  insertOrderStrategies,
   insertSequencePhases,
   insertSequenceStrategy,
   pseudoProgress,
@@ -29,7 +29,7 @@ const cross = blockSearch("cross", CROSS, { maxDepth: 8 });
 const f2lSolved = regionSolved(F2L);
 
 // Six scrambles is enough to exercise the sequence end to end and stays fast; the wide
-// aggregate comparison against the greedy Steps lives in the cfop package.
+// aggregate comparison against a greedy walk lives in the cfop package.
 const SCRAMBLES = [
   "D2 F2 U2 R2 B2 D B2 U' L2 D' L2 F' R' U2 B U2 F' L' B2 R2",
   "B2 L2 D' B2 D2 R2 U B2 U2 R2 F2 L' U' F' L2 B U2 R' D' F2",
@@ -194,28 +194,23 @@ Deno.test("an insert-order strategy solves F2L in the order it names", () => {
   assert(ran > 0, "no scramble completed under a fixed order — is the setup fallback gone?");
 });
 
-Deno.test("the replacement covers the F2L span and offers one strategy per order", () => {
-  const replacement = f2lOrderReplacement(CASES);
-  assertEquals(replacement.region, ["f2l1", "f2l4"]);
-  // `compete`, so the runner judges it on the whole solve and enabling it cannot make a
-  // solve worse. `force` would give up that guarantee for no reason.
-  assertEquals(replacement.mode, "compete");
-  assertEquals(replacement.strategies.length, 24);
-  assertEquals(new Set(replacement.strategies.map((s) => s.id)).size, 24, "ids distinct");
-  for (const strategy of replacement.strategies) {
+Deno.test("the order strategies are one per order", () => {
+  const strategies = insertOrderStrategies(CASES);
+  assertEquals(strategies.length, 24);
+  assertEquals(new Set(strategies.map((s) => s.id)).size, 24, "ids distinct");
+  for (const strategy of strategies) {
     // Phase-chaining off: every setup is a non-final search phase, so pooling each within
     // its slack would multiply level over level for no gain.
     assertEquals(strategy.phaseChaining, false, `${strategy.id} must opt out of chaining`);
-    // No id may name a slot in a way that suggests the *Steps* are slot-specific; the
-    // strategies name orders, the four Steps stay interchangeable.
+    // Four pairs, each a setup search then an insert.
     assertEquals(strategy.phases.length, 8);
   }
 });
 
-// At least one order must complete for every scramble, or the replacement would silently
-// produce no candidate and the greedy Steps would quietly do all the work.
+// At least one order must complete for every scramble, or the 24 orders would silently
+// produce no candidate and the greedy strategy would quietly do all the work.
 Deno.test("some order completes F2L on every scramble", () => {
-  const strategies = f2lOrderReplacement(CASES).strategies;
+  const strategies = insertOrderStrategies(CASES);
   for (const scramble of SCRAMBLES) {
     const start = afterCross(scramble);
     let completed = 0;

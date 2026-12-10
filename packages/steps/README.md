@@ -33,7 +33,7 @@ import { advancedF2lBySlot } from "@moishy/algsets/advanced-f2l";
 // CFOP's cross: the four D-layer cross edges, pruning-guided A*.
 const cross = blockSearch("cross", CROSS, { maxDepth: 8 });
 
-// ...and its four pair steps. Each inserts whichever pair is cheapest.
+// ...and its F2L, raced over every pair order.
 const sets = [f2lBySlot, advancedF2lBySlot];
 const f2l = f2lOrderedStep(f2lSlotLookups(sets), f2lLookup(sets)); // one Step, 24 pair orders
 
@@ -66,11 +66,11 @@ for a method that wants the whole race.
 
 **F2L** — `f2lOrderedStep` is the whole of F2L as one Step, racing 24 strategies (one per pair
 _order_, every one fully executed and compared on real cost) plus a greedy any-order strategy as a
-safety net. Worth about a tenth of F2L over deciding a pair at a time. `f2lSteps` still gives the
-four interchangeable pair Steps for a method that wants per-pair granularity, and
-`f2lOrderReplacement` is the order search in Replacement form for it — note the two shapes want
-opposite `branchVariants` settings, since a Step gets lookahead into the next one and a Replacement
-does not (see `InsertSequenceOptions.branchVariants`).
+safety net. Worth about a tenth of F2L over deciding a pair at a time. The pieces it is built from —
+`insertOrderStrategies`, `greedyInsertStrategy`, `f2lLookup`, `insertSetupPhase` — are exported for
+a method that wants the search in another shape; note a Step and a Replacement want opposite
+`branchVariants` settings, since a Step gets lookahead into the next one and a Replacement does not
+(see `InsertSequenceOptions.branchVariants`).
 
 `f2lPseudoReplacement` is the same search with the D layer deliberately offset and one D turn at the
 end to correct it. It works and it never wins — read the module doc in `src/f2l-order.ts` before

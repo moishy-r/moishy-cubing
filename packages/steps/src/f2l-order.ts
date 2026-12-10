@@ -266,8 +266,8 @@ export function insertOrderStrategies(
  * The whole of F2L as **one core Step**, its strategies being every pair order plus a greedy
  * one — the shape a method should reach for by default.
  *
- * The four-Step alternative ({@link import("./f2l.ts").f2lSteps}) models F2L as four
- * decisions, one per pair, each committed before the next is looked at. Once the orders are
+ * The alternative — four Steps, one per pair — models F2L as four decisions, each
+ * committed before the next is looked at. Once the orders are
  * searched exhaustively that decision structure does not exist: there is one decision, the
  * order, taken once. Expressing it as four Steps and then bolting the order search on as a
  * `compete` Replacement makes the runner solve the whole scramble *twice* to compare the real
@@ -305,7 +305,7 @@ export function f2lOrderedStep(
  * Insert four pairs by the count-based goals — "any slot, cheapest first" — as a single
  * strategy.
  *
- * This is the greedy walk the four Steps perform, folded into one strategy so it can race the
+ * This is a pair-at-a-time greedy walk, folded into one strategy so it can race the
  * fixed orders inside one Step. It is a safety net: a named order forbids un-solving a slot it
  * has already targeted, and a count goal does not, so there are states the orders cannot
  * finish and this can.
@@ -429,27 +429,5 @@ export function f2lPseudoReplacement(
     region: opts.region ?? ["f2l", "f2l"],
     mode: "compete",
     strategies,
-  };
-}
-
-/**
- * The exhaustive pair-order search as a `compete` Replacement over a method's F2L span.
- *
- * `compete` rather than `force` because the runner judges a compete unit on the **whole
- * solve**, not just the span (it solves once with the unit off and once on, keeping the
- * cheaper). That is exactly the right comparison: an order search minimizes F2L, and a
- * cheaper F2L can hand the last layer a worse case. Opt-in and off by default, like every
- * Replacement.
- */
-export function f2lOrderReplacement(
-  cases: Readonly<Record<F2lSlot, CaseLookup>>,
-  opts: InsertSequenceOptions & { id?: string; region?: [string, string] } = {},
-): Replacement {
-  return {
-    id: opts.id ?? "f2lOrder",
-    label: "F2L pair order (exhaustive)",
-    region: opts.region ?? ["f2l1", "f2l4"],
-    mode: "compete",
-    strategies: insertOrderStrategies(cases, opts),
   };
 }

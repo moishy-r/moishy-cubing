@@ -1,40 +1,22 @@
-// F2L: the four first-two-layers slots, and the steps that fill them.
+// F2L: the four first-two-layers slots, and the pieces every F2L step is built from.
 //
-// The shape here answers a question the Step/Strategy/Phase model does not obviously
-// express: F2L is four *interchangeable* instances of the same work, solved in an
-// order that depends on the scramble, not a fixed sequence. It needs no new
-// mechanism. The trick is that a step's identity is **"the Nth pair inserted"**, not
-// "the FR pair":
+// The step itself lives in ./f2l-order.ts (`f2lOrderedStep`): one Step whose strategies
+// are the 24 pair orders plus a greedy any-order walk. This module supplies what those
+// strategies are made of:
 //
-//   * the goal of step N is "the cross is intact and at least N slots are solved" —
-//     a count, so any slot may be the one that advances it;
-//   * the lookup merges all four slots' candidates into a single case whose `algs`
-//     are every slot's alternatives, and `runPhase` already tries every alg of a case
-//     and keeps the cheapest that reaches the goal.
+//   * slot geometry, tracked by *cubie*, so a mid-solve rotation never changes which pair
+//     a phase is talking about; {@link slotAt} maps back to the physical position for
+//     display, which is what a solver holding the cube sees;
+//   * the count goal {@link f2lGoal} — "the cross is intact and at least N slots are
+//     solved" — so for the greedy walk any slot may be the one that advances it, and an
+//     Advanced F2L alg that frees a trapped piece without netting a slot is rejected;
+//   * the per-slot lookups ({@link f2lSlotLookups}) and their merge ({@link f2lLookup}),
+//     whose case offers every slot's algs at once, so `runPhase`'s "try every alg, keep
+//     the cheapest that reaches the goal" is the pair race;
+//   * the short-setup fallback ({@link insertSetupPhase}) for a pair no case covers.
 //
-// So "look at all four pairs, solve the cheapest, look again" falls out of machinery
-// that already exists, and three useful properties come free:
-//
-//   * A slot that is already solved costs nothing — `runPhase` treats a phase whose
-//     goal is met as a zero-move skip. That is what lets an X-cross (which solves the
-//     cross *and* a pair, replacing only the cross step) hand over a finished pair
-//     with no F2L-side knowledge of it at all.
-//   * An Advanced F2L alg frees a piece trapped in another slot, opening that slot.
-//     If that does not net a slot, the count goal rejects it. No special case.
-//   * The last slot is its own Step, so a last-slot alternative (ZBLS, OLS) is an
-//     ordinary Replacement over `[f2l4, f2l4]`, and Winter/Summer Variation an
-//     ordinary checkpoint Extra over `[f2l4, <first LL step>]`.
-//
-// Slots are tracked by *cubie*, so a mid-solve rotation never changes which pair a
-// step is talking about; {@link slotAt} maps back to the physical position for
-// display, which is what a solver holding the cube sees.
-//
-// What this shape does *not* give is the best pair order: each step commits to the
-// cheapest single insert it can see, and a locally cheap one can leave the rest of F2L
-// dearer than it saved (measured: about a tenth of F2L). Searching the order is
-// ./f2l-order.ts's job, as a Replacement over the same span rather than a change here —
-// the four Steps are load-bearing, since a last-slot Replacement needs an `f2l4` to
-// replace.
+// A slot that is already solved costs nothing: `runPhase` treats a phase whose goal is met
+// as a zero-move skip.
 
 import { type AlgSet, regionLookup } from "@moishy/algsets";
 import {
@@ -47,7 +29,6 @@ import {
   type CubeState,
   homingRotation,
   invert,
-  type MethodDefinition,
   type Move,
   type MoveFamily,
   type PieceRegion,
@@ -55,7 +36,6 @@ import {
   regionSolved,
   type SearchPhase,
   solvedCube,
-  type Strategy,
 } from "@moishy/cubing-core";
 import { CROSS } from "./blocks.ts";
 
@@ -210,9 +190,6 @@ export function f2lGoal(n: number): (s: CubeState) => boolean {
   return (s) => crossSolved(s) && solvedSlotCount(s) >= n;
 }
 
-/** A core Step, as a method definition lists them. */
-type Step = MethodDefinition["steps"][number];
-
 // Outer faces only. An F2L insertion is an outer-move manipulation; a slice or wide
 // move would drag the cross out of place and have to be undone.
 const F2L_MOVES: MoveFamily[] = ["U", "D", "L", "R", "F", "B"];
@@ -297,43 +274,6 @@ export function insertSetupPhase(
 }
 
 /**
- * Fallback for the Nth pair: a short **setup**, then an ordinary case.
- *
- * The case data covers a pair whose pieces are in the U layer or its own slot, and
- * (via `advanced-f2l`) many trapped configurations — but not every way three unsolved
- * slots can hold each other's pieces mid-F2L. Measured over real scrambles, algs alone
- * finish F2L on 8 of 10 and stall on the third pair of the rest.
- *
- * What a solver does there is not to compute a bespoke insertion: it is to pull the
- * stuck pair out with a trigger and then read off the case it has become. So this
- * strategy searches only for a short prefix that makes *some* slot recognizable, and
- * hands the rest to the same lookup the algorithmic strategy uses. That is a search
- * over a few hundred states, where searching for the whole insertion is a 6-face
- * search to depth 12 that does not terminate — the first shape of this fallback, and
- * a dead end worth recording.
- *
- * It is registered alongside the algorithmic strategy and loses the cost race
- * whenever a case applies outright, so it only ever does the work no case can.
- */
-export function f2lSetupStrategy(n: number, lookup: CaseLookup): Strategy {
-  const goal = f2lGoal(n);
-  return {
-    id: `f2l${n}Setup`,
-    label: `F2L ${n} (setup + case)`,
-    phases: [
-      insertSetupPhase(`f2l${n}Setup`, goal, lookup),
-      {
-        kind: "algorithmic",
-        id: `f2l${n}Insert`,
-        goal,
-        cases: lookup,
-        auf: ["U"],
-      },
-    ],
-  };
-}
-
-/**
  * One lookup per slot, each offering every set's algs for that pair's position.
  *
  * The sets are *merged* rather than chained: several can offer an alg for the same pair
@@ -379,41 +319,4 @@ export function f2lSlotLookups(
  */
 export function f2lLookup(sets: readonly Readonly<Record<F2lSlot, AlgSet>>[]): CaseLookup {
   return anySlotLookup(f2lSlotLookups(sets));
-}
-
-/**
- * The Nth F2L step (`n` is 1-based): insert one more pair, whichever is cheapest.
- *
- * `sets` supplies the per-slot case data; several sets per slot are merged, so a method
- * passes its plain F2L set and its advanced one and gets both competing.
- */
-export function f2lStep(
-  n: number,
-  sets: readonly Readonly<Record<F2lSlot, AlgSet>>[],
-  opts: { id?: string; label?: string } = {},
-): Step {
-  const lookup = f2lLookup(sets);
-  return {
-    id: opts.id ?? `f2l${n}`,
-    label: opts.label ?? `F2L ${n}`,
-    strategies: [
-      {
-        id: `f2l${n}`,
-        phases: [{
-          kind: "algorithmic",
-          id: `f2l${n}`,
-          goal: f2lGoal(n),
-          cases: lookup,
-          auf: ["U"],
-        }],
-      },
-      // Only wins where no stored case applies — see `f2lSetupStrategy`.
-      f2lSetupStrategy(n, lookup),
-    ],
-  };
-}
-
-/** All four F2L steps, in order. */
-export function f2lSteps(sets: readonly Readonly<Record<F2lSlot, AlgSet>>[]): Step[] {
-  return [1, 2, 3, 4].map((n) => f2lStep(n, sets));
 }

@@ -10,7 +10,7 @@
 //
 // Three "consider more than one candidate" mechanisms, kept distinct (see
 // /DESIGN.md "Solver settings"):
-//   - Strategy selection — enabled Strategies of a Step race by MCC.
+//   - Strategy selection — enabled Strategies of a Step race by cost.
 //   - Phase-chaining — a `SearchPhase` yields a *pool* of solutions (within a
 //     move `slack`), jointly minimized with its downstream Phase(s).
 //   - Lookahead — peek `depth` Steps ahead (and across algorithmic-phase pairs
@@ -181,7 +181,7 @@ export interface ReplacementOptions {
 /** Per-solve settings (all optional; sensible defaults applied). */
 export interface SolverSettings {
   /**
-   * MCC cost model. Defaults to the method's `recommendedSettings.moveCostModel`, then
+   * Move-cost model. Defaults to the method's `recommendedSettings.moveCostModel`, then
    * to the library's built-in 2H model.
    */
   moveCostModel?: MoveCostModel;
