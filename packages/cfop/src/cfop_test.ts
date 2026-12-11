@@ -60,7 +60,12 @@ Deno.test("the method definition is the shape CFOP describes", () => {
   // Replacements are available on every solve; Extras are conditional. ZBLL and COLL+EPLL
   // both need the last-layer edges already oriented, which plain CFOP never guarantees, so
   // they are Extras with a boundary trigger — not Replacements that quietly find no case.
-  assertEquals(cfopDefinition.replacements?.map((r) => r.id), ["f2lPseudo", "zbls", "twoLookOll"]);
+  assertEquals(cfopDefinition.replacements?.map((r) => r.id), [
+    "xcross",
+    "f2lPseudo",
+    "zbls",
+    "twoLookOll",
+  ]);
   assertEquals(
     cfopDefinition.extras?.map((e) => e.id),
     ["zbll", "collEpll", "winterSummerVariation"],
@@ -245,6 +250,38 @@ Deno.test("two-look OLL, enabled, solves every scramble in two looks", async () 
   // Every edge shape turns up in twenty solves; a missing one would mean its case never
   // recognizes.
   assertEquals([...shapes].sort(), ["dot", "l-shape", "line"]);
+});
+
+Deno.test("X-cross is opt-in, and off by default", async () => {
+  const res = await cfop.solve(SCRAMBLES[0]);
+  assertEquals(res.segments[0].unitId, "cross", "must not fire unless enabled");
+  const replacement = cfopDefinition.replacements!.find((r) => r.id === "xcross")!;
+  assertEquals(replacement.region, ["cross", "cross"]);
+  assertEquals(replacement.mode, "force");
+  assertEquals(replacement.strategies.map((s) => s.id), [
+    "xcross-fr",
+    "xcross-fl",
+    "xcross-bl",
+    "xcross-br",
+  ]);
+});
+
+Deno.test("X-cross, enabled, builds the cross and a pair in outer-face moves", async () => {
+  for (const scramble of SCRAMBLES.slice(0, 8)) {
+    const res = await cfop.solve(scramble, { replacements: { xcross: { enabled: true } } });
+    const seg = res.segments[0];
+    assertEquals(seg.unitId, "xcross", `X-cross did not run first on "${scramble}"`);
+    const end = seg.phases[0].endState;
+    assert(regionSolved(CROSS)(end), `X-cross left the cross unsolved on "${scramble}"`);
+    assert(solvedSlotCount(end) >= 1, `X-cross solved no pair on "${scramble}"`);
+    assert(
+      seg.moves.every((m) => "UDLRFB".includes(m.family)),
+      `X-cross used a slice, wide or rotation on "${scramble}": ${formatAlg(seg.moves)}`,
+    );
+    assertEquals(res.segments[1].unitId, "f2l");
+    const framed = applyMoves(applyMoves(solvedCube(), parseAlg(scramble)), res.orientation);
+    assert(isSolved(applyMoves(framed, res.solution)), `not solved: "${scramble}"`);
+  }
 });
 
 // ZBLS: insert three pairs, then finish the fourth with an alg that orients the

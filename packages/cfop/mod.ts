@@ -18,7 +18,7 @@
  * Unlike APB, this method uses rotations: its F2L data contains them and they are
  * executed as written, with the frame an alg leaves carried into the next step.
  *
- * Pre-1.0. Not here yet: X-cross; see src/cfop.ts.
+ * Pre-1.0: the API is not frozen.
  *
  * @module
  */

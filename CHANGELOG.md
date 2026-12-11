@@ -10,16 +10,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Added
 
-- **Two-look OLL for CFOP**, the last item it was missing short of X-cross. Orient the last-layer
-  edges, then the corners: 3 + 7 cases instead of 57.
+- **X-cross for CFOP** — the cross and one F2L pair in one search.
+  - `@moishy/steps`: `xcrossSearch` (one slot), `xcrossStrategies` (all four, for a race) and
+    `XCROSS_MOVES`, the outer faces only — with slices and wides the search found X-crosses no one
+    would plan in inspection.
+  - `@moishy/cfop`: an `xcross` Replacement over `[cross, cross]`, opt-in, `force`. Over 40 random
+    scrambles: cost 65.38 → 61.95, moves 50.27 → 49.15, X-cross 7.45 moves against the cross's 5.20,
+    F2L 25.10 → 21.02, every solve completed. `compete` came out at 62.41, dearer than `force`, in
+    about 7x its time; the doc on the Replacement says why.
+- **Two-look OLL for CFOP.** Orient the last-layer edges, then the corners: 3 + 7 cases instead
+  of 57.
   - `@moishy/algsets/eoll` — new set, the three edge shapes (line, L, dot) with 3–5 algs each, every
     one tested to produce its shape and leave F2L alone.
   - `@moishy/steps`: `eollLookup` (keyed on the U-layer edges' orientation only) and
     `twoLookOllStrategy` (EOLL then OCLL, the latter reusing OLL 21–27).
   - `@moishy/cfop`: a `twoLookOll` Replacement over `[oll, oll]`, opt-in, `force` — it describes
     what the solver knows, so it is not raced against full OLL. Lookahead runs EOLL→OCLL→PLL. Over
-    40 seeded scrambles every solve completes; OLL 7.90 → 13.82 moves and the whole solve 51.23 →
-    57.77, inside the 55–60 of a human two-look CFOP solve.
+    40 random scrambles every solve completes; OLL 7.78 → 14.63 moves and the whole solve 50.27 →
+    58.42, inside the 55–60 of a human two-look CFOP solve.
 
 ### Removed — breaking
 

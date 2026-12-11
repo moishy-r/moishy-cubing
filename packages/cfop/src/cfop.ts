@@ -53,6 +53,7 @@ import {
   pllStep,
   twoLookOllStrategy,
   wvSvExtra,
+  xcrossStrategies,
   zbllStrategy,
   zblsReplacement,
 } from "@moishy/steps";
@@ -148,6 +149,35 @@ const zbls = zblsReplacement(zblsSet, F2L_CASES);
  * cost model, starting from an *exact* cross, it is close to a wash.
  */
 const f2lPseudo = f2lPseudoReplacement(F2L_CASES, { region: ["f2l", "f2l"] });
+
+/**
+ * X-cross over `[cross, cross]`: the cross and one F2L pair in a single search, so F2L has
+ * three pairs left. All four slots are searched and the cheapest kept.
+ *
+ * F2L needs nothing special afterwards: its insert phases see the X-cross pair already in
+ * place and skip it at zero cost, whichever order the race picks.
+ *
+ * `force` by default, and that is a measured choice rather than a curriculum one. Over 40
+ * random scrambles, against plain CFOP at 50.27 moves / 65.38 cost:
+ *
+ * - `force`, X-cross every solve: 49.15 / 61.95, in about twice the time. The X-cross
+ *   averages 7.45 moves against the cross's 5.20, and F2L drops from 25.10 to 21.02.
+ * - `compete`, X-cross only where the runner judges it cheaper: 48.52 / 62.41, taken on 13
+ *   of 40, at about 14x plain's time — dearer than `force` as well as slower. The likely
+ *   reason is colour neutrality: the runner commits to an orientation on the first unit's
+ *   own cost, and an X-cross always costs more than a bare cross, so an orientation whose
+ *   race picked the X-cross looks dearer than one that kept a bare cross, and loses.
+ *
+ * Enable it with `replacements: { xcross: { enabled: true } }`; `mode: "compete"` is
+ * there if wanted, but does not currently earn its time. Opt-in and off by default.
+ */
+const xcross: Replacement = {
+  id: "xcross",
+  label: "X-cross",
+  region: ["cross", "cross"],
+  mode: "force",
+  strategies: xcrossStrategies({ costModel: SPEED }),
+};
 
 // --- Extras ------------------------------------------------------------------
 //
@@ -266,7 +296,7 @@ export const cfopDefinition: MethodDefinition = {
   id: "cfop",
   label: "CFOP",
   steps: [cross, f2l, oll, pll],
-  replacements: [f2lPseudo, zbls, twoLookOll],
+  replacements: [xcross, f2lPseudo, zbls, twoLookOll],
   extras: [zbll, collEpll, winterSummerVariation],
   recommendedSettings: {
     moveCostModel: SPEED,

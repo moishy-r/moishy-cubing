@@ -62,6 +62,8 @@ export {
   slotOrders,
 } from "./src/f2l-order.ts";
 
+export { XCROSS_MOVES, xcrossSearch, xcrossStrategies } from "./src/xcross.ts";
+
 export {
   alignOpenSlotToFront,
   alignSlotToFront,

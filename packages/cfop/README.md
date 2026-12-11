@@ -39,6 +39,10 @@ changes which pair a step means, and `slotAt` maps back to the physical position
 
 All off by default; enable them through `settings.replacements` / `settings.extras`.
 
+- **`xcross`** — the cross and one F2L pair in a single search, the pair chosen from all four slots,
+  in outer-face moves only. `force`: measured over 40 random scrambles it lowers the solve's cost
+  65.38 → 61.95 (moves 50.27 → 49.15) in about twice the time, while `compete` came out dearer than
+  `force` and far slower — see `src/cfop.ts`.
 - **`zbls`** — insert three pairs, then the last with an alg that orients the last-layer edges.
   `compete`; measured under MCC it never paid for itself alone, since full OLL was already cheap.
 - **`zbll`** — the whole last layer in one alg, when the edges are oriented. With `zbls`, this is
@@ -49,10 +53,6 @@ All off by default; enable them through `settings.replacements` / `settings.extr
 - **`f2lPseudo`** — pseudo-slotting: pairs may go in against a turned D layer, fixed at the end.
 - **`twoLookOll`** — two-look OLL: orient the edges (3 cases), then the corners (7), instead of one
   of 57. `force`, since it describes what you know rather than a route to race. Measured over 40
-  seeded scrambles: OLL 7.9 → 13.8 moves, the whole solve 51.2 → 57.8.
-
-## Not here yet
-
-- **X-cross**, as a `compete` Replacement trading cross moves against F2L moves.
+  random scrambles: OLL 7.8 → 14.6 moves, the whole solve 50.3 → 58.4.
 
 Pre-1.0: the API is not frozen.
