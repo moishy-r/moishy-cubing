@@ -149,20 +149,20 @@
         "dependencies": [
           "jsr:@moishy/algsets@~0.3.3",
           "jsr:@moishy/cubing-core@~0.3.4",
-          "jsr:@moishy/steps@0.4"
+          "jsr:@moishy/steps@0.5"
         ]
       },
       "packages/cfop": {
         "dependencies": [
-          "jsr:@moishy/algsets@~0.3.4",
-          "jsr:@moishy/cubing-core@~0.3.4",
-          "jsr:@moishy/steps@0.4"
+          "jsr:@moishy/algsets@~0.3.5",
+          "jsr:@moishy/cubing-core@~0.3.5",
+          "jsr:@moishy/steps@0.5"
         ]
       },
       "packages/steps": {
         "dependencies": [
-          "jsr:@moishy/algsets@~0.3.2",
-          "jsr:@moishy/cubing-core@~0.3.3"
+          "jsr:@moishy/algsets@~0.3.4",
+          "jsr:@moishy/cubing-core@~0.3.5"
         ]
       }
     }

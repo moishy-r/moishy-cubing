@@ -1,13 +1,13 @@
 {
   "name": "@moishy/cfop",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "A solver for the CFOP speedsolving method (cross, F2L, OLL, PLL), producing human-executable solutions ranked by turning ergonomics.",
   "exports": "./mod.ts",
   "license": "MIT",
   "imports": {
-    "@moishy/cubing-core": "jsr:@moishy/cubing-core@^0.3.4",
-    "@moishy/algsets": "jsr:@moishy/algsets@^0.3.4",
-    "@moishy/steps": "jsr:@moishy/steps@^0.4.0"
+    "@moishy/cubing-core": "jsr:@moishy/cubing-core@^0.3.5",
+    "@moishy/algsets": "jsr:@moishy/algsets@^0.3.5",
+    "@moishy/steps": "jsr:@moishy/steps@^0.5.0"
   },
   "publish": {
     "exclude": [

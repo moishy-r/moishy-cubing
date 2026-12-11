@@ -6,7 +6,7 @@ is one file. Each entry lists the versions it shipped as.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are
 [semver](https://semver.org/) — on a `0.x` line, a **minor** bump is the breaking one.
 
-## Unreleased
+## 2026-12-10 — `algsets@0.3.5` · `steps@0.5.0` · `apb@0.3.1` · `cfop@0.6.0`
 
 ### Added
 
@@ -39,6 +39,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
   `greedyInsertStrategy`, `f2lLookup`, `f2lGoal` and `insertSetupPhase`.
 
 ### Changed
+
+- **Dependency ranges.** `steps` now asks for `cubing-core@^0.3.5` and `algsets@^0.3.4`; `cfop` for
+  `cubing-core@^0.3.5`, `algsets@^0.3.5` (the first with `./eoll`) and `steps@^0.5.0`; `apb` for
+  `steps@^0.5.0`. `apb` has no other change.
 
 - **`@moishy/cfop`: the cross is priced in algSpeed, so `cost` is one unit for the whole solve.** It
   was searched and priced in MCC while every later step was priced in algSpeed, which made `cost` a
