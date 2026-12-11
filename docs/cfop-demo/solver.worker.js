@@ -15,7 +15,8 @@
 //
 // The settings object cannot be sent verbatim: `moveCostModel` is an object with
 // a `cost` method, and structured clone drops functions. The page sends the model's
-// *description* (`mcc`) instead and it is constructed here.
+// *description* (`mcc`) instead and it is constructed here. `"recommended"` sends no
+// model at all, so the method's own (`recommendedSettings.moveCostModel`) applies.
 
 import {
   applyAlg,
@@ -29,7 +30,7 @@ import {
 self.addEventListener("message", async (ev) => {
   const { id, scramble, settings, mcc, opts } = ev.data ?? {};
   try {
-    const full = {
+    const full = mcc?.mode === "recommended" ? { ...settings } : {
       ...settings,
       moveCostModel: createDefaultMoveCostModel(
         mcc?.mode === "OH" ? { mode: "OH", handedness: mcc.handedness } : { mode: "2H" },

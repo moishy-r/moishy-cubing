@@ -33,7 +33,7 @@ import { advancedF2lBySlot } from "@moishy/algsets/advanced-f2l";
 // CFOP's cross: the four D-layer cross edges, pruning-guided A*.
 const cross = blockSearch("cross", CROSS, { maxDepth: 8 });
 
-// ...and its four pair steps. Each inserts whichever pair is cheapest.
+// ...and its F2L, raced over every pair order.
 const sets = [f2lBySlot, advancedF2lBySlot];
 const f2l = f2lOrderedStep(f2lSlotLookups(sets), f2lLookup(sets)); // one Step, 24 pair orders
 
@@ -64,13 +64,19 @@ a small ergonomic tiebreak. Blockbuilders optimize move count; the last layer op
 `cross1Front`, `cross1Back`, exported individually so a method can take one, and as `block223Step()`
 for a method that wants the whole race.
 
+**X-cross** — `xcrossStrategies` searches the cross plus one F2L pair, one strategy per slot, in
+outer-face moves only (`XCROSS_MOVES`): with slices and wides it finds X-crosses like
+`R' E L2 D R2 B' u R`, which no one would plan in inspection. `xcrossSearch` is the single-slot
+phase. F2L needs nothing special afterwards: its inserts find the X-cross pair already placed and
+skip it.
+
 **F2L** — `f2lOrderedStep` is the whole of F2L as one Step, racing 24 strategies (one per pair
 _order_, every one fully executed and compared on real cost) plus a greedy any-order strategy as a
-safety net. Worth about a tenth of F2L over deciding a pair at a time. `f2lSteps` still gives the
-four interchangeable pair Steps for a method that wants per-pair granularity, and
-`f2lOrderReplacement` is the order search in Replacement form for it — note the two shapes want
-opposite `branchVariants` settings, since a Step gets lookahead into the next one and a Replacement
-does not (see `InsertSequenceOptions.branchVariants`).
+safety net. Worth about a tenth of F2L over deciding a pair at a time. The pieces it is built from —
+`insertOrderStrategies`, `greedyInsertStrategy`, `f2lLookup`, `insertSetupPhase` — are exported for
+a method that wants the search in another shape; note a Step and a Replacement want opposite
+`branchVariants` settings, since a Step gets lookahead into the next one and a Replacement does not
+(see `InsertSequenceOptions.branchVariants`).
 
 `f2lPseudoReplacement` is the same search with the D layer deliberately offset and one D turn at the
 end to correct it. It works and it never wins — read the module doc in `src/f2l-order.ts` before
@@ -80,12 +86,19 @@ reaching for it, because the reason is arithmetic rather than a wiring gap.
 alg that inserts the fourth and orients the last-layer edges) and `wvSvExtra` (Winter/Summer
 Variation, spliced part-way through the last insert).
 
+**Last layer** — `ollStep`, `pllStep`, and the multi-look strategies: `twoLookOllStrategy` (EOLL
+then OCLL, for a method that reaches the last layer with edges unoriented), `ocllPllStrategy` and
+`collEpllStrategy` (both need the edges already oriented), `ollPllStrategy` and `zbllStrategy`. Each
+lookup keys on only what its step reads — orientation for OLL, the U-layer edges for EOLL, the
+corners for COLL — and recognizes up to both pre- and post-AUF.
+
 ## Why it depends on @moishy/algsets
 
-Only `rouxFbDfdb` needs it: its second phase places DF/DB by algorithm, so it takes an `AlgSet`.
-Shipping the strategy whole is the point — it is the reference phase-chaining case and the cheapest
-of the six, and splitting it would leave every method re-deriving the same pool key, frame-relative
-flag and shared cost model. Everything else here is algset-free.
+Every step solved by algorithm takes its case data as an `AlgSet` argument and builds its
+recognition with algsets' `CaseLookup` adapters (`regionLookup`, `aufInvariantLookup`) — the F2L,
+last-slot and last-layer steps, and `rouxFbDfdb`, whose second phase places DF/DB by algorithm. The
+data itself is never imported: a method chooses which sets to pass, so steps ships no case data of
+its own.
 
 Dependency order across the workspace is `cubing-core → algsets → steps → methods`; nothing points
 back up.

@@ -1,15 +1,15 @@
 // The CFOP method, wired on @moishy/cubing-core mechanisms, @moishy/steps steps and
 // @moishy/algsets data.
 //
-// Cross -> F2L (four pair steps) -> OLL -> PLL. This module is configuration only:
-// every step it lists is assembled in `@moishy/steps`, because none of them is CFOP's
-// alone — a cross is a cross, the four F2L slots are the same four slots whoever fills
-// them, and OLL/PLL are shared with APB's opt-in two-look last layer.
+// Cross -> F2L -> OLL -> PLL. This module is configuration only: every step it lists is
+// assembled in `@moishy/steps`, because none of them is CFOP's alone — a cross is a
+// cross, the four F2L slots are the same four slots whoever fills them, and OLL/PLL are
+// shared with APB's opt-in two-look last layer.
 //
 // Two things worth knowing before changing anything here.
 //
-// **Rotations are used, not avoided.** Unlike APB, CFOP's data is full of them — 315
-// rotation tokens across the two F2L sets — and they are executed as written. The
+// **Rotations are used, not avoided.** Unlike APB, CFOP's F2L data is full of them, and
+// they are executed as written. The
 // frame an alg leaves is the state the next step continues from: `runPhase` evaluates
 // a step in both the as-held and the homed frame and keeps the cheaper, and for a
 // `y`-type frame the pre/post AUF absorbs the difference entirely, so nothing is ever
@@ -19,8 +19,7 @@
 // **F2L is ONE step, whose strategies are the pair orders.** Not four. Four Steps model F2L
 // as four decisions, each committed before the next is looked at — and once the orders are
 // searched exhaustively that structure does not exist: there is one decision, the order,
-// taken once. Worth ~3 moves of F2L over deciding a pair at a time. `@moishy/steps` still
-// exports the four-Step shape (`f2lSteps`) for a method that wants per-pair granularity.
+// taken once. Worth ~3 moves of F2L over deciding a pair at a time.
 //
 // The consequence to know: nothing can replace only the *last* slot, because no step names
 // it. Nothing wants to — ZBLS already spans the whole of F2L, since which slot it leaves
@@ -29,15 +28,16 @@
 import {
   type BoundaryTrigger,
   createAlgSpeedCostModel,
-  createDefaultMoveCostModel,
   type Extra,
   type MethodDefinition,
   type Move,
   parseAlg,
+  type Replacement,
 } from "@moishy/cubing-core";
 import { advancedF2lBySlot } from "@moishy/algsets/advanced-f2l";
 import { f2lBySlot } from "@moishy/algsets/f2l";
 import { generatedF2lBySlot } from "@moishy/algsets/generated-f2l";
+import { eoll as eollSet } from "@moishy/algsets/eoll";
 import { oll as ollSet } from "@moishy/algsets/oll";
 import { pll as pllSet } from "@moishy/algsets/pll";
 import {
@@ -51,7 +51,9 @@ import {
   f2lSlotLookups,
   ollStep,
   pllStep,
+  twoLookOllStrategy,
   wvSvExtra,
+  xcrossStrategies,
   zbllStrategy,
   zblsReplacement,
 } from "@moishy/steps";
@@ -61,18 +63,14 @@ import { zbll as zbllSet } from "@moishy/algsets/zbll";
 import { sv as svSet } from "@moishy/algsets/sv";
 import { wv as wvSet } from "@moishy/algsets/wv";
 
-// Two cost models, deliberately.
+// One cost unit for the whole solve: trangium's algSpeed (`SPEED`, the method's recommended
+// `moveCostModel`) — a finger simulation that knows an `F'` straight after `R'` is an index
+// flick and an F-heavy insert is worse than a `y` and R moves, which MCC got backwards.
 //
-// Everything after the cross — every alg choice, the F2L pair order, the stuck-pair setups'
-// results — is priced by trangium's algSpeed (`SPEED`, the method's recommended
-// `moveCostModel`): a finger simulation that knows an `F'` straight after `R'` is an index
-// flick and an F-heavy insert is worse than a `y` and R moves, which MCC got backwards. It
-// only scores whole sequences, so the cross, a search, cannot run on it.
-//
-// The cross stays on MCC, searched and priced. So a solve's total cost is again a sum of two
-// units (see the cross note below). Nothing trades cross moves against later ones yet; an
-// X-cross would, and would have to settle the unit first.
-const MCC = createDefaultMoveCostModel();
+// algSpeed only scores whole sequences, so a search cannot expand on it. Searches (the cross,
+// the stuck-pair setups) expand on the model's per-move `searchModel`, MCC, and `runPhase`
+// re-prices what they find with algSpeed — so every segment's cost, the cross's included, is
+// in the same unit and can be traded against the others.
 const SPEED = createAlgSpeedCostModel();
 
 // --- Step: cross -------------------------------------------------------------
@@ -82,22 +80,19 @@ const SPEED = createAlgSpeedCostModel();
 // canonicalization and the region key. Colour neutrality is handled upstream by the
 // runner's commit-early rotation choice, so this stays in the fixed frame.
 //
-// **Costed in ergonomic MCC, not `blockSearch`'s move-count default.** That default
-// exists for APB, whose block strategies mirror OnionHoney's analyzer and rank by
-// fewest moves; CFOP has no such reference and ranks everything else by ergonomics.
-// Leaving the default in place meant a solve's reported cost was a sum of two
-// different units — the cross at ~1.0 per move, everything after it at ergonomic MCC
-// (a real solve reported 4.05 for a 4-move cross and 13.75 for a 10-move OLL). Nothing
-// compared across that boundary, so it was harmless but wrong; it stops being harmless
-// the moment anything trades cross moves against later ones, which is exactly what an
-// X-cross is. `blockSearch` builds the pruning table for whichever model it is given,
-// so admissibility is preserved.
+// **Costed in algSpeed, not `blockSearch`'s move-count default.** That default exists for
+// APB, whose block strategies mirror OnionHoney's analyzer and rank by fewest moves; CFOP
+// has no such reference and ranks everything else by ergonomics. The search itself is
+// MCC-optimal (the pruning table is built on `SPEED.cost`, which is MCC's per-move cost, so
+// it stays admissible) and the found cross is then priced whole. It used to be priced in
+// MCC, which left a solve's cost a sum of two units — harmless while nothing compared
+// across the boundary, wrong the moment an X-cross trades cross moves against F2L ones.
 const cross: MethodDefinition["steps"][number] = {
   id: "cross",
   label: "Cross",
   strategies: [{
     id: "cross",
-    phases: [blockSearch("cross", CROSS, { maxDepth: 8, costModel: MCC })],
+    phases: [blockSearch("cross", CROSS, { maxDepth: 8, costModel: SPEED })],
   }],
 };
 
@@ -124,8 +119,8 @@ const pll = pllStep(pllSet);
  * that orients the last-layer edges on the way, so OLL is guaranteed to be one of the
  * seven OCLL shapes.
  *
- * The span is all four F2L steps, not just `f2l4`, because the constraint is on the pair
- * *order*: the data is authored for the front-right slot, so the earlier steps are the
+ * The span is the whole `f2l` step, not just the last insert, because the constraint is
+ * on the pair *order*: the data is authored for the front-right slot, so the earlier steps are the
  * ones that have to leave a usable slot open. `@moishy/steps` registers two strategies
  * for that — reserve FR deliberately, or insert greedily and align whatever is left with
  * a single `y` — and the cost race picks. Never a `y2`.
@@ -154,6 +149,35 @@ const zbls = zblsReplacement(zblsSet, F2L_CASES);
  * cost model, starting from an *exact* cross, it is close to a wash.
  */
 const f2lPseudo = f2lPseudoReplacement(F2L_CASES, { region: ["f2l", "f2l"] });
+
+/**
+ * X-cross over `[cross, cross]`: the cross and one F2L pair in a single search, so F2L has
+ * three pairs left. All four slots are searched and the cheapest kept.
+ *
+ * F2L needs nothing special afterwards: its insert phases see the X-cross pair already in
+ * place and skip it at zero cost, whichever order the race picks.
+ *
+ * `force` by default, and that is a measured choice rather than a curriculum one. Over 40
+ * random scrambles, against plain CFOP at 50.27 moves / 65.38 cost:
+ *
+ * - `force`, X-cross every solve: 49.15 / 61.95, in about twice the time. The X-cross
+ *   averages 7.45 moves against the cross's 5.20, and F2L drops from 25.10 to 21.02.
+ * - `compete`, X-cross only where the runner judges it cheaper: 48.52 / 62.41, taken on 13
+ *   of 40, at about 14x plain's time — dearer than `force` as well as slower. The likely
+ *   reason is colour neutrality: the runner commits to an orientation on the first unit's
+ *   own cost, and an X-cross always costs more than a bare cross, so an orientation whose
+ *   race picked the X-cross looks dearer than one that kept a bare cross, and loses.
+ *
+ * Enable it with `replacements: { xcross: { enabled: true } }`; `mode: "compete"` is
+ * there if wanted, but does not currently earn its time. Opt-in and off by default.
+ */
+const xcross: Replacement = {
+  id: "xcross",
+  label: "X-cross",
+  region: ["cross", "cross"],
+  mode: "force",
+  strategies: xcrossStrategies({ costModel: SPEED }),
+};
 
 // --- Extras ------------------------------------------------------------------
 //
@@ -216,19 +240,31 @@ const collEpll: Extra = {
  * finishes the pair *and* orients the last-layer corners, so OLL is done too.
  *
  * Unlike ZBLS its payoff lands inside OLL rather than reshaping it — the region covers
- * `[f2l4, oll]` outright and the next thing is PLL. It fires rarely by construction:
+ * `[f2l, oll]` outright and the next thing is PLL. It fires rarely by construction:
  * WV needs the last-layer edges already oriented, which happens on about 1 solve in 8,
  * and the data is FR-authored so the last slot must be there or a single `y` away.
  */
 const winterSummerVariation = wvSvExtra(wvSet, svSet, { region: ["f2l", "oll"] });
 
-// Not reusable, and worth recording why: APB's `ocllPll` and `collEpll` line up with
-// CFOP's `[oll, pll]` region but both OCLL and COLL assume the last-layer **edges are
-// already oriented**. In APB they are, because EO is a core step; in CFOP nothing has
-// oriented them when OLL begins. Forcing either throws `SettingsError` at the `oll`
-// boundary, correctly — the case table genuinely does not cover the state. A real
-// two-look OLL for CFOP is edge orientation then OCLL, which needs the edge-orienting
-// cases as their own filtered set: data work, not wiring.
+/**
+ * Two-look OLL over `[oll, oll]`: orient the edges (EOLL, 3 cases), then the corners
+ * (OCLL, 7) — what most people learn before the full 57.
+ *
+ * APB's `ocllPll` and `collEpll` look like this but are not: OCLL and COLL both assume the
+ * last-layer edges are already oriented, which APB guarantees with a core EO step and CFOP
+ * does not. Two-look OLL earns that guarantee itself in its first look.
+ *
+ * `force`, because it describes what the solver *knows*: someone who has not learned full
+ * OLL cannot use it, so racing the two and keeping the cheaper would answer the wrong
+ * question. Opt-in and off by default.
+ */
+const twoLookOll: Replacement = {
+  id: "twoLookOll",
+  label: "Two-look OLL (EOLL + OCLL)",
+  region: ["oll", "oll"],
+  mode: "force",
+  strategies: [twoLookOllStrategy(eollSet, ollSet)],
+};
 
 // --- Colour neutrality --------------------------------------------------------
 //
@@ -250,17 +286,17 @@ const DUAL_CN_BOTTOM: Move[][] = [
 // --- The Method definition ---------------------------------------------------
 
 /**
- * The CFOP method: cross, four F2L pair steps, OLL, PLL.
+ * The CFOP method: cross, F2L (raced over pair orders), OLL, PLL.
  *
- * Lookahead defaults to depth 1 across every adjacent pair of core steps. The F2L
- * chain is where it earns most: which pair a step takes changes what the next one
- * faces, so choosing greedily on one insert alone is measurably worse.
+ * Lookahead defaults to depth 1 across every adjacent pair of core steps. Across
+ * `f2l → oll` it means the order race minimises F2L plus the OLL it leaves,
+ * and will knowingly take a dearer F2L for a cheaper OLL.
  */
 export const cfopDefinition: MethodDefinition = {
   id: "cfop",
   label: "CFOP",
   steps: [cross, f2l, oll, pll],
-  replacements: [f2lPseudo, zbls],
+  replacements: [xcross, f2lPseudo, zbls, twoLookOll],
   extras: [zbll, collEpll, winterSummerVariation],
   recommendedSettings: {
     moveCostModel: SPEED,
@@ -271,6 +307,10 @@ export const cfopDefinition: MethodDefinition = {
         ["cross", "f2l"],
         ["f2l", "oll"],
         ["oll", "pll"],
+        // Two-look OLL's own phases: pick the EOLL alg that leaves the cheaper OCLL, and
+        // the OCLL alg that leaves the cheaper PLL.
+        ["eoll", "ocll"],
+        ["ocll", "pll"],
       ],
     },
   },

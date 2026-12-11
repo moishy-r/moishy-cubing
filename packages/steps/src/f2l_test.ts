@@ -7,6 +7,7 @@ import {
   regionSolved,
   runPhase,
   solvedCube,
+  type Strategy,
 } from "@moishy/cubing-core";
 import { advancedF2lBySlot } from "@moishy/algsets/advanced-f2l";
 import { f2lBySlot } from "@moishy/algsets/f2l";
@@ -17,8 +18,8 @@ import {
   F2L_SLOT,
   F2L_SLOTS,
   f2lGoal,
-  f2lStep,
-  f2lSteps,
+  f2lLookup,
+  insertSetupPhase,
   openSlots,
   slotAt,
   slotSignature,
@@ -27,7 +28,27 @@ import {
 } from "./f2l.ts";
 
 const SETS = [f2lBySlot, advancedF2lBySlot];
-const STEPS = f2lSteps(SETS);
+const LOOKUP = f2lLookup(SETS);
+
+/**
+ * The Nth pair inserted, pair at a time: an ordinary case, or a short setup and then a
+ * case. These are the two halves of each step of `greedyInsertStrategy`'s walk, raced
+ * here as alternatives so a test can see which one did the work.
+ */
+function pairStrategies(n: number): Strategy[] {
+  const goal = f2lGoal(n);
+  const insert = {
+    kind: "algorithmic" as const,
+    id: `f2l${n}`,
+    goal,
+    cases: LOOKUP,
+    auf: ["U" as const],
+  };
+  return [
+    { id: `f2l${n}`, phases: [insert] },
+    { id: `f2l${n}Setup`, phases: [insertSetupPhase(`f2l${n}Setup`, goal, LOOKUP), insert] },
+  ];
+}
 const cross = blockSearch("cross", CROSS, { maxDepth: 8 });
 
 /** Race a step's strategies, running each one's phases in order. Cheapest wins. */
@@ -36,7 +57,7 @@ function runStep(
   start: CubeState,
 ): { end: CubeState; cost: number; via: string } | null {
   let best: { end: CubeState; cost: number; via: string } | null = null;
-  for (const strategy of STEPS[n - 1].strategies) {
+  for (const strategy of pairStrategies(n)) {
     let cur = start, cost = 0, ok = true;
     for (const phase of strategy.phases) {
       const seg: PhaseSegment | null = runPhase(phase, cur);
@@ -80,11 +101,9 @@ Deno.test("f2lGoal counts slots, and rejects a swap that nets nothing", () => {
 });
 
 Deno.test("anySlotLookup offers candidates from every slot that has one, tagged", () => {
-  const phase = STEPS[0].strategies[0].phases[0];
-  assertEquals(phase.kind, "algorithmic");
   // Two slots disturbed by triggers that leave each pair in the U layer.
   const s = applyMoves(solvedCube(), parseAlg("R U R' U' L' U' L"));
-  const hit = phase.kind === "algorithmic" ? phase.cases.find(s) : null;
+  const hit = LOOKUP.find(s);
   assert(hit, "no slot recognized a two-pairs-in-U state");
   const slots = new Set(hit.algs.map((v) => variantSlot(v)?.slot).filter(Boolean));
   assert(slots.size >= 2, `expected several slots to offer a case, saw ${[...slots]}`);
@@ -102,7 +121,7 @@ Deno.test("anySlotLookup returns null when no slot has a case", () => {
 // 10 and stalls on the third pair of the other two, because neither set covers every
 // way three unsolved slots can hold each other's pieces. With the setup strategy it
 // is 10 of 10.
-Deno.test("four F2L steps finish F2L from a real cross, on real scrambles", () => {
+Deno.test("pair-at-a-time inserts finish F2L from a real cross, on real scrambles", () => {
   const scrambles = [
     "D2 F2 U2 R2 B2 D B2 U' L2 D' L2 F' R' U2 B U2 F' L' B2 R2",
     "B2 L2 D' B2 D2 R2 U B2 U2 R2 F2 L' U' F' L2 B U2 R' D' F2",
@@ -186,16 +205,6 @@ Deno.test("slotAt reports the physical position a rotation has moved a slot to",
   // The pair itself is untouched: still solved, whatever it is now called.
   assertEquals(solvedSlotCount(turned), 4);
   assertEquals(openSlots(turned), []);
-});
-
-Deno.test("f2lSteps yields four distinctly-identified steps, each with a fallback", () => {
-  assertEquals(STEPS.map((s) => s.id), ["f2l1", "f2l2", "f2l3", "f2l4"]);
-  assertEquals(STEPS.map((s) => s.label), ["F2L 1", "F2L 2", "F2L 3", "F2L 4"]);
-  for (const step of STEPS) {
-    assertEquals(step.strategies.length, 2);
-    assertEquals(step.strategies[1].phases.length, 2, "setup + insert");
-  }
-  assertEquals(f2lStep(2, SETS, { id: "x", label: "Y" }).id, "x");
 });
 
 // The back-slot preference, and the mechanism that makes it free: `runPhase` replaces

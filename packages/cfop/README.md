@@ -18,33 +18,41 @@ for (const seg of res.segments) console.log(seg.unitId, seg.strategyId, seg.cost
 
 ## What it does
 
-Seven core steps: `cross`, `f2l1`–`f2l4`, `oll`, `pll`. The package is configuration only — every
-step is assembled in [`@moishy/steps`](../steps), because none of them is CFOP's alone.
+Four core steps: `cross`, `f2l`, `oll`, `pll`. The package is configuration only — every step is
+assembled in [`@moishy/steps`](../steps), because none of them is CFOP's alone.
 
-**The four F2L steps are interchangeable.** No step names a slot. The goal of step _N_ is "the cross
-is intact and at least _N_ slots are solved", and its lookup offers all four slots' cases at once,
-so `runPhase`'s existing "try every alg, keep the cheapest that reaches the goal" is the pair race.
-Which pair each step takes is decided by cost, per scramble.
+**F2L is one step whose strategies are the pair orders** — all 24, plus a greedy any-order walk as a
+safety net — and the runner's ordinary race picks the cheapest. Four separate pair steps would
+commit to each pair before looking at the next; searching the order is worth about 3 moves of F2L.
+No step names a slot, so an already-solved pair simply costs nothing.
 
-Two consequences worth knowing:
-
-- **An already-solved slot costs nothing.** That is what will let an X-cross replace only the
-  `cross` step — an X-cross is a normal F2L with one pair pre-solved, not a separate process.
-- **The last slot is an ordinary Step**, so a last-slot variant is a Replacement over `[f2l4, f2l4]`
-  and Winter/Summer Variation a checkpoint Extra over `[f2l4, oll]`.
+**Ranked by algSpeed.** `recommendedSettings.moveCostModel` is trangium's algSpeed finger
+simulation, so alg choice and pair order are priced as a person would execute them. The cross is a
+search, which algSpeed cannot price move by move, so it expands on MCC and the cross it finds is
+then priced in algSpeed — `cost` is one unit for the whole solve.
 
 **Rotations are used.** CFOP's F2L data contains them and they are executed as written; the frame an
 alg leaves is the state the next step continues from. Slots are tracked by cubie so a rotation never
 changes which pair a step means, and `slotAt` maps back to the physical position for display.
 
-## Not here yet
+## Options
 
-- **X-cross**, as a `compete` Replacement over `[cross, cross]`.
-- **Last-slot variants** (ZBLS, OLS) and **Winter/Summer Variation**. The data is authored for the
-  FR slot, while CFOP's last slot is whichever one the first three steps did not take.
-- **Two-look OLL.** APB's `ocllPll` and `collEpll` are _not_ reusable: OCLL and COLL both assume the
-  last-layer edges are already oriented, which APB guarantees with a core EO step and CFOP does not.
-  A real two-look OLL is edge orientation then OCLL, which needs the edge-orienting cases as their
-  own set.
+All off by default; enable them through `settings.replacements` / `settings.extras`.
 
-Pre-1.0: solves are verified end to end across 20 scrambles, but the API is not frozen.
+- **`xcross`** — the cross and one F2L pair in a single search, the pair chosen from all four slots,
+  in outer-face moves only. `force`: measured over 40 random scrambles it lowers the solve's cost
+  65.38 → 61.95 (moves 50.27 → 49.15) in about twice the time, while `compete` came out dearer than
+  `force` and far slower — see `src/cfop.ts`.
+- **`zbls`** — insert three pairs, then the last with an alg that orients the last-layer edges.
+  `compete`; measured under MCC it never paid for itself alone, since full OLL was already cheap.
+- **`zbll`** — the whole last layer in one alg, when the edges are oriented. With `zbls`, this is
+  ZB.
+- **`collEpll`** — corners in one alg, then an edge permutation; same condition as `zbll`.
+- **`winterSummerVariation`** — Winter/Summer Variation: finish the last pair and orient the corners
+  together.
+- **`f2lPseudo`** — pseudo-slotting: pairs may go in against a turned D layer, fixed at the end.
+- **`twoLookOll`** — two-look OLL: orient the edges (3 cases), then the corners (7), instead of one
+  of 57. `force`, since it describes what you know rather than a route to race. Measured over 40
+  random scrambles: OLL 7.8 → 14.6 moves, the whole solve 50.3 → 58.4.
+
+Pre-1.0: the API is not frozen.

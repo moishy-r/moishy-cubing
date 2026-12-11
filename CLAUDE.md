@@ -15,10 +15,11 @@ Dependency order is **`cubing-core` → `algsets` → `steps` → `apb`**; nothi
   `CaseLookup` adapters. It owns the `AlgSet` type, which is why those adapters cannot live in
   cubing-core (that would cycle).
 - **`@moishy/steps`** — reusable _steps_: `blockSearch` and the standard block targets (Roux FB,
-  2x2x2, 2x2x3, cross), the block cost model, the six 2x2x3 strategies, and the four F2L pair steps.
-  What algsets is for data, this is for the solving side. Note `CROSS` is the four D-layer edges;
-  APB's 2x2x3 uses the three-edge `CROSS3`. Depends on algsets for exactly one thing: `rouxFbDfdb`'s
-  second phase places DF/DB by alg, so it takes an `AlgSet`.
+  2x2x2, 2x2x3, cross), the block cost model, the six 2x2x3 strategies, F2L (one Step raced over
+  pair orders), the last-slot and last-layer steps. What algsets is for data, this is for the
+  solving side. Note `CROSS` is the four D-layer edges; APB's 2x2x3 uses the three-edge `CROSS3`.
+  Depends on algsets for the `AlgSet` type and its lookup adapters: every alg-solved step takes its
+  case data as an argument, so steps itself imports no set.
 - **`@moishy/apb`** — the APB method. Pure configuration on top of the other three.
 
 Before writing a search in a method package, check whether `steps` already has it — a first block, a

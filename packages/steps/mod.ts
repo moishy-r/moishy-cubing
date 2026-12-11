@@ -51,7 +51,6 @@ export {
   dCorrectionPhase,
   exactProgress,
   f2lOrderedStep,
-  f2lOrderReplacement,
   type F2lProgress,
   f2lPseudoReplacement,
   greedyInsertStrategy,
@@ -62,6 +61,8 @@ export {
   pseudoProgress,
   slotOrders,
 } from "./src/f2l-order.ts";
+
+export { XCROSS_MOVES, xcrossSearch, xcrossStrategies } from "./src/xcross.ts";
 
 export {
   alignOpenSlotToFront,
@@ -80,6 +81,7 @@ export {
   cornersSolved,
   cornersSolvedUpToAUF,
   edgesOriented,
+  eollLookup,
   epllLookup,
   llOriented,
   ocllLookup,
@@ -89,6 +91,7 @@ export {
   ollStep,
   pllLookup,
   pllStep,
+  twoLookOllStrategy,
   zbllStrategy,
 } from "./src/last-layer.ts";
 
@@ -100,11 +103,8 @@ export {
   F2L_SLOTS,
   f2lGoal,
   f2lLookup,
-  f2lSetupStrategy,
   type F2lSlot,
   f2lSlotLookups,
-  f2lStep,
-  f2lSteps,
   insertReachable,
   insertSetupPhase,
   openSlots,

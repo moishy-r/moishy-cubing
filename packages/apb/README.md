@@ -29,9 +29,9 @@ import { apb } from "@moishy/apb";
 const res = await apb.solve("R U2 F' L D B2 R' U F2 D' L2 B R2 U' F D2 B' L U2 R'");
 
 res.solved; // true
-res.solutionString; // "r2 U R2 U F B2 M' D' U r U2 R' U f R' f' ..."
-res.solution.length; // 44
-res.cost; // 46.45 — ergonomic cost, not move count
+res.solutionString; // "r2 U R2 U F B2 M' D' U M' R U' R' f' R' U' R U2 f ..."
+res.solution.length; // 40
+res.cost; // 45.33 — ergonomic cost (algSpeed), not move count
 
 for (const seg of res.segments) {
   console.log(seg.unitId, seg.strategyId, seg.moves.length);

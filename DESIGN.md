@@ -15,9 +15,10 @@ it's the source of truth for "why does it work this way," not the chat history t
   `CaseLookup` adapters. It owns the `AlgSet` type, which is why those adapters cannot sit in
   cubing-core without a cycle. No solving logic.
 - `@moishy/steps` - reusable _steps_: `blockSearch` and the standard block targets (Roux first
-  block, 2x2x2, 2x2x3, cross), the block cost model, the six 2x2x3 strategies, and the four F2L pair
-  steps. What `algsets` is for data, this is for the solving side — a first block is the same search
-  whoever calls it, and F2L is the same four slots whoever is filling them.
+  block, 2x2x2, 2x2x3, cross), the block cost model, the six 2x2x3 strategies, F2L (one Step raced
+  over pair orders), and the last-slot and last-layer steps. What `algsets` is for data, this is for
+  the solving side — a first block is the same search whoever calls it, and F2L is the same four
+  slots whoever is filling them.
 - `@moishy/apb` - the APB method plugin. Reference implementation for "how to add a new method" -
   copy this package's shape for `@moishy/cfop`, `@moishy/roux`, etc. A method package should be
   mostly wiring: which algset backs each step, what its recognition keys on, how steps sequence.
@@ -579,25 +580,27 @@ Rough build order, each step depending on the last:
 
 ## Open Questions (Not Yet Resolved)
 
-- **Recognition/Lookahead safety for real algset data** (see the flagged concern in "Algset schema &
-  authoring"): confirm, per algorithmic Step, that its variants' actual relationship (exact-state /
-  AUF-conjugation / permutation-only / region-masked) matches what that Step's goal predicate
-  assumes, before treating Lookahead-driven variant selection as safe for it. Directly relevant to
-  `dfdb`'s r/M substitution and any Lookahead scope touching `brPair`/`eo`/`lxs`. This is step 8
-  work, not something to carry in as an assumption.
-- Plain `/eo` isn't in the landed subpath-export list (`zbll`, `oll`, `pll`, `br-pair`, `eo-pair`,
-  `dfdb`, `lxs`) - confirm whether that's a genuine gap or just missing from the list.
-- Naming layer: subpath exports are kebab-case (`br-pair`), internal Step/Strategy ids are camelCase
-  (`brPair`) - probably fine as different layers, not yet explicitly confirmed.
-- No placeholder yet for the `oll` _Extra_ (distinct from the already-real `oll` data set, which the
-  Extra should just reuse), `eo-back-slot`, or `lxs-back-slot` - expected, these postdate the steps
-  1-7 pass, just need adding.
 - Whether Lookahead should be able to peek across a dynamically-_chosen_ Replacement/Extra's
   boundary rather than only referencing concrete static ids (see the Overlapping regions section) -
-  not required for correctness today, worth revisiting once more than one method's worth of real
-  replacements exist to generalize from.
+  not required for correctness today. Not blocking 1.0: it would be an additive setting, not a
+  change to an existing one.
 
 Resolved:
+
+- **Recognition/Lookahead safety for real algset data** - safe by construction rather than by a
+  per-Step audit: `runPhase` goal-checks every candidate alg against the phase's own goal predicate
+  before it can win, so a variant whose relationship to the case differs from what the Step assumes
+  (AUF-conjugate, region-masked, an r/M substitution) is rejected, never applied wrongly. The
+  remaining risk is a _missed_ case, which recognition-collision tests (`assertValidAlgSet`) and the
+  end-to-end solve tests cover.
+- Plain `/eo` subpath - not a gap. APB's `eo` step is the `dbr-solved-eo-(1)` subset of
+  `@moishy/algsets/eo-pair` (the BR pair already solved in place), selected by a filter, not a set
+  of its own. Likewise `eoBackSlot` is eo-pair's `dfr` subset.
+- Naming layer - decided for 1.0: subpath exports are kebab-case (`br-pair`, following the JSR/npm
+  path convention) and Step/Strategy/Replacement/Extra ids are camelCase (`brPair`, following JS
+  identifiers). Different layers, deliberately different styles.
+- The `oll` Extra, `eoBackSlot` and `lxs-back-slot` - all landed (APB's `oll` Extra reuses the `oll`
+  set; `lxs-back-slot` is its own subpath).
 
 - Rotation half-turn multiplier and `isPrime` cost-neutrality - decided during the step 3 port
   (rotations get the multiplier, direction is cost-neutral); see the MCC section above.

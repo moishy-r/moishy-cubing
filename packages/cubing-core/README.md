@@ -106,7 +106,7 @@ import { Method, type MethodDefinition } from "@moishy/cubing-core";
 
 const definition: MethodDefinition = {
   id: "cfop",
-  steps: [crossStep, f2lStep, ollStep, pllStep],
+  steps: [cross, f2l, oll, pll], // see @moishy/cfop for the real thing
   recommendedSettings: { colorNeutrality: "fixed", lookahead: { depth: 1 } },
 };
 
