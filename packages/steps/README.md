@@ -80,12 +80,19 @@ reaching for it, because the reason is arithmetic rather than a wiring gap.
 alg that inserts the fourth and orients the last-layer edges) and `wvSvExtra` (Winter/Summer
 Variation, spliced part-way through the last insert).
 
+**Last layer** — `ollStep`, `pllStep`, and the multi-look strategies: `twoLookOllStrategy` (EOLL
+then OCLL, for a method that reaches the last layer with edges unoriented), `ocllPllStrategy` and
+`collEpllStrategy` (both need the edges already oriented), `ollPllStrategy` and `zbllStrategy`. Each
+lookup keys on only what its step reads — orientation for OLL, the U-layer edges for EOLL, the
+corners for COLL — and recognizes up to both pre- and post-AUF.
+
 ## Why it depends on @moishy/algsets
 
-Only `rouxFbDfdb` needs it: its second phase places DF/DB by algorithm, so it takes an `AlgSet`.
-Shipping the strategy whole is the point — it is the reference phase-chaining case and the cheapest
-of the six, and splitting it would leave every method re-deriving the same pool key, frame-relative
-flag and shared cost model. Everything else here is algset-free.
+Every step solved by algorithm takes its case data as an `AlgSet` argument and builds its
+recognition with algsets' `CaseLookup` adapters (`regionLookup`, `aufInvariantLookup`) — the F2L,
+last-slot and last-layer steps, and `rouxFbDfdb`, whose second phase places DF/DB by algorithm. The
+data itself is never imported: a method chooses which sets to pass, so steps ships no case data of
+its own.
 
 Dependency order across the workspace is `cubing-core → algsets → steps → methods`; nothing points
 back up.

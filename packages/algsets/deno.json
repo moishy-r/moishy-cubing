@@ -10,6 +10,7 @@
     "./dfdb": "./src/dfdb/index.ts",
     "./eo-pair": "./src/eo-pair/index.ts",
     "./eodr": "./src/eodr/index.ts",
+    "./eoll": "./src/eoll/index.ts",
     "./f2l": "./src/f2l/index.ts",
     "./form-pair": "./src/form-pair/index.ts",
     "./fr-pair": "./src/fr-pair/index.ts",

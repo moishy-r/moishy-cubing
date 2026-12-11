@@ -79,6 +79,7 @@ export {
   cornersSolved,
   cornersSolvedUpToAUF,
   edgesOriented,
+  eollLookup,
   epllLookup,
   llOriented,
   ocllLookup,
@@ -88,6 +89,7 @@ export {
   ollStep,
   pllLookup,
   pllStep,
+  twoLookOllStrategy,
   zbllStrategy,
 } from "./src/last-layer.ts";
 

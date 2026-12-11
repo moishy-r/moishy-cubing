@@ -8,6 +8,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
+### Added
+
+- **Two-look OLL for CFOP**, the last item it was missing short of X-cross. Orient the last-layer
+  edges, then the corners: 3 + 7 cases instead of 57.
+  - `@moishy/algsets/eoll` — new set, the three edge shapes (line, L, dot) with 3–5 algs each, every
+    one tested to produce its shape and leave F2L alone.
+  - `@moishy/steps`: `eollLookup` (keyed on the U-layer edges' orientation only) and
+    `twoLookOllStrategy` (EOLL then OCLL, the latter reusing OLL 21–27).
+  - `@moishy/cfop`: a `twoLookOll` Replacement over `[oll, oll]`, opt-in, `force` — it describes
+    what the solver knows, so it is not raced against full OLL. Lookahead runs EOLL→OCLL→PLL. Over
+    40 seeded scrambles every solve completes; OLL 7.90 → 13.82 moves and the whole solve 51.23 →
+    57.77, inside the 55–60 of a human two-look CFOP solve.
+
 ### Removed — breaking
 
 - **`@moishy/steps`: `f2lStep`, `f2lSteps`, `f2lSetupStrategy` and `f2lOrderReplacement`.** The

@@ -23,6 +23,7 @@ import {
   type CaseLookup,
   cornerSignature,
   type CubeState,
+  eoSignature,
   fallThrough,
   isSolved,
   type MethodDefinition,
@@ -97,6 +98,20 @@ const OCLL_IDS = new Set([
 /** OCLL — the seven all-edges-oriented OLL cases, reused rather than re-authored. */
 export function ocllLookup(oll: AlgSet): CaseLookup {
   return aufInvariantLookup(oll, orientationSignature(), (c) => OCLL_IDS.has(c.id));
+}
+
+/** The four U-layer edge slots (UR, UF, UL, UB): what EOLL recognizes on. */
+const U_EDGE_SLOTS = [0, 1, 2, 3] as const;
+
+/**
+ * EOLL — the first look of two-look OLL, keyed on the U-layer edges' orientation only.
+ *
+ * The corners are deliberately ignored: they are the second look's job, and keying on
+ * them would split each of the three edge shapes into dozens of cases the set does not
+ * (and should not) hold.
+ */
+export function eollLookup(eoll: AlgSet): CaseLookup {
+  return aufInvariantLookup(eoll, eoSignature(U_EDGE_SLOTS));
 }
 
 /** EPLL — the PLL cases whose corners are already solved (Ua/Ub/Z/H). */
@@ -184,6 +199,31 @@ export function ocllPllStrategy(oll: AlgSet, pll: AlgSet, id = "ocllPll"): Strat
         auf: ["U"],
       },
       { kind: "algorithmic", id: "pll", goal: isSolved, cases: pllLookup(pll), auf: ["U"] },
+    ],
+  };
+}
+
+/**
+ * Two-look OLL as one strategy: orient the edges (EOLL), then the corners (OCLL).
+ *
+ * What most people learn before full OLL — 3 edge cases and 7 corner cases instead of 57.
+ * Unlike {@link ocllPllStrategy} it needs nothing from earlier steps, so it works in a
+ * method that, like CFOP, reaches the last layer with the edges unoriented. A skip of
+ * either look is free: a phase whose goal already holds costs no moves.
+ */
+export function twoLookOllStrategy(eoll: AlgSet, oll: AlgSet, id = "twoLookOll"): Strategy {
+  return {
+    id,
+    label: "EOLL + OCLL",
+    phases: [
+      {
+        kind: "algorithmic",
+        id: "eoll",
+        goal: edgesOriented,
+        cases: eollLookup(eoll),
+        auf: ["U"],
+      },
+      { kind: "algorithmic", id: "ocll", goal: llOriented, cases: ocllLookup(oll), auf: ["U"] },
     ],
   };
 }

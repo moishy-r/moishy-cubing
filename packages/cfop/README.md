@@ -47,13 +47,12 @@ All off by default; enable them through `settings.replacements` / `settings.extr
 - **`winterSummerVariation`** — Winter/Summer Variation: finish the last pair and orient the corners
   together.
 - **`f2lPseudo`** — pseudo-slotting: pairs may go in against a turned D layer, fixed at the end.
+- **`twoLookOll`** — two-look OLL: orient the edges (3 cases), then the corners (7), instead of one
+  of 57. `force`, since it describes what you know rather than a route to race. Measured over 40
+  seeded scrambles: OLL 7.9 → 13.8 moves, the whole solve 51.2 → 57.8.
 
 ## Not here yet
 
 - **X-cross**, as a `compete` Replacement trading cross moves against F2L moves.
-- **Two-look OLL.** APB's `ocllPll` and `collEpll` are _not_ reusable: OCLL and COLL both assume the
-  last-layer edges are already oriented, which APB guarantees with a core EO step and CFOP does not.
-  A real two-look OLL is edge orientation then OCLL, which needs the edge-orienting cases as their
-  own set.
 
 Pre-1.0: the API is not frozen.

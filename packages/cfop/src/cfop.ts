@@ -32,10 +32,12 @@ import {
   type MethodDefinition,
   type Move,
   parseAlg,
+  type Replacement,
 } from "@moishy/cubing-core";
 import { advancedF2lBySlot } from "@moishy/algsets/advanced-f2l";
 import { f2lBySlot } from "@moishy/algsets/f2l";
 import { generatedF2lBySlot } from "@moishy/algsets/generated-f2l";
+import { eoll as eollSet } from "@moishy/algsets/eoll";
 import { oll as ollSet } from "@moishy/algsets/oll";
 import { pll as pllSet } from "@moishy/algsets/pll";
 import {
@@ -49,6 +51,7 @@ import {
   f2lSlotLookups,
   ollStep,
   pllStep,
+  twoLookOllStrategy,
   wvSvExtra,
   zbllStrategy,
   zblsReplacement,
@@ -213,13 +216,25 @@ const collEpll: Extra = {
  */
 const winterSummerVariation = wvSvExtra(wvSet, svSet, { region: ["f2l", "oll"] });
 
-// Not reusable, and worth recording why: APB's `ocllPll` and `collEpll` line up with
-// CFOP's `[oll, pll]` region but both OCLL and COLL assume the last-layer **edges are
-// already oriented**. In APB they are, because EO is a core step; in CFOP nothing has
-// oriented them when OLL begins. Forcing either throws `SettingsError` at the `oll`
-// boundary, correctly — the case table genuinely does not cover the state. A real
-// two-look OLL for CFOP is edge orientation then OCLL, which needs the edge-orienting
-// cases as their own filtered set: data work, not wiring.
+/**
+ * Two-look OLL over `[oll, oll]`: orient the edges (EOLL, 3 cases), then the corners
+ * (OCLL, 7) — what most people learn before the full 57.
+ *
+ * APB's `ocllPll` and `collEpll` look like this but are not: OCLL and COLL both assume the
+ * last-layer edges are already oriented, which APB guarantees with a core EO step and CFOP
+ * does not. Two-look OLL earns that guarantee itself in its first look.
+ *
+ * `force`, because it describes what the solver *knows*: someone who has not learned full
+ * OLL cannot use it, so racing the two and keeping the cheaper would answer the wrong
+ * question. Opt-in and off by default.
+ */
+const twoLookOll: Replacement = {
+  id: "twoLookOll",
+  label: "Two-look OLL (EOLL + OCLL)",
+  region: ["oll", "oll"],
+  mode: "force",
+  strategies: [twoLookOllStrategy(eollSet, ollSet)],
+};
 
 // --- Colour neutrality --------------------------------------------------------
 //
@@ -251,7 +266,7 @@ export const cfopDefinition: MethodDefinition = {
   id: "cfop",
   label: "CFOP",
   steps: [cross, f2l, oll, pll],
-  replacements: [f2lPseudo, zbls],
+  replacements: [f2lPseudo, zbls, twoLookOll],
   extras: [zbll, collEpll, winterSummerVariation],
   recommendedSettings: {
     moveCostModel: SPEED,
@@ -262,6 +277,10 @@ export const cfopDefinition: MethodDefinition = {
         ["cross", "f2l"],
         ["f2l", "oll"],
         ["oll", "pll"],
+        // Two-look OLL's own phases: pick the EOLL alg that leaves the cheaper OCLL, and
+        // the OCLL alg that leaves the cheaper PLL.
+        ["eoll", "ocll"],
+        ["ocll", "pll"],
       ],
     },
   },

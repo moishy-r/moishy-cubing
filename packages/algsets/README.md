@@ -34,25 +34,26 @@ lookahead worth having.
 
 ## Sets
 
-| Import                          | Cases | Set                       |
-| ------------------------------- | ----- | ------------------------- |
-| `@moishy/algsets/zbll`          | 472   | ZBLL                      |
-| `@moishy/algsets/f2l`           | 41x4  | F2L, all four slots       |
-| `@moishy/algsets/advanced-f2l`  | 136   | Advanced F2L (all slots)  |
-| `@moishy/algsets/generated-f2l` | 474   | Generated F2L (all slots) |
-| `@moishy/algsets/dfdb`          | 527   | DF/DB pair (APB block223) |
-| `@moishy/algsets/zbls`          | 301   | ZBLS                      |
-| `@moishy/algsets/eo-pair`       | 148   | EO Pair                   |
-| `@moishy/algsets/lxs`           | 116   | Last Extended Slot        |
-| `@moishy/algsets/lxs-back-slot` | 116   | Last Extended Slot (back) |
-| `@moishy/algsets/br-pair`       | 89    | BR Pair                   |
-| `@moishy/algsets/fr-pair`       | 89    | FR Pair                   |
-| `@moishy/algsets/oll`           | 57    | OLL                       |
-| `@moishy/algsets/eodr`          | 55    | EODR                      |
-| `@moishy/algsets/coll-epll`     | 40    | COLL + EPLL               |
-| `@moishy/algsets/sv`            | 27    | Summer Variation          |
-| `@moishy/algsets/wv`            | 27    | Winter Variation          |
-| `@moishy/algsets/pll`           | 21    | PLL                       |
+| Import                          | Cases | Set                        |
+| ------------------------------- | ----- | -------------------------- |
+| `@moishy/algsets/zbll`          | 472   | ZBLL                       |
+| `@moishy/algsets/f2l`           | 41x4  | F2L, all four slots        |
+| `@moishy/algsets/advanced-f2l`  | 136   | Advanced F2L (all slots)   |
+| `@moishy/algsets/generated-f2l` | 474   | Generated F2L (all slots)  |
+| `@moishy/algsets/dfdb`          | 527   | DF/DB pair (APB block223)  |
+| `@moishy/algsets/zbls`          | 301   | ZBLS                       |
+| `@moishy/algsets/eo-pair`       | 148   | EO Pair                    |
+| `@moishy/algsets/lxs`           | 116   | Last Extended Slot         |
+| `@moishy/algsets/lxs-back-slot` | 116   | Last Extended Slot (back)  |
+| `@moishy/algsets/br-pair`       | 89    | BR Pair                    |
+| `@moishy/algsets/fr-pair`       | 89    | FR Pair                    |
+| `@moishy/algsets/oll`           | 57    | OLL                        |
+| `@moishy/algsets/eodr`          | 55    | EODR                       |
+| `@moishy/algsets/coll-epll`     | 40    | COLL + EPLL                |
+| `@moishy/algsets/sv`            | 27    | Summer Variation           |
+| `@moishy/algsets/wv`            | 27    | Winter Variation           |
+| `@moishy/algsets/pll`           | 21    | PLL                        |
+| `@moishy/algsets/eoll`          | 3     | EOLL (two-look OLL, edges) |
 
 Notes:
 

@@ -7,7 +7,7 @@ import {
   regionSolved,
   solvedCube,
 } from "@moishy/cubing-core";
-import { CROSS, F2L, solvedSlotCount } from "@moishy/steps";
+import { CROSS, edgesOriented, F2L, llOriented, solvedSlotCount } from "@moishy/steps";
 import { normalizeOrientation } from "@moishy/cubing-core";
 import { formatAlg, Method, type MethodDefinition, type Move } from "@moishy/cubing-core";
 import { ocllPllStrategy } from "@moishy/steps";
@@ -60,7 +60,7 @@ Deno.test("the method definition is the shape CFOP describes", () => {
   // Replacements are available on every solve; Extras are conditional. ZBLL and COLL+EPLL
   // both need the last-layer edges already oriented, which plain CFOP never guarantees, so
   // they are Extras with a boundary trigger — not Replacements that quietly find no case.
-  assertEquals(cfopDefinition.replacements?.map((r) => r.id), ["f2lPseudo", "zbls"]);
+  assertEquals(cfopDefinition.replacements?.map((r) => r.id), ["f2lPseudo", "zbls", "twoLookOll"]);
   assertEquals(
     cfopDefinition.extras?.map((e) => e.id),
     ["zbll", "collEpll", "winterSummerVariation"],
@@ -215,6 +215,36 @@ Deno.test("APB's two-look last layer is correctly not applicable to CFOP", async
     Error,
     "ocllPll",
   );
+});
+
+// Two-look OLL: the edges, then the corners — APB's OCLL with the first look CFOP lacks.
+Deno.test("two-look OLL is opt-in, and off by default", async () => {
+  const res = await cfop.solve(SCRAMBLES[0]);
+  assert(!res.segments.some((s) => s.unitId === "twoLookOll"), "must not fire unless enabled");
+  const replacement = cfopDefinition.replacements!.find((r) => r.id === "twoLookOll")!;
+  assertEquals(replacement.region, ["oll", "oll"]);
+  // `force`: it describes what the solver knows, so it is not raced against full OLL.
+  assertEquals(replacement.mode, "force");
+});
+
+Deno.test("two-look OLL, enabled, solves every scramble in two looks", async () => {
+  const shapes = new Set<string>();
+  for (const scramble of SCRAMBLES) {
+    const res = await cfop.solve(scramble, { replacements: { twoLookOll: { enabled: true } } });
+    const seg = res.segments.find((s) => s.unitId === "twoLookOll");
+    assert(seg, `two-look OLL did not run on "${scramble}"`);
+    assertEquals(seg.phases.map((p) => p.phaseId), ["eoll", "ocll"]);
+    const [eoll, ocll] = seg.phases;
+    assert(edgesOriented(eoll.endState), `EOLL left an edge flipped on "${scramble}"`);
+    assert(regionSolved(F2L)(eoll.endState), `EOLL broke F2L on "${scramble}"`);
+    assert(llOriented(ocll.endState), `OCLL left the last layer unoriented on "${scramble}"`);
+    if (eoll.caseId) shapes.add(eoll.caseId);
+    const framed = applyMoves(applyMoves(solvedCube(), parseAlg(scramble)), res.orientation);
+    assert(isSolved(applyMoves(framed, res.solution)), `not solved: "${scramble}"`);
+  }
+  // Every edge shape turns up in twenty solves; a missing one would mean its case never
+  // recognizes.
+  assertEquals([...shapes].sort(), ["dot", "l-shape", "line"]);
 });
 
 // ZBLS: insert three pairs, then finish the fourth with an alg that orients the
