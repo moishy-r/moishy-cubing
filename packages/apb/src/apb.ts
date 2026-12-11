@@ -98,6 +98,7 @@ import {
   regionSolvedAndEO,
   type Replacement,
   type SearchPhase,
+  type Step,
 } from "@moishy/cubing-core";
 import { brPair as brPairSet } from "@moishy/algsets/br-pair";
 import { frPair as frPairSet } from "@moishy/algsets/fr-pair";
@@ -178,7 +179,7 @@ const searchPhase = (
 // Recognized on the location+orientation of the DRB corner (7) and BR edge (11):
 // 0 signature collisions across all 89 cases (verified), every recognized state
 // solved by its primary alg.
-const brPair: MethodDefinition["steps"][number] = {
+const brPair: Step = {
   id: "brPair",
   label: "BR Pair",
   strategies: [{
@@ -195,7 +196,7 @@ const brPair: MethodDefinition["steps"][number] = {
 // to plain EO). Recognized on the EO-edge slot pattern (up to AUF).
 const DBR_EO = "dbr-solved-eo-(1)";
 const eoLookup = regionLookup(eoPairSet, eoSignature(EO_EDGE_SLOTS), (c) => c.subset === DBR_EO);
-const eo: MethodDefinition["steps"][number] = {
+const eo: Step = {
   id: "eo",
   label: "EO",
   strategies: [{ id: "eo", phases: [alg("eo", regionSolvedAndEO(AFTER_BR), eoLookup)] }],
@@ -204,7 +205,7 @@ const eo: MethodDefinition["steps"][number] = {
 // --- Step: lxs (LXS) ---------------------------------------------------------
 // Last slot: places DFR corner (4), FR edge (8), DR edge (4). Recognized on
 // those three pieces' location+orientation (edges already oriented from eo).
-const lxs: MethodDefinition["steps"][number] = {
+const lxs: Step = {
   id: "lxs",
   label: "LXS",
   strategies: [{
@@ -224,7 +225,7 @@ const zbllLookup = fallThrough(
   aufInvariantLookup(zbllSet, zbllSet.signature),
   aufInvariantLookup(pllSet, pllSet.signature),
 );
-const zbll: MethodDefinition["steps"][number] = {
+const zbll: Step = {
   id: "zbll",
   label: "ZBLL",
   strategies: [{ id: "zbll", phases: [alg("zbll", isSolved, zbllLookup)] }],

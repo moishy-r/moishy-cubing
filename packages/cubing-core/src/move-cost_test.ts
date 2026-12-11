@@ -1,11 +1,6 @@
 import { assert, assertAlmostEquals, assertEquals } from "@std/assert";
 import { parseAlg } from "./notation.ts";
-import {
-  createBlockCostModel,
-  createDefaultMoveCostModel,
-  type MoveCostModel,
-  scoreAlg,
-} from "./move-cost.ts";
+import { createDefaultMoveCostModel, type MoveCostModel, scoreAlg } from "./move-cost.ts";
 
 const twoH = createDefaultMoveCostModel(); // default is 2H
 const oh = createDefaultMoveCostModel({ mode: "OH" });
@@ -112,32 +107,6 @@ Deno.test("the interface is pluggable: a custom flat model works", () => {
   assertEquals(scoreAlg(parseAlg("R2 x M' D"), flat), 4);
 });
 
-Deno.test("block cost model: wide b is prohibitive, slices are direction-aware", () => {
-  const block = createBlockCostModel();
-  const c = (alg: string) => block.cost(parseAlg(alg)[0], { prevMove: null, index: 0 });
-  // A wide b costs multiple clean moves — a search will route around it.
-  assert(c("b") > 3 * c("R"), "wide b must be prohibitively expensive vs R");
-  assert(c("b") > c("r"), "wide b must cost far more than the ergonomic wide r");
-  // Direction matters for slices (unlike the default model): M' ≪ M, S' ≪ S.
-  assert(c("M'") < c("M"), "M' is easier than M");
-  assert(c("S'") < c("S"), "S' is far easier than S");
-  // Right-hand/U moves are the cheap baseline; a leading rotation is cheap too.
-  assertAlmostEquals(c("R"), c("U"));
-  assert(c("y") < c("R") + 1, "a re-hold rotation is cheap (block may start rotated)");
-});
-
-Deno.test("block cost model is move-count-biased: fewer clean moves beats more", () => {
-  const block = createBlockCostModel();
-  // Every move carries a floor, so a shorter sequence of clean moves wins even
-  // when a longer one is individually all-cheap.
-  assert(scoreAlg(parseAlg("R U R'"), block) < scoreAlg(parseAlg("R U R' U R"), block));
-});
-
-// The floor that keeps a regrip from winning a race it should lose. For any step whose
-// recognition is AUF-invariant — every last-layer step, and the F2L slots — a whole-cube
-// rotation can always be replaced by at most a pre-AUF plus a post-AUF. Priced below
-// two quarter turns, a rotation wins on cost alone: at y = 1.8 a real CFOP solve spent
-// a regrip to save 0.2. Every rotation must stay above that floor.
 Deno.test("a rotation costs more than the two AUF turns that can replace it", () => {
   // A pre-AUF and a post-AUF sit at opposite ends of the alg, so the pair costs two
   // separate U turns — NOT `score("U U'")`, which would add the same-family overwork

@@ -261,11 +261,11 @@ costs more than an X-cross on its own, so a race would never pick it - and, with
 a fallback chain (XXXcross -> XXcross -> X-cross -> plain cross) that is a preference, not a price.
 What makes a Strategy "produce nothing" is ordinary: a search that hits its depth cap, node cap or
 time budget, or a lookup with no case. The depth and time caps are overridable per solve for a
-unit's own searches (`ReplacementOptions.searchMaxDepth` / `searchTimeBudgetMs`), as they already
-were for a Step's.
+unit's own searches (`UnitOptions.searchMaxDepth` / `searchTimeBudgetMs`), as they already were for
+a Step's.
 
 ```ts
-interface ReplacementOptions {
+interface UnitOptions {
   enabled?: boolean; // Defaults to false in the LIBRARY. A Method may recommend
   // a `compete` one on via `recommendedSettings.replacements`,
   // and the caller still overrides that - see the note below
@@ -275,7 +275,7 @@ interface ReplacementOptions {
   // author picks a sensible default mode, they
   // don't get to lock it.
 }
-// settings.replacements: { [replacementId: string]: ReplacementOptions }
+// settings.replacements: { [replacementId: string]: UnitOptions }
 ```
 
 **On a Method recommending a Replacement ON.** The original rule here was absolute: no
@@ -448,8 +448,8 @@ operate at different scopes and get turned on/off for different reasons.
 preparation pass, replacing the earlier `stepOverrides`-only predecessor). `stepOptions`
 (`forceStrategy`/`enabledStrategies`/`phaseChaining`), `PhaseChainingOptions` (slack-based upstream
 pooling via `searchMany`), `LookaheadOptions` (`depth`/`scope`, spanning both adjacent core-Step
-pairs and algorithmic-phase pairs inside one Strategy), opt-in `ReplacementOptions`, the
-region-covering DP for overlapping compete regions, force-mode carve-out + conflict validation, and
+pairs and algorithmic-phase pairs inside one Strategy), opt-in `UnitOptions`, the region-covering DP
+for overlapping compete regions, force-mode carve-out + conflict validation, and
 `MethodDefinition.recommendedSettings` layering are all live and covered by `method_test.ts`. APB
 supplies only configuration on top.
 
@@ -558,8 +558,11 @@ function solve(
 ): Promise<SolveResult>;
 ```
 
-This keeps the API browser-safe (cancellable, non-blocking) without a breaking change later when
-real worker-based parallelism gets added.
+This keeps the signature stable for when real worker-based parallelism gets added. Today the solve
+runs synchronously in one task: it does not yield, so an `abort()` issued mid-solve cannot fire
+until it has finished, and only a signal aborted beforehand takes effect. `timeBudgetMs` works
+throughout (it reads the clock). A caller that needs to stop a running solve runs it in a Worker and
+terminates the worker, which is what both demos do.
 
 ## Rendering
 

@@ -3,7 +3,7 @@
 // See /DESIGN.md ("Step -> Strategy -> Phase"):
 //   - Step     — a named slot in a method's step list (e.g. `2x2x3`, `ZBLL`).
 //   - Strategy — one way to solve a Step; an ordered list of Phases. A Step can
-//                register several; the solver races them by MCC (step 6).
+//                register several; the solver races them by cost.
 //   - Phase    — the atomic unit inside a Strategy. Either a `SearchPhase`
 //                (configures the generic search engine — no algs) or an
 //                `AlgorithmicPhase` (case lookup + alg + AUF handling).
@@ -48,7 +48,7 @@ export interface SearchPhase {
    * `heuristic` must both use it — an admissible pruning table is built for one
    * specific model. Use when a phase should optimize a different objective than
    * the rest of the solve: APB's block223 phases rank by move count (matching
-   * OnionHoney's block analyzer) while every later phase keeps the ergonomic MCC.
+   * OnionHoney's block analyzer) while every later phase keeps the method's model.
    * Applies to algorithmic phases too, so a search+alg strategy can be ranked as
    * a whole under one objective. Defaults to the solve-global model.
    */
@@ -195,7 +195,7 @@ export interface AlgorithmicPhase {
   /**
    * Cost model for *this phase only*, overriding the solve-global model — e.g. the
    * whole of APB's block223 (including this DFDB alg) ranks by move count while the
-   * last layer keeps ergonomic MCC. Defaults to the solve-global model.
+   * last layer keeps the method's model. Defaults to the solve-global model.
    */
   costModel?: MoveCostModel;
   /**
@@ -265,7 +265,7 @@ export interface Step {
 
 /** Solve-time context threaded through phases by the pipeline runner. */
 export interface SolveContext {
-  /** Cost model for MCC scoring. Defaults to {@link createDefaultMoveCostModel}. */
+  /** Cost model for scoring. Defaults to {@link createDefaultMoveCostModel}. */
   costModel?: MoveCostModel;
   /** The move executed immediately before this phase (continuous across phases). */
   prevMove?: Move | null;
@@ -283,7 +283,7 @@ export interface PhaseSegment {
   kind: PhaseKind;
   /** The moves this phase contributes (including any AUF for algorithmic phases). */
   moves: Move[];
-  /** MCC cost of `moves`, threaded from `context.prevMove`. */
+  /** Cost of `moves` under the model, threaded from `context.prevMove`. */
   cost: number;
   startState: CubeState;
   endState: CubeState;
@@ -487,7 +487,7 @@ function assemble(
 }
 
 /**
- * Executes a single phase against `start`, returning its best (cheapest by MCC)
+ * Executes a single phase against `start`, returning its best (cheapest by cost)
  * segment, or `null` if the phase cannot reach its goal.
  *
  * - Search phases run the generic engine over the allowed moves.
@@ -636,7 +636,7 @@ export interface PhaseCandidateOptions {
    * Ignored by algorithmic phases (whose pool is their case's variants).
    */
   searchSlack?: number;
-  /** Cap on candidates returned (cheapest-MCC-first). */
+  /** Cap on candidates returned (cheapest first). */
   max?: number;
 }
 

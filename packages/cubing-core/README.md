@@ -68,9 +68,8 @@ import { algSpeed, createAlgSpeedCostModel } from "@moishy/cubing-core";
 
 algSpeed("F' U2 F U F' U' F"); // 11.6
 algSpeed("y' R' U2 R U R' U' R"); // 10.4 — the rotation and R moves win, as they should
-``` A block-building
-variant (`createBlockCostModel`) is also exported — move-count-dominant and wide-averse, for the
-phases where blockbuilders care about turn count rather than smoothness.
+``` The block-building
+model — move-count-dominant and wide-averse — is `BLOCK_COST_MODEL` in `@moishy/steps`.
 
 ## Search
 

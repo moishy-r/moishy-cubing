@@ -190,7 +190,7 @@ function zblsPhase(set: AlgSet, id = "zbls"): AlgorithmicPhase {
 }
 
 /**
- * ZBLS as a `compete` Replacement over a method's F2L steps: insert three pairs, then
+ * ZBLS as a `compete` Replacement over a method's F2L step: insert three pairs, then
  * finish the fourth with an alg that orients the last-layer edges on the way.
  *
  * One strategy per choice of which three pairs go in and in what order — 24 of them — each
@@ -216,7 +216,7 @@ function zblsPhase(set: AlgSet, id = "zbls"): AlgorithmicPhase {
  * physically at front-right (measured: 32 of 166 completed orders hand over a drifted frame).
  * Nothing strips or rewrites a rotation.
  *
- * Each order carries the same short setup fallback the plain F2L steps do, and it is not
+ * Each order carries the same short setup fallback the plain F2L step does, and it is not
  * optional here: fixing which three pairs go in means a state some slot could have handled
  * may have nothing left for the slots this order allows. Without it the three-insert route
  * failed on 39 of 60 crosses, while recognition, once reached, was already 100%.

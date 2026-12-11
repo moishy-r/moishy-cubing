@@ -110,9 +110,9 @@ Full reference:
 ## Also Exported
 
 `apbDefinition` — the raw `MethodDefinition`, so a UI can generate its options form from the method
-itself and stay in sync (this is what the demo page does). Plus the piece groups APB's steps target
-(`BLOCK223`, `AFTER_BR`, `F2L`, `BR_PAIR`, `LAST_SLOT`, `EO_EDGE_SLOTS`) and the `PieceRegion` type,
-for reading a result.
+itself and stay in sync (this is what the demo page does). Plus the piece groups only APB has
+(`AFTER_BR`, `BR_PAIR`, `LAST_SLOT`, `EO_EDGE_SLOTS`), for reading a result. Its 2x2x3 and F2L
+regions are `BLOCK223` and `F2L` from `@moishy/steps`.
 
 The method-wiring helpers in `src/geometry.ts` (goal predicates, recognition signatures, lookup
 builders) are deliberately **not** exported: they are internals, and some are specific to APB's

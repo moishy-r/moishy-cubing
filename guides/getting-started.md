@@ -170,7 +170,7 @@ Searching is capped so a solve cannot run away:
 ```ts
 const res = await apb.solve(scramble, {}, {
   timeBudgetMs: 10_000, // give up after 10s and return solved: false
-  signal: controller.signal, // AbortSignal — cancel from outside
+  signal: controller.signal, // AbortSignal — only an abort before the solve starts lands
   maxDepth: 20, // default search-depth bound for phases without their own
 });
 ```

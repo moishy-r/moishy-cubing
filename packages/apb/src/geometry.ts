@@ -36,11 +36,9 @@ export const AFTER_BR = {
   corners: [5, 6, 7],
   edges: [5, 6, 7, 9, 10, 11],
 } as const;
-/** Everything below the last layer, i.e. F2L: after LXS all of this is solved. */
-export const F2L = {
-  corners: [4, 5, 6, 7],
-  edges: [4, 5, 6, 7, 8, 9, 10, 11],
-} as const;
+// Everything below the last layer: after LXS all of this is solved. Steps' region,
+// re-exported for this package's own Steps and tests.
+export { F2L } from "@moishy/steps";
 /** The 6 edge *slots* EO orients (and LXS/ZBLL place): UR, UF, UL, UB, FR, DR. */
 export const EO_EDGE_SLOTS = [0, 1, 2, 3, 8, 4] as const;
 

@@ -5,8 +5,8 @@ build a method from. Every signature here is current as of the versions listed i
 [the reference](./api-reference.md). The reference is generated from the code (`deno task api-doc`)
 and lists every exported symbol with its full doc comment; this page is the map.
 
-The last section, [Before 1.0](#before-10-what-to-decide), lists what I would still look at before
-freezing it.
+The last section, [Settled before 1.0](#settled-before-10), records the surface decisions made while
+writing this.
 
 ## Contents
 
@@ -20,7 +20,7 @@ freezing it.
 8. [Algorithm sets](#8-algorithm-sets)
 9. [The shared steps](#9-the-shared-steps)
 10. [Errors](#10-errors)
-11. [Before 1.0: what to decide](#before-10-what-to-decide)
+11. [Settled before 1.0](#settled-before-10)
 
 ---
 
@@ -67,10 +67,13 @@ class Method {
 
 - **`settings`** — what to solve with: cost model, colour neutrality, which strategies and options
   are on. See [§3](#3-settings).
-- **`opts`** — how long to try: `{ signal?, timeBudgetMs?, maxDepth? }`. When `timeBudgetMs` runs
-  out the promise _resolves_ with whatever was solved so far and `solved: false`; an abort through
-  `signal` _rejects_. (See [Before 1.0](#before-10-what-to-decide) on when `signal` can actually
-  land.)
+- **`opts`** — how hard to try: `{ timeBudgetMs?, maxDepth?, signal? }`.
+  - `timeBudgetMs`: when it runs out the promise _resolves_ with whatever was solved so far and
+    `solved: false`.
+  - `maxDepth`: the default search depth for phases that set none.
+  - `signal`: an abort _rejects_ — but the solve runs synchronously in one task, so only an abort
+    that happened before it started lands. To stop a solve that is running, run it in a Worker and
+    terminate the worker, as the demos do.
 
 ### The result
 
@@ -123,10 +126,9 @@ interface SolverSettings {
   moveCostModel?: MoveCostModel;
   colorNeutrality?: "fixed" | "full" | Move[][];
   stepOptions?: Record<stepId, StepOptions>;
-  replacements?: Record<replacementId, ReplacementOptions>;
-  extras?: Record<extraId, ReplacementOptions>;
+  replacements?: Record<replacementId, UnitOptions>;
+  extras?: Record<extraId, UnitOptions>;
   lookahead?: { depth: number; scope?: [fromId, toId][] };
-  maxDepth?: number;
 }
 ```
 
@@ -158,7 +160,7 @@ interface StepOptions {
 **`replacements`** and **`extras`**, keyed by unit id — every one is **off unless enabled**:
 
 ```ts
-interface ReplacementOptions {
+interface UnitOptions {
   enabled?: boolean; // default false, always
   mode?: "compete" | "force" | "prefer"; // overrides the unit's own default
   searchMaxDepth?: Record<phaseId, number>; // caps for the unit's own searches
@@ -192,9 +194,6 @@ await cfop.solve(scramble, {
 steps on. Both methods use depth 1 on a fixed scope of adjacent pairs. Depth 2+ exists and is not
 worth it (see CLAUDE.md); something that genuinely needs search should be strategies instead.
 
-**`maxDepth`** — default search depth for phases that set none. (Also on `SolveOptions`; see
-[Before 1.0](#before-10-what-to-decide).)
-
 ---
 
 ## 4. What APB and CFOP offer
@@ -215,8 +214,8 @@ Steps: `block223` (six strategies, only `rouxFbDfdb` on by default) · `brPair` 
 | `zbls`                  | extra       | eo … lxs     | force        | ZBLS, when its case applies           |
 | `winterSummerVariation` | extra       | lxs … zbll   | force        | WV/SV spliced into the last slot      |
 
-Also exported: `apbDefinition`, and its piece groups `AFTER_BR`, `BLOCK223`, `BR_PAIR`,
-`EO_EDGE_SLOTS`, `F2L`, `LAST_SLOT`.
+Also exported: `apbDefinition`, and the piece groups only APB has: `AFTER_BR`, `BR_PAIR`,
+`EO_EDGE_SLOTS`, `LAST_SLOT`. Its 2x2x3 and F2L regions are `steps`' `BLOCK223` and `F2L`.
 
 ### `@moishy/cfop`
 
@@ -249,7 +248,7 @@ interface MethodDefinition {
   steps: Step[]; // the core sequence, always solved in order
   replacements?: Replacement[]; // alternative routes through a range of steps
   extras?: Extra[]; // conditional alternatives
-  recommendedSettings?: MethodDefaults; // same shape as SolverSettings, minus maxDepth
+  recommendedSettings?: MethodDefaults; // same shape as SolverSettings
 }
 
 const myMethod = new Method(myDefinition);
@@ -374,7 +373,7 @@ interface MoveCostModel {
   sequences (`sequenceCost`), so searches expand on its per-move MCC `cost` and the result is
   re-priced whole. Both methods use it. `algSpeed("R U R' U'")` = 4.4.
 - `createDefaultMoveCostModel({ mode: "2H" | "OH", handedness? })` — MCC.
-- `createBlockCostModel()` — fewest moves first, MCC as tiebreak.
+- `BLOCK_COST_MODEL` (in `@moishy/steps`) — fewest moves first, MCC as tiebreak.
 - `scoreAlg(moves, model)` — price a sequence in isolation.
 
 ---
@@ -486,40 +485,20 @@ A solve that runs out of `timeBudgetMs` is not an error: it resolves with `solve
 
 ---
 
-## Before 1.0: what to decide
+## Settled before 1.0
 
-Things I found while writing this that a 1.0 would freeze. None is a bug in what the solver returns;
-each is about the surface. My recommendation first, in bold.
+Found while writing this guide and resolved before freezing the surface; each is in the CHANGELOG.
 
-1. **`signal` cannot interrupt a solve once it has started.** `solve()` returns a promise, but the
-   work runs synchronously in one task, so an `abort()` issued mid-solve only lands after it has
-   finished. It works if the signal is already aborted, and `timeBudgetMs` works throughout (it
-   reads the clock). The demos cancel by terminating their Web Worker. **Say so in the docs and keep
-   the option**, or yield to the event loop between steps so an abort can land between them.
-2. **Two block cost models.** `cubing-core`'s `createBlockCostModel()` and `steps`'
-   `BLOCK_COST_MODEL` do the same job differently, and only the second is used by anything. **Drop
-   the core one**, or make `BLOCK_COST_MODEL` an instance of it.
-3. **`steps` exports a type named `Step`** that is just `MethodDefinition["steps"][number]` — the
-   same thing as `cubing-core`'s `Step`. Importing both is a name clash for nothing. **Remove it.**
-4. **APB re-exports things it does not own.** `F2L` (identical to `steps`' `F2L`), `BLOCK223`
-   (`steps`'), and the `PieceRegion` type (`cubing-core`'s). **Keep APB's own groups (`AFTER_BR`,
-   `BR_PAIR`, `EO_EDGE_SLOTS`, `LAST_SLOT`) and drop the three duplicates.**
-5. **`CUBING_CORE_VERSION_USED`** on `apb` and `cfop` is a build detail on the public surface.
-   **Drop it**; `VERSION` stays.
-6. **`maxDepth` is in two places**: `SolverSettings.maxDepth` and `SolveOptions.maxDepth` (options
-   win). **Keep it in `SolveOptions` only** — it is a "how hard to try" knob, like the time budget.
-7. **`ReplacementOptions` also configures Extras.** **Rename to `UnitOptions`** (keeping the old
-   name as a deprecated alias is pointless before 1.0).
-8. **"MCC" in doc comments that now mean "cost".** `runPhase` "cheapest by MCC", the core module doc
-   ("a pluggable ergonomic cost model (MCC)"), and the module doc's list of unexported plumbing
-   still names `homingRotation`, which _is_ exported. Wording only; **fix in the same pass**.
-9. **Stale wording from the four-step F2L.** `f2lGoal` says "goal for the Nth F2L step" and
-   `zblsReplacement` says "over a method's F2L steps"; there is one F2L step now. Wording only.
-10. **The search engines are four public functions** (`search`, `searchMany`, `searchAStar`,
-    `searchAStarMany`) with overlapping parameter types. Freezing them is a real commitment. **Keep
-    them** — a method author does call them — but it is the largest surface here a 1.0 would lock.
-11. **Signature functions are typed two ways**: `regionLookup` takes `(s: CubeState) => string`,
-    `algsets` also exports the same thing as `StateSignature`. **Use `StateSignature` in the
-    signatures**, cosmetic.
+- **Removed duplicates.** `cubing-core`'s `createBlockCostModel` (unused; `steps`'
+  `BLOCK_COST_MODEL` is the block model); `steps`' `Step` type (the same as `cubing-core`'s);
+  `apb`'s re-exports of `F2L`, `BLOCK223` and `PieceRegion` (they belong to `steps` and
+  `cubing-core`); `CUBING_CORE_VERSION_USED` on `apb` and `cfop`.
+- **`maxDepth` lives on `SolveOptions` only.** It is a how-hard-to-try knob, like the time budget.
+- **`ReplacementOptions` is now `UnitOptions`**, since it configures Extras too.
+- **`signal` is documented as it behaves**: only an abort before the solve starts lands.
+- **Wording.** Doc comments that said "MCC" where they meant whatever cost model is in use; stale
+  four-step-F2L phrasing; the lookup adapters take a `StateSignature`.
 
-Items 2–7 are breaking changes, which is the argument for doing them now rather than after 1.0.
+One thing deliberately kept: the four search engines (`search`, `searchMany`, `searchAStar`,
+`searchAStarMany`) stay public with their overlapping parameter types. A method author does call
+them, and they are the largest piece of surface 1.0 locks.

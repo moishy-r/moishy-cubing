@@ -13,10 +13,10 @@
 import { type AlgSet, regionLookupRaw } from "@moishy/algsets";
 import {
   type CubeState,
-  type MethodDefinition,
   pieceSignature,
   regionCoordinate,
   regionSolved,
+  type Step,
   type Strategy,
 } from "@moishy/cubing-core";
 import {
@@ -32,9 +32,6 @@ import {
   FRONT_222,
   ROUX_FB,
 } from "./blocks.ts";
-
-/** A core Step, as a method definition lists them. */
-export type Step = MethodDefinition["steps"][number];
 
 /**
  * dfdb places DF (edge 5) + DB (edge 7) onto a solved Roux FB.

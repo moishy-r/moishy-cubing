@@ -22,7 +22,7 @@ import {
   normalizeOrientation,
   solvedCube,
 } from "@moishy/cubing-core";
-import type { AlgSet } from "./define.ts";
+import type { AlgSet, StateSignature } from "./define.ts";
 
 // --- CaseLookup builders ------------------------------------------------------
 
@@ -40,7 +40,7 @@ import type { AlgSet } from "./define.ts";
  */
 export function regionLookup(
   algSet: AlgSet,
-  signature: (s: CubeState) => string,
+  signature: StateSignature,
   caseFilter?: (c: AlgSet["cases"][number]) => boolean,
 ): CaseLookup {
   const sig = (s: CubeState) => signature(normalizeOrientation(s));
@@ -70,7 +70,7 @@ export function regionLookup(
  */
 export function regionLookupRaw(
   algSet: AlgSet,
-  signature: (s: CubeState) => string,
+  signature: StateSignature,
   caseFilter?: (c: AlgSet["cases"][number]) => boolean,
 ): CaseLookup {
   const bySig = new Map<string, AlgCase>();
@@ -120,7 +120,7 @@ const U_STATES: CubeState[] = [0, 1, 2, 3].map((amount) =>
  */
 export function aufInvariantLookup(
   algSet: AlgSet,
-  signature: (s: CubeState) => string,
+  signature: StateSignature,
   caseFilter?: (c: AlgSet["cases"][number]) => boolean,
 ): CaseLookup {
   const sig = (s: CubeState) => signature(normalizeOrientation(s));

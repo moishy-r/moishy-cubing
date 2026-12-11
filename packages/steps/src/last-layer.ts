@@ -26,16 +26,13 @@ import {
   eoSignature,
   fallThrough,
   isSolved,
-  type MethodDefinition,
   type Move,
   normalizeOrientation,
   orientationSignature,
   parseAlg,
+  type Step,
   type Strategy,
 } from "@moishy/cubing-core";
-
-/** A core Step, as a method definition lists them. */
-type Step = MethodDefinition["steps"][number];
 
 /** The four AUF alignments, as move lists. */
 const AUF4: Move[][] = [[], parseAlg("U"), parseAlg("U2"), parseAlg("U'")];

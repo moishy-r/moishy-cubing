@@ -3,25 +3,24 @@
  *
  * Cubie-level cube state (corner/edge permutation + orientation + center
  * orientation, so slices, wides and rotations are first-class), SiGN notation,
- * a pluggable ergonomic cost model (MCC), guided search (IDA*, A*, and a
- * near-optimal solution pool), and the Step -> Strategy -> Phase composition
+ * pluggable move cost models (trangium's algSpeed, and per-move MCC), guided
+ * search (IDA*, A*, and a near-optimal solution pool), and the Step -> Strategy -> Phase composition
  * model plus the pipeline runner that turns a method definition into a solve.
  *
  * Methods themselves are pure configuration built on top of this — see
  * `@moishy/apb` for a complete worked example.
  *
  * ```ts
- * import { applyAlg, createDefaultMoveCostModel, parseAlg, scoreAlg, solvedCube } from "@moishy/cubing-core";
+ * import { algSpeed, applyAlg, solvedCube } from "@moishy/cubing-core";
  *
  * const state = applyAlg(solvedCube(), "R U R' U'");
- * scoreAlg(parseAlg("R U R' U'"), createDefaultMoveCostModel()); // 3.6
+ * algSpeed("R U R' U'"); // 4.4
  * ```
  *
  * See /DESIGN.md in the repository for the architecture and its rationale.
  *
  * Note on surface: the runner's own plumbing (`movesFromFamilies`,
- * `runPhaseCandidates`, `PhaseCandidateOptions`, `homingRotation`) is deliberately
- * not exported — `Method` drives those, and a method author never calls them.
+ * `runPhaseCandidates`, `PhaseCandidateOptions`) is deliberately not exported — `Method` drives those, and a method author never calls them.
  * `runPhase` *is* exported: unit-testing one phase in isolation is a real workflow,
  * and this repository's own suites rely on it.
  *
@@ -86,7 +85,6 @@ export {
 export { regionHeuristic, regionHeuristicMulti } from "./src/pruning.ts";
 
 export {
-  createBlockCostModel,
   createDefaultMoveCostModel,
   type DefaultMoveCostOptions,
   type MccMode,
@@ -148,7 +146,6 @@ export {
   type PhaseChainingOptions,
   type Region,
   type Replacement,
-  type ReplacementOptions,
   SettingsError,
   type SolveOptions,
   type SolveResult,
@@ -156,4 +153,5 @@ export {
   type SolveSegment,
   type StepOptions,
   type UnitMode,
+  type UnitOptions,
 } from "./src/method.ts";

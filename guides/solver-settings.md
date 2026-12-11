@@ -19,7 +19,6 @@ const res = await apb.solve(scramble, {
   lookahead, // peek at the next step when choosing this one
   replacements, // opt-in alternative routes spanning several steps
   extras, // opt-in insertions at a step boundary or mid-alg
-  maxDepth, // default search-depth bound
 }, {
   timeBudgetMs,
   signal,
@@ -226,7 +225,10 @@ await apb.solve(scramble, settings, {
 
 - **`timeBudgetMs`** — wall-clock budget for the whole solve. On exhaustion the solver returns
   `solved: false` with the segments it had committed, rather than throwing.
-- **`signal`** — an `AbortSignal` for cancellation from outside (a UI stop button, a worker).
+- **`signal`** — an `AbortSignal`. The solve runs synchronously in one task, so only an abort that
+  happened before it started takes effect; an `abort()` issued while it runs cannot fire until it
+  has finished. To stop a running solve, run it in a Worker and terminate the worker, as the demos
+  do.
 - **`maxDepth`** — default search-depth bound in moves, for phases that don't set their own.
 
 A phase may also declare its own `timeBudgetMs`; when that expires the _phase_ drops out of its

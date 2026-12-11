@@ -133,5 +133,4 @@ export {
   dfdbSignature,
   direct,
   rouxFbDfdb,
-  type Step,
 } from "./src/block223.ts";

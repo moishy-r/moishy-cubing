@@ -25,19 +25,18 @@
  * @module
  */
 
-import { Method, VERSION as CUBING_CORE_VERSION } from "@moishy/cubing-core";
+import { Method } from "@moishy/cubing-core";
 import { apbDefinition } from "./src/apb.ts";
 
 /** This package's version; kept equal to `deno.json` by a test. */
 export const VERSION = "0.3.1";
-/** The `@moishy/cubing-core` version this package was built against. */
-export const CUBING_CORE_VERSION_USED: string = CUBING_CORE_VERSION;
 
 export { apbDefinition } from "./src/apb.ts";
 
 // The public surface is deliberately narrow: the method, its definition, and the
-// piece groups its steps target (useful for reading a SolveResult — highlighting
-// the block in a UI, checking what a segment finished).
+// piece groups only APB has (useful for reading a SolveResult — highlighting the
+// pair in a UI, checking what a segment finished). Its 2x2x3 and F2L regions are
+// `@moishy/steps`' `BLOCK223` and `F2L`; `PieceRegion` is `@moishy/cubing-core`'s.
 //
 // What used to sit behind this line — goal predicates, signature primitives,
 // pruning tables, the AlgSet -> CaseLookup adapters — has moved to where it is
@@ -46,11 +45,7 @@ export { apbDefinition } from "./src/apb.ts";
 // `src/geometry.ts` keeps only what is genuinely APB's — its piece groups and the
 // signatures its own Steps recognize on (`zblsSignature`, `eodrSignature`,
 // `wvSvSignature` are meaningless outside its algsets) — and stays internal.
-export { AFTER_BR, BLOCK223, BR_PAIR, EO_EDGE_SLOTS, F2L, LAST_SLOT } from "./src/geometry.ts";
-
-// `PieceRegion` is cubing-core's type now — re-exported so a consumer reading a
-// SolveResult against the groups above does not have to import both packages.
-export type { PieceRegion } from "@moishy/cubing-core";
+export { AFTER_BR, BR_PAIR, EO_EDGE_SLOTS, LAST_SLOT } from "./src/geometry.ts";
 
 /** The APB method, ready to `.solve(scramble, settings?)`. See ./src/apb.ts. */
 export const apb: Method = new Method(apbDefinition);

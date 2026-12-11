@@ -5,7 +5,7 @@
 // A `Method` is a base class: real methods (APB, CFOP, ...) construct one with
 // their step list, replacements, and extras. The runner walks the step list
 // greedily per unit (a plain Step, or a Replacement/Extra region), racing the
-// unit's candidate strategies by (lookahead-adjusted) MCC and keeping the
+// unit's candidate strategies by (lookahead-adjusted) cost and keeping the
 // cheapest, threading cube state and `prevMove` continuously across the solve.
 //
 // Three "consider more than one candidate" mechanisms, kept distinct (see
@@ -83,7 +83,7 @@ export interface BoundaryTrigger {
  * *auto-scans* every move prefix of the step's alg and splices wherever the extra's
  * first phase recognizes a case — so no alg has to be hand-annotated, and it works
  * across methods (the last F2L pair in CFOP, say). Every valid splice is raced
- * against the normal finish by MCC.
+ * against the normal finish by cost.
  */
 export interface CheckpointTrigger {
   kind: "checkpoint";
@@ -111,8 +111,8 @@ export interface Extra {
 /** Method-recommended default settings (override library defaults; caller overrides these). */
 export interface MethodDefaults {
   stepOptions?: Record<string, StepOptions>;
-  replacements?: Record<string, ReplacementOptions>;
-  extras?: Record<string, ReplacementOptions>;
+  replacements?: Record<string, UnitOptions>;
+  extras?: Record<string, UnitOptions>;
   lookahead?: LookaheadOptions;
   /** Recommended color-neutrality (orientation set raced through the first step). */
   colorNeutrality?: ColorNeutrality;
@@ -185,8 +185,8 @@ export interface LookaheadOptions {
   scope?: [fromId: string, toId: string][];
 }
 
-/** Per-Replacement/Extra opt-in. `enabled` always defaults to `false`. */
-export interface ReplacementOptions {
+/** Per-unit (Replacement or Extra) opt-in. `enabled` always defaults to `false`. */
+export interface UnitOptions {
   enabled?: boolean;
   /** Overrides the unit's own {@link UnitMode}. */
   mode?: UnitMode;
@@ -218,25 +218,37 @@ export interface SolverSettings {
   /** Per-Step strategy selection + phase-chaining, keyed by step id. */
   stepOptions?: Record<string, StepOptions>;
   /** Per-Replacement opt-in/mode, keyed by replacement id. */
-  replacements?: Record<string, ReplacementOptions>;
+  replacements?: Record<string, UnitOptions>;
   /** Per-Extra opt-in/mode, keyed by extra id. */
-  extras?: Record<string, ReplacementOptions>;
+  extras?: Record<string, UnitOptions>;
   /** Lookahead. Defaults to disabled unless the Method recommends otherwise. */
   lookahead?: LookaheadOptions;
-  /** Default search depth bound for phases that don't set their own. */
-  maxDepth?: number;
 }
 
-/** Per-call solver options. */
+/** Per-call solver options: how hard to try, rather than what to solve with. */
 export interface SolveOptions {
+  /**
+   * Abort the solve; the promise rejects. Only an abort that has happened before
+   * the solve starts takes effect: the solve runs synchronously in a single task, so
+   * an `abort()` (or an `AbortSignal.timeout`) cannot fire until it has finished. To
+   * stop a running solve, run it in a Worker and terminate the worker, as the demos
+   * do; to bound its time, use {@link timeBudgetMs}.
+   */
   signal?: AbortSignal;
+  /** Default search depth bound (moves) for search phases that don't set their own. */
   maxDepth?: number;
+  /**
+   * Wall-clock budget for the whole solve (ms). When it runs out the solve stops and
+   * the promise resolves with what was solved so far and `solved: false`.
+   */
   timeBudgetMs?: number;
 }
 
 /**
- * Thrown when settings are structurally invalid (e.g. conflicting force regions),
- * or when a `force`-mode unit cannot solve the state it was forced onto.
+ * Thrown when settings are structurally invalid (e.g. two enabled `force`/`prefer`
+ * units with overlapping regions, an unknown step id), or when a `force`-mode unit
+ * cannot solve the state it was forced onto. A `prefer`-mode unit that finds nothing
+ * is not an error: its region is solved normally.
  *
  * The second case is a solve-time error rather than a silent fallback on purpose:
  * a forced unit replaces its region outright, so solving that region with the
@@ -345,7 +357,7 @@ interface RunCtx {
   maxDepth?: number;
 }
 
-/** MCC cost of a move sequence, threading `prevMove` in. */
+/** Cost of a move sequence, threading `prevMove` in. */
 function costOf(moves: Move[], prevMove: Move | null, model: MoveCostModel): number {
   if (model.sequenceCost) return moves.length === 0 ? 0 : model.sequenceCost(moves, prevMove);
   let total = 0;
@@ -775,9 +787,9 @@ export class Method {
   }
 
   /**
-   * Solves a scramble. Async-first (see DESIGN): cancellable via `opts.signal`,
-   * time-bounded via `opts.timeBudgetMs`. On time-budget exhaustion, resolves
-   * with a partial result (`solved: false`); on external abort, rejects.
+   * Solves a scramble. Time-bounded via `opts.timeBudgetMs`: on exhaustion, resolves
+   * with a partial result (`solved: false`). An `opts.signal` abort rejects — but see
+   * {@link SolveOptions.signal} for when an abort can land.
    */
   solve(
     scramble: string,
@@ -839,8 +851,8 @@ export class Method {
   private enabledCompeteIds(settings: SolverSettings): SolverSettings | null {
     const rec = this.definition.recommendedSettings ?? {};
     const off: {
-      replacements: Record<string, ReplacementOptions>;
-      extras: Record<string, ReplacementOptions>;
+      replacements: Record<string, UnitOptions>;
+      extras: Record<string, UnitOptions>;
     } = { replacements: {}, extras: {} };
     let any = false;
 
@@ -849,7 +861,7 @@ export class Method {
         ? (this.definition.replacements ?? [])
         : (this.definition.extras ?? []);
       for (const u of units) {
-        const o: ReplacementOptions = { ...rec[kind]?.[u.id], ...settings[kind]?.[u.id] };
+        const o: UnitOptions = { ...rec[kind]?.[u.id], ...settings[kind]?.[u.id] };
         if (!o.enabled) continue;
         if ((o.mode ?? u.mode) !== "compete") continue;
         off[kind][u.id] = { ...o, enabled: false };
@@ -880,7 +892,7 @@ export class Method {
     const optFor = (
       id: string,
       kind: "replacements" | "extras",
-    ): ReplacementOptions => ({ ...rec[kind]?.[id], ...settings[kind]?.[id] });
+    ): UnitOptions => ({ ...rec[kind]?.[id], ...settings[kind]?.[id] });
 
     const region = ([from, to]: Region): [number, number] => {
       const a = stepIndex.get(from);
@@ -969,7 +981,7 @@ export class Method {
       scopeHas,
       signal: opts.signal,
       deadline: opts.timeBudgetMs !== undefined ? performance.now() + opts.timeBudgetMs : undefined,
-      maxDepth: opts.maxDepth ?? settings.maxDepth,
+      maxDepth: opts.maxDepth,
     };
   }
 
@@ -1215,7 +1227,7 @@ function regionTailCost(
  * splice point in `cand` — at a variant's named `checkpoints` entry when the
  * trigger has a `label`, or (no label) at EVERY move prefix where the extra's
  * first phase recognizes a case — and races them against the normal finish of the
- * region (`cand` + the plain steps after it) by MCC. Returns the cheapest spliced
+ * region (`cand` + the plain steps after it) by cost. Returns the cheapest spliced
  * {@link WalkStep}, or `null` when the normal finish is at least as cheap (or no
  * splice recognizes) — in which case the caller proceeds with `cand` as usual.
  */

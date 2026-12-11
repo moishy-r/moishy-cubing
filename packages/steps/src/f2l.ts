@@ -178,7 +178,7 @@ export function variantSlot(v: AlgVariant): { slot: F2lSlot; caseId: string } | 
 }
 
 /**
- * Goal for the Nth F2L step: the cross intact, and at least `n` slots solved.
+ * Goal after `n` F2L inserts: the cross intact, and at least `n` slots solved.
  *
  * Count-based rather than slot-specific, which is what lets the pairs be solved in
  * whatever order is cheapest for this scramble. It also makes a wrong answer

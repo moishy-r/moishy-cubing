@@ -494,7 +494,7 @@ Deno.test("searchMaxDepth override lifts a phase's static cap", async () => {
   assert(loose.solved, "raising the cap should solve again");
 });
 
-// Regression: the block cost model (cubing-core `createBlockCostModel`, wired via
+// Regression: the block cost model (steps' `BLOCK_COST_MODEL`, wired via
 // the block phases' `SearchPhase.costModel`) makes block-building move-count-
 // dominant and wide-averse. Above all, a wide `b` — which no one would ever do —
 // must never appear in a first block, and awkward wides/slices should be rare.

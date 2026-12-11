@@ -6,7 +6,7 @@
 // `MoveCostModel`. Every phase configures this engine rather than hand-rolling
 // its own search.
 //
-// The search minimizes *MCC cost*, not move count: edge cost comes from the
+// The search minimizes *cost* under the model, not move count: edge cost comes from the
 // `MoveCostModel`, and the heuristic is a lower bound on the remaining cost. As
 // long as that heuristic is admissible (never overestimates), the first
 // solution found is cost-optimal. With the default heuristic (`() => 0`) the
@@ -29,7 +29,7 @@ export interface SearchParams {
    */
   moves: MoveFamily[];
   /**
-   * Lower bound on the remaining MCC cost from a state to the goal — a pruning
+   * Lower bound on the remaining cost from a state to the goal — a pruning
    * table. Must be admissible (never overestimate) for the result to be
    * cost-optimal, and must return 0 on goal states. Defaults to `() => 0`.
    */
@@ -114,7 +114,7 @@ export interface SearchResult {
   found: boolean;
   /** The solution move sequence (empty if the start already satisfies the goal). */
   moves: Move[];
-  /** Total MCC cost of the solution, or `Infinity` if none was found. */
+  /** Total cost of the solution, or `Infinity` if none was found. */
   cost: number;
   /** Number of nodes expanded — useful for gauging heuristic quality. */
   nodesVisited: number;
@@ -343,7 +343,7 @@ export function searchAStar(params: SearchParams): SearchResult {
 /** Parameters for {@link searchAStarMany}: {@link SearchParams} + pool controls. */
 export interface SearchAStarManyParams extends SearchParams {
   /**
-   * Collect every solution whose MCC *cost* is within this much of the cheapest
+   * Collect every solution whose *cost* is within this much of the cheapest
    * solution's cost. A* pops in cost order, so this (not a move-length slack) is
    * the natural pool bound for the guided engine.
    */
@@ -474,7 +474,7 @@ export interface SearchManyParams extends SearchParams {
    * `0` returns only shortest-length solutions.
    */
   slack: number;
-  /** Cap on solutions returned (cheapest by MCC first). Defaults to 32. */
+  /** Cap on solutions returned (cheapest first). Defaults to 32. */
   maxSolutions?: number;
 }
 
@@ -484,7 +484,7 @@ const DEFAULT_MAX_SOLUTIONS = 32;
  * Enumerates a *pool* of solutions rather than the single cheapest — the
  * upstream candidate generator for phase-chaining (see /DESIGN.md). It returns
  * every solution whose move length is within `slack` of the shortest solution's
- * length, each scored by the {@link MoveCostModel}, sorted cheapest-MCC-first
+ * length, each scored by the {@link MoveCostModel}, sorted cheapest-first
  * and capped at `maxSolutions`.
  *
  * Length-bounded (not cost-bounded) on purpose: `slack` is "extra moves of
@@ -555,7 +555,7 @@ export function searchMany(params: SearchManyParams): SearchResult[] {
   const all: { moves: Move[]; cost: number }[] = [];
   collect(Math.min(lmin + slack, maxDepth), all);
 
-  // Dedup by move sequence, sort cheapest-MCC-first, cap.
+  // Dedup by move sequence, sort cheapest-first, cap.
   const seen = new Set<string>();
   const unique: { moves: Move[]; cost: number }[] = [];
   for (const s of all) {

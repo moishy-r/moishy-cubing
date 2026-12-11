@@ -403,25 +403,6 @@
       ),
     );
 
-    // Global maxDepth (settings.maxDepth)
-    const sMaxDepth = el("input", {
-      id: "sMaxDepth",
-      type: "number",
-      min: "0",
-      step: "1",
-      placeholder: "default",
-      style: "width:6rem",
-    });
-    global.append(
-      el(
-        "div",
-        { class: "field inline" },
-        el("label", {}, "Default search depth (settings.maxDepth)"),
-        sMaxDepth,
-        el("span", { class: "hint" }, "Blank = each phase's own bound."),
-      ),
-    );
-
     form.append(global);
 
     // Per-step options --------------------------------------------------------
@@ -569,7 +550,11 @@
         { class: "field inline" },
         el("label", {}, "maxDepth"),
         oMaxDepth,
-        el("span", { class: "hint" }, "Overall search-depth bound for this call."),
+        el(
+          "span",
+          { class: "hint" },
+          "Default search-depth bound for phases without their own. Blank = each phase's own bound.",
+        ),
       ),
       el(
         "div",
@@ -591,7 +576,6 @@
       laScopeMode.value = REC_LA.scope ? "restrict" : "all";
       scopeBox.style.display = REC_LA.scope ? "grid" : "none";
       document.querySelectorAll(".la-pair").forEach((c) => (c.checked = true));
-      sMaxDepth.value = "";
       // Steps: auto everywhere, default-enabled strategies, phase-chaining on.
       document.querySelectorAll(".st-force").forEach((s) => (s.value = ""));
       document.querySelectorAll(".st-enabled").forEach((c) => {
@@ -641,9 +625,6 @@
           .map((c) => [c.dataset.from, c.dataset.to]);
       }
       settings.lookahead = lookahead;
-
-      // settings.maxDepth
-      if (sMaxDepth.value !== "") settings.maxDepth = Number(sMaxDepth.value);
 
       // stepOptions
       const stepOptions = {};

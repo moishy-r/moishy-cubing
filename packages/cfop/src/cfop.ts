@@ -33,6 +33,7 @@ import {
   type Move,
   parseAlg,
   type Replacement,
+  type Step,
 } from "@moishy/cubing-core";
 import { advancedF2lBySlot } from "@moishy/algsets/advanced-f2l";
 import { f2lBySlot } from "@moishy/algsets/f2l";
@@ -87,7 +88,7 @@ const SPEED = createAlgSpeedCostModel();
 // it stays admissible) and the found cross is then priced whole. It used to be priced in
 // MCC, which left a solve's cost a sum of two units — harmless while nothing compared
 // across the boundary, wrong the moment an X-cross trades cross moves against F2L ones.
-const cross: MethodDefinition["steps"][number] = {
+const cross: Step = {
   id: "cross",
   label: "Cross",
   strategies: [{
