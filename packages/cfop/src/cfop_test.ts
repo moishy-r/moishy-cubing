@@ -62,6 +62,8 @@ Deno.test("the method definition is the shape CFOP describes", () => {
   // they are Extras with a boundary trigger — not Replacements that quietly find no case.
   assertEquals(cfopDefinition.replacements?.map((r) => r.id), [
     "xcross",
+    "xxcross",
+    "xxxcross",
     "f2lPseudo",
     "zbls",
     "twoLookOll",
@@ -252,18 +254,50 @@ Deno.test("two-look OLL, enabled, solves every scramble in two looks", async () 
   assertEquals([...shapes].sort(), ["dot", "l-shape", "line"]);
 });
 
-Deno.test("X-cross is opt-in, and off by default", async () => {
+Deno.test("X-cross, XXcross and XXXcross are opt-in, prefer, and fall back through the sizes", async () => {
   const res = await cfop.solve(SCRAMBLES[0]);
   assertEquals(res.segments[0].unitId, "cross", "must not fire unless enabled");
-  const replacement = cfopDefinition.replacements!.find((r) => r.id === "xcross")!;
-  assertEquals(replacement.region, ["cross", "cross"]);
-  assertEquals(replacement.mode, "force");
-  assertEquals(replacement.strategies.map((s) => s.id), [
-    "xcross-fr",
-    "xcross-fl",
-    "xcross-bl",
-    "xcross-br",
-  ]);
+  const unit = (id: string) => cfopDefinition.replacements!.find((r) => r.id === id)!;
+  for (
+    const [id, sizes] of [["xcross", [1]], ["xxcross", [2, 1]], ["xxxcross", [3, 2, 1]]] as const
+  ) {
+    const r = unit(id);
+    assertEquals(r.region, ["cross", "cross"]);
+    assertEquals(r.mode, "prefer");
+    // Tier t holds the blocks of sizes[t] pairs: 4, 6 and 4 ways to choose 1, 2 and 3 slots.
+    const ways = { 1: 4, 2: 6, 3: 4 };
+    sizes.forEach((n, tier) => {
+      const inTier = r.strategies.filter((s) => (s.tier ?? 0) === tier);
+      assertEquals(inTier.length, ways[n], `${id} tier ${tier}`);
+      for (const s of inTier) assert(s.id.startsWith(`${"x".repeat(n)}cross-`), s.id);
+    });
+  }
+});
+
+Deno.test("XXcross, enabled, builds the cross and two pairs, or falls back", async () => {
+  for (const scramble of SCRAMBLES.slice(0, 4)) {
+    const res = await cfop.solve(scramble, { replacements: { xxcross: { enabled: true } } });
+    const seg = res.segments[0];
+    assert(["xxcross", "cross"].includes(seg.unitId), seg.unitId);
+    if (seg.unitId === "xxcross") {
+      const end = seg.phases[0].endState;
+      const pairs = seg.strategyId.startsWith("xxcross-") ? 2 : 1;
+      assert(regionSolved(CROSS)(end) && solvedSlotCount(end) >= pairs, seg.strategyId);
+    }
+    const framed = applyMoves(applyMoves(solvedCube(), parseAlg(scramble)), res.orientation);
+    assert(isSolved(applyMoves(framed, res.solution)), `not solved: "${scramble}"`);
+  }
+});
+
+Deno.test("XXcross with its searches capped to nothing falls back to a plain cross", async () => {
+  const none = Object.fromEntries(
+    cfopDefinition.replacements!.find((r) => r.id === "xxcross")!.strategies.map((s) => [s.id, 1]),
+  );
+  const res = await cfop.solve(SCRAMBLES[0], {
+    replacements: { xxcross: { enabled: true, searchMaxDepth: none } },
+  });
+  assertEquals(res.segments[0].unitId, "cross");
+  assert(res.solved);
 });
 
 Deno.test("X-cross, enabled, builds the cross and a pair in outer-face moves", async () => {
@@ -646,8 +680,12 @@ Deno.test("pseudo-slotting, forced, still solves and lands F2L exactly", async (
 Deno.test("pseudo-slotting does not pay from an exact cross", async () => {
   let used = 0, dearer = 0, n = 0;
   for (const scramble of SCRAMBLES.slice(0, 4)) {
-    const exact = await cfop.solve(scramble);
+    // One orientation for both. Colour neutrality weighs each orientation's cross against
+    // the F2L it leaves, but does not look into a forced region — so the two runs would
+    // otherwise pick different crosses and their F2L spans would not be comparable.
+    const exact = await cfop.solve(scramble, { colorNeutrality: "fixed" });
     const pseudo = await cfop.solve(scramble, {
+      colorNeutrality: "fixed",
       replacements: { f2lPseudo: { enabled: true, mode: "force" } },
     });
     // Did any offset actually get used? The correction phase emits a move only if so.

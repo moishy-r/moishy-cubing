@@ -52,6 +52,7 @@ export interface CheckpointInput {
   label: string;
 }
 
+/** One alg of a case, as an author writes it — `defineAlgSet` parses and validates it. */
 export interface AlgVariantInput {
   /** The solving algorithm, in SiGN notation. Parsed eagerly (throws on bad notation). */
   alg: string;

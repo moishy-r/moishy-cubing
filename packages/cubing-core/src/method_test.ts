@@ -751,3 +751,98 @@ Deno.test("moves that meet at a step boundary cancel in the solution, not in the
   assertEquals(r.solutionString, "R'");
   assert(r.segments[1].cost < 0, `B should refund A's F, got ${r.segments[1].cost}`);
 });
+
+// --- prefer mode, strategy tiers, unit search caps ----------------------------
+
+// A replacement whose only strategy recognizes nothing on the test scramble.
+const neverAnswers: Strategy = {
+  id: "never",
+  phases: [algPhase("n", isSolved, [{
+    state: st("F"),
+    case: { id: "f", algs: [{ moves: parseAlg("F'") }] },
+  }])],
+};
+const llMethod = (replacement: Replacement) =>
+  new Method({
+    id: "demo",
+    steps: [{ id: "ll", strategies: [algStrategy] }],
+    replacements: [replacement],
+  });
+
+Deno.test("prefer: used when it answers", async () => {
+  const method = llMethod({
+    id: "r",
+    region: ["ll", "ll"],
+    mode: "prefer",
+    strategies: [searchStrategy],
+  });
+  const r = await method.solve(SEXY, { replacements: { r: { enabled: true } } });
+  assertEquals(r.segments[0].unitId, "r");
+  assert(r.solved);
+});
+
+Deno.test("prefer: falls back to the region's normal solving when nothing answers", async () => {
+  const method = llMethod({
+    id: "r",
+    region: ["ll", "ll"],
+    mode: "prefer",
+    strategies: [neverAnswers],
+  });
+  const r = await method.solve(SEXY, { replacements: { r: { enabled: true } } });
+  assertEquals(r.segments[0].unitId, "ll");
+  assert(r.solved);
+  // The same unit forced is an error — that is the difference between the two modes.
+  await assertRejects(
+    () => method.solve(SEXY, { replacements: { r: { enabled: true, mode: "force" } } }),
+    SettingsError,
+  );
+});
+
+Deno.test("tiers: a higher tier is used only when every lower one fails, whatever it costs", async () => {
+  // The padded alg is dearer than the search; in a lower tier it still wins.
+  const tiered = (first: Strategy) =>
+    llMethod({
+      id: "r",
+      region: ["ll", "ll"],
+      mode: "force",
+      strategies: [first, { ...searchStrategy, tier: 1 }],
+    });
+  const preferred = await tiered(algStrategy).solve(SEXY, {
+    replacements: { r: { enabled: true } },
+  });
+  assertEquals(preferred.segments[0].strategyId, "alg");
+  const fellBack = await tiered(neverAnswers).solve(SEXY, {
+    replacements: { r: { enabled: true } },
+  });
+  assertEquals(fellBack.segments[0].strategyId, "search");
+});
+
+Deno.test("a unit's searchMaxDepth override makes its search give up, and prefer falls back", async () => {
+  const method = llMethod({
+    id: "r",
+    region: ["ll", "ll"],
+    mode: "prefer",
+    strategies: [searchStrategy],
+  });
+  const capped = await method.solve(SEXY, {
+    replacements: { r: { enabled: true, searchMaxDepth: { s: 2 } } }, // SEXY needs 4
+  });
+  assertEquals(capped.segments[0].unitId, "ll");
+  assert(capped.solved);
+});
+
+Deno.test("a prefer replacement overlapping a force one is a settings error", async () => {
+  const method = new Method({
+    id: "demo",
+    steps: [{ id: "ll", strategies: [algStrategy] }],
+    replacements: [
+      { id: "p", region: ["ll", "ll"], mode: "prefer", strategies: [searchStrategy] },
+      { id: "f", region: ["ll", "ll"], mode: "force", strategies: [searchStrategy] },
+    ],
+  });
+  await assertRejects(
+    () => method.solve(SEXY, { replacements: { p: { enabled: true }, f: { enabled: true } } }),
+    SettingsError,
+    "overlapping regions",
+  );
+});

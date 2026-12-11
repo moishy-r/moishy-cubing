@@ -36,16 +36,18 @@ import {
 /** A core Step, as a method definition lists them. */
 export type Step = MethodDefinition["steps"][number];
 
-// dfdb places DF (edge 5) + DB (edge 7) onto a solved Roux FB.
-//
-// The FB (`regionSolvedLRHome`) leaves the U/F/D/B centers drifted about the L–R
-// axis; the DFDB alg both places DF/DB *and* restores that drift. Which case
-// applies therefore depends on the drift, not only on where DF/DB sit — so
-// recognition must read the raw centers (`regionLookupRaw`, no orientation
-// normalization) and the signature must include the center permutation `s.cn`.
-// (A plain `regionLookup` would `normalizeOrientation` the drift away, collapsing
-// distinct center-correction cases onto one key.) The 527-case set already
-// encodes every drift; only the recognition wiring changed.
+/**
+ * dfdb places DF (edge 5) + DB (edge 7) onto a solved Roux FB.
+ *
+ * The FB (`regionSolvedLRHome`) leaves the U/F/D/B centers drifted about the L–R
+ * axis; the DFDB alg both places DF/DB *and* restores that drift. Which case
+ * applies therefore depends on the drift, not only on where DF/DB sit — so
+ * recognition must read the raw centers (`regionLookupRaw`, no orientation
+ * normalization) and the signature must include the center permutation `s.cn`.
+ * (A plain `regionLookup` would `normalizeOrientation` the drift away, collapsing
+ * distinct center-correction cases onto one key.) The 527-case set already
+ * encodes every drift; only the recognition wiring changed.
+ */
 export const dfdbSignature = (s: CubeState): string =>
   pieceSignature([], [5, 7])(s) + "/" + s.cn.join("");
 

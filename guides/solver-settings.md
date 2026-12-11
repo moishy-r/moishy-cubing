@@ -65,7 +65,8 @@ rest. CFOP's is one unit throughout.
 
 ## Color Neutrality
 
-Which starting orientations to race. The winner is chosen on the **first step only** and then
+Which starting orientations to race. The winner is chosen on the **first step only** — its cost plus
+the lookahead into the next step, when the method looks ahead across that boundary — and then
 committed, so the cost is one extra first-step search per orientation, not a full extra solve.
 
 ```ts
@@ -182,6 +183,22 @@ await apb.solve(scramble, { replacements: { eoPair: { enabled: true, mode: "comp
   falling back to the steps you excluded. Forcing a unit is a statement that it must be used, so a
   silent fallback would hand you a solution you cannot execute; reach for `compete` if you meant
   "use it only if it helps".
+- **`prefer`**: take the replacement whenever it produces a solution, and solve the region normally
+  when it does not. For "I'd rather do this": CFOP's `xxcross` is `prefer`, so an XXcross is used
+  when the search finds one and an ordinary cross otherwise.
+
+A replacement's own searches take the same caps a step's do, per solve, keyed by search id. Lowering
+a depth cap is the deterministic way to make a search give up sooner; in `prefer` mode, giving up
+means falling back:
+
+```ts
+await cfop.solve(scramble, {
+  replacements: { xxcross: { enabled: true, searchMaxDepth: { "xxcross-fr-fl": 12 } } },
+});
+```
+
+`force` and `prefer` replacements over overlapping regions cannot both be enabled — that throws
+`SettingsError`. Enable one at a time.
 
 APB registers `ocllPll`, `collEpll`, `eoPair`, `eodrLs`, and `backSlotEoLxs`.
 

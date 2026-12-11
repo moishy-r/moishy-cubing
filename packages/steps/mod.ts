@@ -28,6 +28,7 @@
  * @module
  */
 
+/** This package's version; kept equal to `deno.json` by a test. */
 export const VERSION = "0.5.0";
 
 export {
@@ -62,7 +63,14 @@ export {
   slotOrders,
 } from "./src/f2l-order.ts";
 
-export { XCROSS_MOVES, xcrossSearch, xcrossStrategies } from "./src/xcross.ts";
+export {
+  type CrossPairsOptions,
+  crossPairsSearch,
+  crossPairsStrategies,
+  XCROSS_MOVES,
+  xcrossSearch,
+  xcrossStrategies,
+} from "./src/xcross.ts";
 
 export {
   alignOpenSlotToFront,

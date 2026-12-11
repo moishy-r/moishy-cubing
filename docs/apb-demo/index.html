@@ -513,6 +513,7 @@
           { class: `${cls}-mode`, "data-id": u.id },
           el("option", { value: "compete" }, "compete"),
           el("option", { value: "force" }, "force"),
+          el("option", { value: "prefer" }, "prefer"),
         );
         mode.value = u.mode ?? "compete";
         const region = Array.isArray(u.region) ? `${u.region[0]} … ${u.region[1]}` : "";

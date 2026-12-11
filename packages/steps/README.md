@@ -64,11 +64,14 @@ a small ergonomic tiebreak. Blockbuilders optimize move count; the last layer op
 `cross1Front`, `cross1Back`, exported individually so a method can take one, and as `block223Step()`
 for a method that wants the whole race.
 
-**X-cross** — `xcrossStrategies` searches the cross plus one F2L pair, one strategy per slot, in
+**X-cross, XXcross, XXXcross** — `crossPairsSearch(slots)` searches the cross plus the pairs of the
+given slots in one search (chaining one pair at a time was measured and is much worse), in
 outer-face moves only (`XCROSS_MOVES`): with slices and wides it finds X-crosses like
-`R' E L2 D R2 B' u R`, which no one would plan in inspection. `xcrossSearch` is the single-slot
-phase. F2L needs nothing special afterwards: its inserts find the X-cross pair already placed and
-skip it.
+`R' E L2 D R2 B' u R`, which no one would plan in inspection. `crossPairsStrategies(pairs)` is one
+strategy per choice of slots, for a race; with `fallback: true` the smaller sizes follow as higher
+strategy tiers, so a `prefer` Replacement built on it tries XXXcross, then XXcross, then X-cross.
+`xcrossSearch` and `xcrossStrategies` are the one-pair forms. F2L needs nothing special afterwards:
+its inserts find the placed pairs and skip them.
 
 **F2L** — `f2lOrderedStep` is the whole of F2L as one Step, racing 24 strategies (one per pair
 _order_, every one fully executed and compared on real cost) plus a greedy any-order strategy as a

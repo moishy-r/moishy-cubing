@@ -249,6 +249,20 @@ method author but overridable per-solve in settings:
   alternative exists for a knowledge/curriculum reason, not a speed one (e.g. `ZBLL` -> `OCLL+PLL`
   for someone who doesn't know full ZBLL - ZBLL will ~always look cheaper by MCC, so racing it would
   defeat the point).
+- `"prefer"` - like `force`, used whenever it produces a solution, but when none of its Strategies
+  can, the region is solved normally instead of erroring. For what a solver would _rather_ do rather
+  than what they _can_ do: CFOP's XXcross is the case - take one when the search finds it within its
+  caps, the ordinary route otherwise. Same carve-out and the same overlap conflict as `force`.
+
+Within any unit (Step or region alternative) Strategies race by cost, but a Strategy may declare a
+`tier`: a higher tier is tried only when every Strategy of every lower tier produced nothing. That
+is for alternatives cost cannot rank because they do different amounts of work - an XXcross always
+costs more than an X-cross on its own, so a race would never pick it - and, with `prefer`, it gives
+a fallback chain (XXXcross -> XXcross -> X-cross -> plain cross) that is a preference, not a price.
+What makes a Strategy "produce nothing" is ordinary: a search that hits its depth cap, node cap or
+time budget, or a lookup with no case. The depth and time caps are overridable per solve for a
+unit's own searches (`ReplacementOptions.searchMaxDepth` / `searchTimeBudgetMs`), as they already
+were for a Step's.
 
 ```ts
 interface ReplacementOptions {
@@ -256,7 +270,7 @@ interface ReplacementOptions {
   // a `compete` one on via `recommendedSettings.replacements`,
   // and the caller still overrides that - see the note below
   // for why `force` is different.
-  mode?: "compete" | "force"; // default per the Replacement's own definition,
+  mode?: "compete" | "force" | "prefer"; // default per the Replacement's own definition,
   // but always caller-overridable - a Method
   // author picks a sensible default mode, they
   // don't get to lock it.
@@ -273,10 +287,10 @@ unit off and once on and keeps the cheaper _whole_ solve, so enabling one cannot
 What it costs is time: a second solve, plus whatever the unit itself costs.
 
 So the rule is now **a Method may recommend a `compete` Replacement on; a `force` one stays
-caller-only.** CFOP's `f2lOrder` (the exhaustive F2L pair-order search) is the first, and it makes
-the general trade explicit - roughly 2x the wall clock for ~3 moves of F2L. A solver whose job is to
-find the good solution should take that; one being driven interactively may not, and turns it off in
-settings.
+caller-only.** No shipped method currently does. CFOP's exhaustive F2L pair-order search was the
+first, until it stopped being a Replacement and became the F2L Step's own strategies; the trade it
+made explicit is the general one - roughly 2x the wall clock for ~3 moves of F2L. A solver whose job
+is to find the good solution should take that; one being driven interactively may not.
 
 v1 constraint: Replacements are defined against the base Method's core-step sequence only - no
 replacement-of-a-replacement. Revisit if a real method needs that nesting.
@@ -405,9 +419,17 @@ Three changes happen regardless of those two decisions:
 ## Color Neutrality
 
 Setting: fixed color, some-neutrality subset, or full neutrality. Given "commit early": the solver
-evaluates all applicable rotations through the _first_ core step only, picks the cheapest, and
-solves the rest of the method normally from there. It does not keep multiple rotations alive through
-the whole solve.
+evaluates all applicable rotations through the _first_ unit only, picks the cheapest, and solves the
+rest of the method normally from there. It does not keep multiple rotations alive through the whole
+solve.
+
+"Cheapest" is the unit's cost **plus the lookahead into the step after it**, when that boundary is
+in the lookahead scope - the same score the unit's own choice was made on. On the unit's cost alone,
+a bigger first block always looks dearer: an orientation whose race picked an X-cross lost to one
+that kept a bare cross, which is why CFOP's X-cross in `compete` mode came out _worse_ than forcing
+it. Scoring with the peek fixed that, and on plain CFOP it is worth 2 of 64 cost units (40
+scrambles: 64.20 -> 62.19, better on 17, worse on 7) for about 1.6x the time; on APB it is a wash
+(45.56 -> 45.39, better on 14, worse on 17).
 
 Implementation note: an orientation is a _free_ reframing, so it must not cost moves. The runner
 realizes each candidate orientation `o` by conjugating the scramble (`o⁻¹ · scramble · o`) rather

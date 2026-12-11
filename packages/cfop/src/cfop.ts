@@ -44,6 +44,7 @@ import {
   blockSearch,
   collEpllStrategy,
   CROSS,
+  crossPairsStrategies,
   edgesOriented,
   f2lLookup,
   f2lOrderedStep,
@@ -53,7 +54,6 @@ import {
   pllStep,
   twoLookOllStrategy,
   wvSvExtra,
-  xcrossStrategies,
   zbllStrategy,
   zblsReplacement,
 } from "@moishy/steps";
@@ -151,33 +151,54 @@ const zbls = zblsReplacement(zblsSet, F2L_CASES);
 const f2lPseudo = f2lPseudoReplacement(F2L_CASES, { region: ["f2l", "f2l"] });
 
 /**
- * X-cross over `[cross, cross]`: the cross and one F2L pair in a single search, so F2L has
- * three pairs left. All four slots are searched and the cheapest kept.
+ * X-cross, XXcross and XXXcross over `[cross, cross]`: the cross and one, two or three F2L
+ * pairs in a single search, every choice of slots raced on cost. F2L needs nothing special
+ * afterwards: its insert phases find the placed pairs and skip them at zero cost.
  *
- * F2L needs nothing special afterwards: its insert phases see the X-cross pair already in
- * place and skip it at zero cost, whichever order the race picks.
+ * All three are `prefer`: used whenever a block is found, and the bigger ones fall back
+ * through the smaller — XXXcross, then XXcross, then X-cross, as strategy `tier`s —
+ * and finally to a plain cross. Each size's search has its own caps, overridable per solve
+ * with `replacements: { xxcross: { enabled: true, searchMaxDepth: { … } } }`, keyed by
+ * search id (`xxcross-fr-fl`, …). They share a region, so enable one at a time.
  *
- * `force` by default, and that is a measured choice rather than a curriculum one. Over 40
- * random scrambles, against plain CFOP at 50.27 moves / 65.38 cost:
+ * Measured on 40 random scrambles (XXXcross: 6), all solved, against plain CFOP at 48.88
+ * moves / 62.19 cost / 0.25 s a solve:
  *
- * - `force`, X-cross every solve: 49.15 / 61.95, in about twice the time. The X-cross
- *   averages 7.45 moves against the cross's 5.20, and F2L drops from 25.10 to 21.02.
- * - `compete`, X-cross only where the runner judges it cheaper: 48.52 / 62.41, taken on 13
- *   of 40, at about 14x plain's time — dearer than `force` as well as slower. The likely
- *   reason is colour neutrality: the runner commits to an orientation on the first unit's
- *   own cost, and an X-cross always costs more than a bare cross, so an orientation whose
- *   race picked the X-cross looks dearer than one that kept a bare cross, and loses.
+ * | option     | moves | cost  | first block | F2L   | s/solve |
+ * | ---------- | ----- | ----- | ----------- | ----- | ------- |
+ * | `xcross`   | 46.27 | 59.68 | 7.90        | 18.20 | 2.1     |
+ * | `xxcross`  | 42.65 | 55.02 | 10.20       | 11.45 | 10      |
+ * | `xxxcross` | 40.67 | 52.93 | 11.00       | 10.17 | 93      |
  *
- * Enable it with `replacements: { xcross: { enabled: true } }`; `mode: "compete"` is
- * there if wanted, but does not currently earn its time. Opt-in and off by default.
+ * An XXcross was found on all 40; an XXXcross on 2 of 6 within its cap
+ * ({@link XXX_MAX_NODES}), the other 4 falling back to an XXcross. Two cautions:
+ *
+ * - **Time.** XXXcross searches up to four slot triples in eight orientations, several
+ *   seconds each; it is here for analysis, not for an interactive page.
+ * - **Human-likeness.** These are optimal searches in outer-face moves, not plans a person
+ *   makes in inspection — `B L F R U B' R F L F` is a real XXcross from the run above. The
+ *   further up the sizes, the further the first block is from what a solver would find.
+ *
+ * `prefer` rather than `compete`: a compete race needs a whole second solve with the unit
+ * off, and the colour-neutrality choice already weighs each orientation's first block
+ * against the F2L it leaves.
  */
-const xcross: Replacement = {
-  id: "xcross",
-  label: "X-cross",
+const crossPairs = (pairs: 1 | 2 | 3, id: string, label: string): Replacement => ({
+  id,
+  label,
   region: ["cross", "cross"],
-  mode: "force",
-  strategies: xcrossStrategies({ costModel: SPEED }),
-};
+  mode: "prefer",
+  strategies: crossPairsStrategies(pairs, {
+    costModel: SPEED,
+    fallback: true,
+    caps: { 3: { maxNodes: XXX_MAX_NODES } },
+  }),
+});
+/** XXXcross gives up after this many retained states (≈ several seconds a search). */
+const XXX_MAX_NODES = 2_000_000;
+const xcross = crossPairs(1, "xcross", "X-cross");
+const xxcross = crossPairs(2, "xxcross", "XXcross");
+const xxxcross = crossPairs(3, "xxxcross", "XXXcross");
 
 // --- Extras ------------------------------------------------------------------
 //
@@ -296,7 +317,7 @@ export const cfopDefinition: MethodDefinition = {
   id: "cfop",
   label: "CFOP",
   steps: [cross, f2l, oll, pll],
-  replacements: [xcross, f2lPseudo, zbls, twoLookOll],
+  replacements: [xcross, xxcross, xxxcross, f2lPseudo, zbls, twoLookOll],
   extras: [zbll, collEpll, winterSummerVariation],
   recommendedSettings: {
     moveCostModel: SPEED,

@@ -6,6 +6,45 @@ is one file. Each entry lists the versions it shipped as.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are
 [semver](https://semver.org/) — on a `0.x` line, a **minor** bump is the breaking one.
 
+## Unreleased
+
+### Added
+
+- **`prefer` mode for Replacements and Extras** (`@moishy/cubing-core`, `UnitMode`). Used whenever
+  it produces a solution; the region is solved normally when it does not. Between `force` (must be
+  used, errors otherwise) and `compete` (used only if the whole solve is cheaper). Carves out its
+  region like `force`, so a `prefer` and a `force`/`prefer` replacement over overlapping regions
+  conflict the same way.
+- **`Strategy.tier`.** Strategies race by cost within a tier; a higher tier runs only when every
+  strategy of every lower tier produced nothing. For alternatives cost cannot rank because they do
+  different amounts of work, and, with `prefer`, for fallback chains.
+- **`ReplacementOptions.searchMaxDepth` / `searchTimeBudgetMs`** — per-solve caps for a unit's own
+  searches, as `StepOptions` already had for a Step's. A search that hits its cap produces nothing,
+  so the next tier, or `prefer`'s fallback, takes over.
+- **XXcross and XXXcross for CFOP**, and the search behind them in `@moishy/steps`:
+  `crossPairsSearch(slots)`, `crossPairsStrategies(pairs, { fallback })` and `CrossPairsOptions`.
+  One search for the cross and all the pairs — chaining an X-cross and a second search was measured
+  at 14–17 moves against 9–11. CFOP's `xcross`, `xxcross` and `xxxcross` are `prefer`, each falling
+  back through the smaller sizes to a plain cross. 40 random scrambles (XXXcross: 6), all solved,
+  against plain CFOP's 48.88 moves / 62.19 cost / 0.25 s: X-cross 46.27 / 59.68 / 2.1 s, XXcross
+  42.65 / 55.02 / 10 s (found on all 40), XXXcross 40.67 / 52.93 / 93 s (found on 2 of 6, XXcross on
+  the rest). The demos' mode menus offer `prefer`.
+
+### Changed
+
+- **Colour neutrality scores each orientation on its first unit plus the lookahead after it**
+  (`@moishy/cubing-core`), when that boundary is in the lookahead scope — the score the unit's own
+  choice was made on. On the unit's cost alone a bigger first block always looked dearer, which is
+  why CFOP's X-cross did worse in `compete` than forced. Plain CFOP, 40 scrambles: cost 64.20 →
+  62.19 (better on 17, worse on 7), moves 50.77 → 48.88, at about 1.6x the time. APB: 45.56 → 45.39
+  (better on 14, worse on 17), same speed. Results change for every method that looks ahead across
+  its first boundary.
+- **`regionCoordinate` handles regions of more than nine pieces**, splitting the key across two
+  numbers instead of throwing. Its return type widens to `string | number`, which is what
+  `SearchPhase.stateKey` already accepted. Nine pieces or fewer are keyed exactly as before.
+- **CFOP's `xcross` is `prefer`**, was `force`: it now falls back to a plain cross rather than
+  erroring if no X-cross is found within its cap (none was, in practice).
+
 ## 2026-12-10 — `algsets@0.3.5` · `steps@0.5.0` · `apb@0.3.1` · `cfop@0.6.0`
 
 ### Added
@@ -49,9 +88,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
   sum of two units and left nothing able to trade cross moves against F2L moves — the thing an
   X-cross does. The search still expands on MCC (algSpeed cannot price a move alone) and stays
   admissible; the cross it finds is then priced whole in algSpeed, like every other search's result.
-  Colour neutrality and the cross→F2L lookahead now compare in that unit too. Over 40 seeded
-  scrambles: 51.58 → 51.23 moves (better on 17, worse on 14), and algSpeed of the whole solution
-  73.42 → 70.55. `cost` itself is not comparable across the change.
+  Colour neutrality and the cross→F2L lookahead now compare in that unit too. Over 40 random
+  scrambles the cross itself gets cheaper — 9.23 → 7.78 in algSpeed, never worse — but the whole
+  solve does not measurably change: 50.50 → 50.27 moves, algSpeed 72.37 → 72.48 (better on 15, worse
+  on 16). The point is the single unit, not a faster solve. (Corrected 2026-12-11: the first figures
+  here, 73.42 → 70.55, came from a scramble generator that barely scrambled.) `cost` itself is not
+  comparable across the change.
 - **DESIGN.md's open questions are settled** except one additive item (lookahead across a
   dynamically chosen Replacement/Extra), including the naming decision: kebab-case subpaths,
   camelCase ids.

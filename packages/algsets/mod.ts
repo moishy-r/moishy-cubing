@@ -24,6 +24,7 @@
  * @module
  */
 
+/** This package's version; kept equal to `deno.json` by a test. */
 export const VERSION = "0.3.5";
 
 export {

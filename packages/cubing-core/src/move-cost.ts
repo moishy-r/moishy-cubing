@@ -62,7 +62,9 @@ export interface MoveCostModel {
   sequenceCost?(moves: Move[], prevMove: Move | null): number;
 }
 
+/** Which MCC table to price moves on: two-handed (`"2H"`) or one-handed (`"OH"`). */
 export type MccMode = "2H" | "OH";
+/** The turning hand for one-handed (`"OH"`) MCC. */
 export type OhHandedness = "left" | "right";
 
 /** Options for {@link createDefaultMoveCostModel}. */

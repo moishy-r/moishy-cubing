@@ -41,9 +41,10 @@ worker rebuilds it.
 
 Two things that look like bugs when sweeping the settings space and are not:
 
-- **Two enabled `force`-mode Replacements with overlapping regions throw `SettingsError`** — by
-  design. `ocllPll` and `collEpll` both cover `[zbll]`, so enabling both in force mode is a hard
-  conflict. Sweep them one at a time, or use `compete`.
+- **Two enabled `force`- or `prefer`-mode Replacements with overlapping regions throw
+  `SettingsError`** — by design. `ocllPll` and `collEpll` both cover `[zbll]`, so enabling both in
+  force mode is a hard conflict, and CFOP's `xcross`, `xxcross` and `xxxcross` all cover `[cross]`.
+  Sweep them one at a time, or use `compete`.
 - **The `oll` extra fires on ~0 random scrambles.** Its boundary trigger wants F2L already solved,
   which in APB only happens for last-layer-only inputs. There is a test covering that case.
 

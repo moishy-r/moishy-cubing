@@ -27,18 +27,20 @@ import {
   type SearchPhase,
 } from "@moishy/cubing-core";
 
-// Block-building move set: outer faces + slices + wides (no rotations — those
-// require a re-grip, and are handled once, upstream, by color-neutral orientation
-// selection). Slice/wide moves permute the centers; the strict block goals
-// (`regionSolvedStrict`) require `cn` identity, so those searches only accept
-// blocks that net-preserve the fixed frame. The Roux FB is the exception: its
-// `regionSolvedLRHome` goal lets the U/F/D/B centers drift about the L–R axis
-// (DFDB restores that), so the FB search net-preserves only the L/R centers.
-// Three things keep this fast despite the larger generator: the center-aware cost
-// pruning table (pruning.ts) guides the search to restore centers (folded to the
-// four L–R states for the FB), `axisCanonical` (geometry.ts) collapses redundant
-// same-axis orderings, and the region-coordinate A* key merges off-region-only
-// differences. See SPEC "block223" and DESIGN "Color neutrality".
+/**
+ * Block-building move set: outer faces + slices + wides (no rotations — those
+ * require a re-grip, and are handled once, upstream, by color-neutral orientation
+ * selection). Slice/wide moves permute the centers; the strict block goals
+ * (`regionSolvedStrict`) require `cn` identity, so those searches only accept
+ * blocks that net-preserve the fixed frame. The Roux FB is the exception: its
+ * `regionSolvedLRHome` goal lets the U/F/D/B centers drift about the L–R axis
+ * (DFDB restores that), so the FB search net-preserves only the L/R centers.
+ * Three things keep this fast despite the larger generator: the center-aware cost
+ * pruning table (pruning.ts) guides the search to restore centers (folded to the
+ * four L–R states for the FB), `axisCanonical` (geometry.ts) collapses redundant
+ * same-axis orderings, and the region-coordinate A* key merges off-region-only
+ * differences. See SPEC "block223" and DESIGN "Color neutrality".
+ */
 export const BLOCK_MOVES: MoveFamily[] = [
   "U",
   "D",
@@ -56,25 +58,26 @@ export const BLOCK_MOVES: MoveFamily[] = [
   "f",
   "b",
 ];
-// Roux FB move set — OnionHoney's `htm_rwm`: outer U/D/F/B/R + wide r + slice M.
-// (No L/l, no E/S, no u/d/f/b.) Every family here fixes the L and R centers, so
-// any center drift is confined to the L–R axis — exactly what the FB goal
-// (`regionSolvedLRHome`) allows and DFDB restores. Matching OnionHoney's set makes
-// our first-block search a faithful analogue of its FB analyzer.
+/**
+ * Roux FB move set — OnionHoney's `htm_rwm`: outer U/D/F/B/R + wide r + slice M.
+ * (No L/l, no E/S, no u/d/f/b.) Every family here fixes the L and R centers, so
+ * any center drift is confined to the L–R axis — exactly what the FB goal
+ * (`regionSolvedLRHome`) allows and DFDB restores. Matching OnionHoney's set makes
+ * our first-block search a faithful analogue of its FB analyzer.
+ */
 export const FB_MOVES: MoveFamily[] = ["U", "D", "F", "B", "R", "r", "M"];
 
-// Move-count-primary cost model for the *whole* block223 (both the FB search and
-// the DFDB alg, and the other block strategies), mirroring OnionHoney's block
-// analyzer evaluator (`moves.length * 100 + Σ ergonomic cost`): every move costs 1
-// plus a tiny ergonomic term, so block-building is ranked by *fewest moves first*,
-// with MCC only breaking ties among equal-length options. The ergonomic term is
-// kept small enough (max ~0.015/move over the block's move count ⇒ < 1 total) that
-// a shorter block always wins. The rest of the solve (brPair/eo/lxs/zbll) keeps the
-// full ergonomic MCC model — block-building optimizes move count (what blockbuilders
-// care about), the last layer optimizes ergonomics. The search stays A* (which finds
-// the same optimum IDA* would, without thrashing on the fractional term).
 const BLOCK_ERGO_TIEBREAK = 0.01;
 const blockBaseModel = createDefaultMoveCostModel();
+/**
+ * Move-count-primary cost model, `blockSearch`'s default — what APB's 2x2x3 strategies
+ * rank on, mirroring OnionHoney's block analyzer (`moves.length * 100 + Σ ergonomic
+ * cost`): every move costs 1 plus a tiny MCC term, so blocks rank by *fewest moves
+ * first*, with MCC only breaking ties. The ergonomic term is kept small enough (max
+ * ~0.015/move ⇒ < 1 over a block) that a shorter block always wins. The rest of an APB
+ * solve is ranked by the method's own model (algSpeed); CFOP passes its own model to its
+ * cross search instead of this one.
+ */
 export const BLOCK_COST_MODEL: MoveCostModel = {
   cost: (move, ctx) => 1 + BLOCK_ERGO_TIEBREAK * blockBaseModel.cost(move, ctx),
 };
@@ -87,9 +90,12 @@ export const BLOCK223 = { corners: [5, 6], edges: [5, 6, 7, 9, 10] } as const;
 // The sub-blocks a block-building strategy's search phases target. Each also
 // becomes that phase's pruning-table region, so the search is heuristically
 // guided rather than blind.
-export const FRONT_222 = { corners: [5], edges: [5, 6, 9] }; // DFL, DF/DL/FL
-export const BACK_222 = { corners: [6], edges: [6, 7, 10] }; // DBL, DL/DB/BL
-export const ROUX_FB = { corners: [5, 6], edges: [6, 9, 10] }; // the 1x2x3 (no DF/DB)
+/** The front 2x2x2 of the bottom-left block: corner DLF, edges DF, DL, FL. */
+export const FRONT_222 = { corners: [5], edges: [5, 6, 9] };
+/** The back 2x2x2 of the bottom-left block: corner DBL, edges DL, DB, BL. */
+export const BACK_222 = { corners: [6], edges: [6, 7, 10] };
+/** Roux's first block, the left 1x2x3: corners DLF, DBL, edges DL, FL, BL (no DF/DB). */
+export const ROUX_FB = { corners: [5, 6], edges: [6, 9, 10] };
 /**
  * The D-layer cross: DR, DF, DL, DB. CFOP's first step, and the largest block that
  * is edges-only.
@@ -102,25 +108,29 @@ export const CROSS = { corners: [], edges: [4, 5, 6, 7] };
  * method wanting the real thing wants {@link CROSS}.
  */
 export const CROSS3 = { corners: [], edges: [5, 6, 7] };
-// cross1 inserts its two F2L pairs one at a time (it builds CROSS3, not the cross), and races both orders (the best
-// order is scramble-dependent — ~0.5 moves/scramble on average). These are the
-// cross + the first pair for each order: front pair (DLF+FL) or back pair (DBL+BL).
-export const CROSS_PAIR_FRONT = { corners: [5], edges: [5, 6, 7, 9] }; // CROSS3 + DLF + FL
-export const CROSS_PAIR_BACK = { corners: [6], edges: [5, 6, 7, 10] }; // CROSS3 + DBL + BL
+// APB's cross1 strategies insert their two pairs one at a time (building CROSS3, not
+// the cross) and race both orders — the best order is scramble-dependent, ~0.5 moves a
+// scramble on average. These are CROSS3 plus the first pair for each order.
+/** {@link CROSS3} plus the front-left pair (DLF + FL): `cross1Front`'s first target. */
+export const CROSS_PAIR_FRONT = { corners: [5], edges: [5, 6, 7, 9] };
+/** {@link CROSS3} plus the back-left pair (DBL + BL): `cross1Back`'s first target. */
+export const CROSS_PAIR_BACK = { corners: [6], edges: [5, 6, 7, 10] };
 
-// `direct`'s pruning tables: overlapping sub-regions of the 2x2x3, maxed
-// (`regionHeuristicMulti`). The whole 7-piece block cannot be one combined table
-// (8²·3²·12⁵·2⁵ ≈ 4.6e9 entries), and the corners-vs-edges split `regionHeuristic`
-// falls back to never sees a corner↔edge interaction — which is why a single-phase
-// whole-block search used to run for tens of seconds. These six *do*: both block
-// corners appear in every group, paired with each of two 3-edge sets that together
-// cover all five block edges, plus the four 2-edge sets neither triple contains.
-// (The six pairs a triple already contains are dominated by it — a table tracking
-// more pieces of the same goal is a pointwise-larger bound — so including them
-// would cost lookups and build time for nothing.) Measured on 24 scrambles: ~9x
-// fewer nodes than the split fallback and no timeouts, at identical block cost.
-// Two groups have 3 edges (8²·3²·12³·2³ = 7,962,624 entries, just under
-// MAX_COMBINED_SIZE, ~3.5s to build) and four have 2 (331,776 each, ~0.1s).
+/**
+ * `direct`'s pruning tables: overlapping sub-regions of the 2x2x3, maxed
+ * (`regionHeuristicMulti`). The whole 7-piece block cannot be one combined table
+ * (8²·3²·12⁵·2⁵ ≈ 4.6e9 entries), and the corners-vs-edges split `regionHeuristic`
+ * falls back to never sees a corner↔edge interaction — which is why a single-phase
+ * whole-block search used to run for tens of seconds. These six *do*: both block
+ * corners appear in every group, paired with each of two 3-edge sets that together
+ * cover all five block edges, plus the four 2-edge sets neither triple contains.
+ * (The six pairs a triple already contains are dominated by it — a table tracking
+ * more pieces of the same goal is a pointwise-larger bound — so including them
+ * would cost lookups and build time for nothing.) Measured on 24 scrambles: ~9x
+ * fewer nodes than the split fallback and no timeouts, at identical block cost.
+ * Two groups have 3 edges (8²·3²·12³·2³ = 7,962,624 entries, just under
+ * MAX_COMBINED_SIZE, ~3.5s to build) and four have 2 (331,776 each, ~0.1s).
+ */
 export const DIRECT_GROUPS: PieceRegion[] = [
   { corners: [5, 6], edges: [5, 6, 7] }, // + the D-layer cross edges DF/DL/DB
   { corners: [5, 6], edges: [5, 9, 10] }, // + DF and both side edges FL/BL

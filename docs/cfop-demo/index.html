@@ -227,6 +227,10 @@
     correctly never fires — pair it with <strong>ZBLL</strong> to see the combination it exists for,
     or set it to <code>force</code> to watch it regardless. <strong>Pseudo-slotting</strong> is
     wired and never wins; it is here to be inspected, not used.
+    <br>
+    <strong>X-cross, XXcross, XXXcross</strong> build the cross with one, two or three pairs in one
+    search. They are <code>prefer</code>: used when found, smaller sizes and then a plain cross
+    otherwise. Enable one at a time. XXcross takes about ten seconds a solve; XXXcross is far slower.
   </div>
 
     <label for="scramble">Scramble</label>
@@ -517,6 +521,7 @@
           { class: `${cls}-mode`, "data-id": u.id },
           el("option", { value: "compete" }, "compete"),
           el("option", { value: "force" }, "force"),
+          el("option", { value: "prefer" }, "prefer"),
         );
         mode.value = u.mode ?? "compete";
         const region = Array.isArray(u.region) ? `${u.region[0]} … ${u.region[1]}` : "";

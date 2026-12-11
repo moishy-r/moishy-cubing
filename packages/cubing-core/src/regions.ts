@@ -212,36 +212,45 @@ export function pieceSignature(
  * largest per-node cost; the packed integer partitions states identically and is
  * ~10x cheaper (0.40µs -> 0.04µs on the 2x2x3 region).
  */
-export function regionCoordinate(region: PieceRegion): (s: CubeState, last: Move | null) => number {
+export function regionCoordinate(
+  region: PieceRegion,
+): (s: CubeState, last: Move | null) => string | number {
   const corners = new Int8Array(region.corners);
   const edges = new Int8Array(region.edges);
-  // Guard the packing: each piece contributes a factor of 24, the centers 36 and
-  // the last-move family FAMILY_RADIX. Beyond ~9 tracked pieces the product leaves
-  // float64's exact-integer range and distinct states would silently collide.
-  const span = 24 ** (corners.length + edges.length) * 36 * FAMILY_RADIX;
-  if (!Number.isSafeInteger(span)) {
-    throw new Error(
-      `regionCoordinate: ${corners.length + edges.length} tracked pieces overflow the packed key`,
-    );
+  // Each piece contributes a factor of 24, the centers 36 and the last-move family
+  // FAMILY_RADIX. Up to 9 tracked pieces the product stays inside float64's exact-integer
+  // range and the key is one number. Beyond that, distinct states would silently collide,
+  // so the pieces are split across two numbers joined as a string — slower to hash, and
+  // only paid by regions that big (an XXXcross tracks ten).
+  const pieces = corners.length + edges.length;
+  const fits = Number.isSafeInteger(24 ** pieces * 36 * FAMILY_RADIX);
+  // How many pieces go in the first number when splitting: 24^11 < 2^53.
+  const split = fits ? pieces : Math.min(11, pieces);
+  if (!Number.isSafeInteger(24 ** (pieces - split) * 36 * FAMILY_RADIX)) {
+    throw new Error(`regionCoordinate: ${pieces} tracked pieces overflow the packed key`);
   }
   const invCp = new Int8Array(8), invEp = new Int8Array(12);
   return (s, last) => {
     const cp = s.cp, ep = s.ep;
     for (let i = 0; i < 8; i++) invCp[cp[i]] = i;
     for (let i = 0; i < 12; i++) invEp[ep[i]] = i;
-    let key = 0;
-    for (let i = 0; i < corners.length; i++) {
+    let key = 0, head = 0, n = 0;
+    for (let i = 0; i < corners.length; i++, n++) {
+      if (n === split) [head, key] = [key, 0];
       const slot = invCp[corners[i]];
       key = key * 24 + slot * 3 + s.co[slot];
     }
-    for (let i = 0; i < edges.length; i++) {
+    for (let i = 0; i < edges.length; i++, n++) {
+      if (n === split) [head, key] = [key, 0];
       const slot = invEp[edges[i]];
       key = key * 24 + slot * 2 + s.eo[slot];
     }
+    if (n === split && !fits) [head, key] = [key, 0];
     // A center permutation is a whole-cube rotation, so the images of U and R pin
     // it (see pruning.ts's center coordinate).
     key = key * 36 + s.cn[0] * 6 + s.cn[1];
-    return key * FAMILY_RADIX + (last === null ? 0 : FAMILY_INDEX[last.family]);
+    key = key * FAMILY_RADIX + (last === null ? 0 : FAMILY_INDEX[last.family]);
+    return fits ? key : `${head}:${key}`;
   };
 }
 

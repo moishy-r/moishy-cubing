@@ -241,6 +241,17 @@ export interface Strategy {
    * FB.) Default `undefined` = inherit the Step's phase-chaining setting.
    */
   phaseChaining?: boolean;
+  /**
+   * Fallback tier (default 0). Strategies race by cost *within* a tier; a higher tier is
+   * tried only when every enabled strategy of every lower tier produced nothing — a
+   * search that hit its depth cap, node cap or time budget, or a lookup with no case.
+   *
+   * For alternatives that cost cannot rank because they do different amounts of work:
+   * an XXcross always costs more than an X-cross on its own, so a cost race would never
+   * pick it, but a solver who wants the bigger block wants it whenever one is found. Put
+   * the bigger block in tier 0 and the smaller in tier 1.
+   */
+  tier?: number;
 }
 
 /** A named slot in a method's step list, offering one or more strategies. */

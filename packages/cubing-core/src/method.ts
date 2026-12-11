@@ -30,6 +30,20 @@ import {
 
 // --- Method definition types ---
 
+/**
+ * How an enabled Replacement or Extra is used.
+ *
+ * - `"compete"` — raced against the region's normal solving; kept only if the whole
+ *   solve comes out cheaper.
+ * - `"force"` — used on every solve, and a {@link SettingsError} if it produces nothing:
+ *   for what a solver *knows* (only two-look OLL, say), where quietly solving the region
+ *   another way would hand back a solution they cannot execute.
+ * - `"prefer"` — used whenever it produces a solution, and the region is solved normally
+ *   when it does not. For what a solver would *rather* do — an XXcross when one is found
+ *   within its search caps, the ordinary route otherwise.
+ */
+export type UnitMode = "compete" | "force" | "prefer";
+
 /** A region of the core-step sequence, `[fromStepId, toStepId]` inclusive. */
 export type Region = [fromStepId: string, toStepId: string];
 
@@ -46,12 +60,9 @@ export interface Replacement {
   /** Strategies that each solve the whole region on their own. */
   strategies: Strategy[];
   /**
-   * Author default: `"compete"` races against the region's normal per-step
-   * solving and is kept only if the *whole solve* comes out cheaper (see
-   * {@link Method.solveRaced}); `"force"` uses only this, and errors rather than
-   * falling back if it cannot. Always caller-overridable via settings.
+   * Author default, always caller-overridable via settings. See {@link UnitMode}.
    */
-  mode: "compete" | "force";
+  mode: UnitMode;
 }
 
 /** Context passed to a boundary trigger. */
@@ -79,6 +90,7 @@ export interface CheckpointTrigger {
   label?: string;
 }
 
+/** What gates an {@link Extra}: a test at its region's start, or a split point mid-alg. */
 export type ExtraTrigger = BoundaryTrigger | CheckpointTrigger;
 
 /**
@@ -91,7 +103,8 @@ export interface Extra {
   label?: string;
   region: Region;
   strategies: Strategy[];
-  mode: "compete" | "force";
+  /** Author default, always caller-overridable via settings. See {@link UnitMode}. */
+  mode: UnitMode;
   trigger: ExtraTrigger;
 }
 
@@ -175,7 +188,22 @@ export interface LookaheadOptions {
 /** Per-Replacement/Extra opt-in. `enabled` always defaults to `false`. */
 export interface ReplacementOptions {
   enabled?: boolean;
-  mode?: "compete" | "force";
+  /** Overrides the unit's own {@link UnitMode}. */
+  mode?: UnitMode;
+  /**
+   * Per-search-phase depth cap (STM), keyed by phase id — the same knob as
+   * {@link StepOptions.searchMaxDepth}, for the unit's own strategies. Lowering it is
+   * the deterministic way to make a search give up sooner: one that finds nothing
+   * within the cap produces no candidate, and the next {@link Strategy.tier} (or, in
+   * `prefer` mode, the region's normal solving) takes over.
+   */
+  searchMaxDepth?: Record<string, number>;
+  /**
+   * Per-search-phase wall-clock budget (ms), keyed by phase id. As
+   * {@link StepOptions.searchTimeBudgetMs}: an expiring phase drops out, which makes
+   * the result depend on machine speed — prefer `searchMaxDepth` where it will do.
+   */
+  searchTimeBudgetMs?: Record<string, number>;
 }
 
 /** Per-solve settings (all optional; sensible defaults applied). */
@@ -285,8 +313,10 @@ interface RegionAlt {
   fromIdx: number;
   toIdx: number;
   strategies: Strategy[];
-  mode: "compete" | "force";
+  mode: UnitMode;
   boundary?: BoundaryTrigger;
+  searchMaxDepth?: Record<string, number>;
+  searchTimeBudgetMs?: Record<string, number>;
 }
 
 interface CheckpointExtra {
@@ -458,23 +488,35 @@ function stepCands(
     enabled: opts.phaseChaining?.enabled ?? true,
     slack: opts.phaseChaining?.slack ?? DEFAULT_SLACK,
   };
-  const cands: Cand[] = [];
-  for (const strategy of enabledStrategies(step, opts)) {
-    cands.push(
-      ...strategyCands(
-        strategy,
-        start,
-        prevMove,
-        ctx,
-        chaining,
-        branchTailVariants,
-        opts.searchMaxDepth,
-        opts.searchTimeBudgetMs,
-      ),
-    );
+  return tieredCands(enabledStrategies(step, opts), (strategy) =>
+    strategyCands(
+      strategy,
+      start,
+      prevMove,
+      ctx,
+      chaining,
+      branchTailVariants,
+      opts.searchMaxDepth,
+      opts.searchTimeBudgetMs,
+    ));
+}
+
+/**
+ * The candidates of the lowest {@link Strategy.tier} that produces any, cheapest first.
+ * With every strategy in tier 0 (the default) this is a plain race over all of them.
+ */
+function tieredCands(strategies: Strategy[], run: (strategy: Strategy) => Cand[]): Cand[] {
+  const tiers = [...new Set(strategies.map((s) => s.tier ?? 0))].sort((a, b) => a - b);
+  for (const tier of tiers) {
+    const cands: Cand[] = [];
+    for (const strategy of strategies) {
+      if ((strategy.tier ?? 0) === tier) cands.push(...run(strategy));
+    }
+    if (cands.length === 0) continue;
+    cands.sort((a, b) => a.cost - b.cost);
+    return cands.slice(0, BRANCH_CAP);
   }
-  cands.sort((a, b) => a.cost - b.cost);
-  return cands.slice(0, BRANCH_CAP);
+  return [];
 }
 
 /** Candidate runs for a region alternative (replacement/extra) over its whole region. */
@@ -487,12 +529,17 @@ function regionAltCands(
   // No cross-boundary lookahead into/out of a dynamically-chosen region (deferred
   // in /DESIGN.md); intra-strategy lookahead still applies via strategyCands.
   const chaining = { enabled: true, slack: DEFAULT_SLACK };
-  const cands: Cand[] = [];
-  for (const strategy of alt.strategies) {
-    cands.push(...strategyCands(strategy, start, prevMove, ctx, chaining, false));
-  }
-  cands.sort((a, b) => a.cost - b.cost);
-  return cands.slice(0, BRANCH_CAP);
+  return tieredCands(alt.strategies, (strategy) =>
+    strategyCands(
+      strategy,
+      start,
+      prevMove,
+      ctx,
+      chaining,
+      false,
+      alt.searchMaxDepth,
+      alt.searchTimeBudgetMs,
+    ));
 }
 
 /**
@@ -514,8 +561,8 @@ function peekCost(
   ctx: RunCtx,
 ): number {
   if (depth <= 0 || fromIdx >= ctx.def.steps.length) return 0;
-  // A forced region replaces its plain Steps outright — don't peek past it.
-  if (ctx.regionAlts.some((a) => a.fromIdx === fromIdx && a.mode === "force")) return 0;
+  // A forced (or preferred) region replaces its plain Steps — don't peek past it.
+  if (ctx.regionAlts.some((a) => a.fromIdx === fromIdx && a.mode !== "compete")) return 0;
   const step = ctx.def.steps[fromIdx];
   const cands = stepCands(step, state, prevMove, ctx, depth > 1);
   if (cands.length === 0) return Infinity;
@@ -543,7 +590,7 @@ function chooseStepCand(
   // enabling a replacement from changing this step's choice (see `peekCost`). A
   // *force* region still suppresses lookahead (its plain Steps never run).
   const lookaheadActive = ctx.lookahead.depth > 0 && nextStep !== undefined &&
-    !ctx.regionAlts.some((a) => a.fromIdx === nextIdx && a.mode === "force") &&
+    !ctx.regionAlts.some((a) => a.fromIdx === nextIdx && a.mode !== "compete") &&
     ctx.scopeHas(step.id, nextStep.id);
 
   const cands = stepCands(step, start, prevMove, ctx, lookaheadActive);
@@ -798,7 +845,7 @@ export class Method {
     let any = false;
 
     for (const kind of ["replacements", "extras"] as const) {
-      const units: { id: string; mode: "compete" | "force" }[] = kind === "replacements"
+      const units: { id: string; mode: UnitMode }[] = kind === "replacements"
         ? (this.definition.replacements ?? [])
         : (this.definition.extras ?? []);
       for (const u of units) {
@@ -856,6 +903,8 @@ export class Method {
         toIdx,
         strategies: r.strategies,
         mode: o.mode ?? r.mode,
+        searchMaxDepth: o.searchMaxDepth,
+        searchTimeBudgetMs: o.searchTimeBudgetMs,
       });
     }
     const checkpointExtras: CheckpointExtra[] = [];
@@ -880,19 +929,23 @@ export class Method {
           strategies: e.strategies,
           mode: o.mode ?? e.mode,
           boundary: e.trigger,
+          searchMaxDepth: o.searchMaxDepth,
+          searchTimeBudgetMs: o.searchTimeBudgetMs,
         });
       }
     }
 
     // Settings validation: two enabled force-mode *Replacements* whose regions
     // overlap are a hard conflict (see /DESIGN.md "Overlapping regions").
-    const forceRepls = regionAlts.filter((a) => a.kind === "replacement" && a.mode === "force");
+    // `prefer` carves its region out the same way, so it conflicts the same way.
+    const forceRepls = regionAlts.filter((a) => a.kind === "replacement" && a.mode !== "compete");
     for (let i = 0; i < forceRepls.length; i++) {
       for (let j = i + 1; j < forceRepls.length; j++) {
         const a = forceRepls[i], b = forceRepls[j];
         if (a.fromIdx <= b.toIdx && b.fromIdx <= a.toIdx) {
           throw new SettingsError(
-            `force-mode replacements ${JSON.stringify(a.id)} and ${JSON.stringify(b.id)} ` +
+            `${a.mode}-mode replacement ${JSON.stringify(a.id)} and ${b.mode}-mode replacement ` +
+              `${JSON.stringify(b.id)} ` +
               `have overlapping regions; enable at most one`,
           );
         }
@@ -941,16 +994,22 @@ export class Method {
       // Color neutrality: commit early — pick the orientation whose FIRST unit is
       // cheapest, then solve the rest from there. Each orientation `o` is a free
       // reframing realized by conjugating the scramble (o⁻¹ · scramble · o).
+      //
+      // Each orientation is scored by its first unit's cost PLUS the lookahead into the
+      // step after it, when that boundary is in the lookahead scope — the same score the
+      // unit's own choice was made on. On the unit's cost alone, a bigger first block
+      // (an X-cross that a compete race picked in one orientation) always looks dearer
+      // than a bare cross in another, and loses the orientation it was cheapest in.
       let bestFirst:
-        | { orientation: Move[]; unit: WalkStep; oriented: CubeState }
+        | { orientation: Move[]; unit: WalkStep; oriented: CubeState; score: number }
         | null = null;
       for (const o of orientations) {
         const oriented = applyMoves(solvedCube(), [...invert(o), ...scrambleMoves, ...o]);
         const unit = walkOne(0, oriented, null, ctx);
         if (!unit) continue;
-        const cost = unit.segments.reduce((a, s) => a + s.cost, 0);
-        if (!bestFirst || cost < bestFirst.unit.segments.reduce((a, s) => a + s.cost, 0)) {
-          bestFirst = { orientation: o, unit, oriented };
+        const score = unit.segments.reduce((a, s) => a + s.cost, 0) + exitPeek(unit, ctx);
+        if (!bestFirst || score < bestFirst.score) {
+          bestFirst = { orientation: o, unit, oriented, score };
         }
       }
       if (!bestFirst) return this.assemble(scramble, orientation, committed, initial, false);
@@ -1000,6 +1059,18 @@ export class Method {
   }
 }
 
+/**
+ * Lookahead cost after a committed unit: the peek into the step following it, when the
+ * boundary between the unit's last step and that one is in the lookahead scope; else 0.
+ */
+function exitPeek(unit: WalkStep, ctx: RunCtx): number {
+  const next = ctx.def.steps[unit.nextIdx];
+  if (ctx.lookahead.depth <= 0 || next === undefined) return 0;
+  if (!ctx.scopeHas(ctx.def.steps[unit.nextIdx - 1].id, next.id)) return 0;
+  const ahead = peekCost(unit.nextIdx, unit.endState, unit.lastMove, ctx.lookahead.depth, ctx);
+  return ahead === Infinity ? 0 : ahead;
+}
+
 /** One committed unit of the walk: its segment(s), resulting state, and next index. */
 interface WalkStep {
   segments: SolveSegment[];
@@ -1020,7 +1091,7 @@ function walkOne(i: number, state: CubeState, prevMove: Move | null, ctx: RunCtx
   //    force block is active here and NONE produce a result, that is an error, not
   //    a fallback — see the throw below.
   const forceHere = ctx.regionAlts.filter((a) =>
-    a.mode === "force" && a.fromIdx === i &&
+    a.mode !== "compete" && a.fromIdx === i &&
     (a.boundary ? a.boundary.test(state, { prevMove }) : true)
   );
   if (forceHere.length > 0) {
@@ -1045,24 +1116,30 @@ function walkOne(i: number, state: CubeState, prevMove: Move | null, ctx: RunCtx
         nextIdx: best.alt.toIdx + 1,
       };
     }
-    // Every active force block failed to produce a candidate. Falling through to
-    // the region's normal solving would defeat the entire point of `force`: the
-    // mode exists for the curriculum case (see /DESIGN.md "Replacements" — `ZBLL`
-    // -> `OCLL+PLL` for someone who does not know full ZBLL), so quietly solving
-    // the region with the very Step the caller excluded hands them a solution they
-    // cannot execute, and reports success.
-    //
-    // It also hides data defects. Two shipped this way: `ocllPll` could not solve
-    // one OCLL class and `collEpll` could not solve a Z-perm last layer, and
-    // because both fell through to the core `zbll` step every solve still verified
-    // — nothing surfaced until the case tables were audited directly.
-    throw new SettingsError(
-      `force-mode ${forceHere.length > 1 ? "units" : forceHere[0].kind} ` +
-        `${forceHere.map((a) => JSON.stringify(a.id)).join(", ")} ` +
-        `produced no solution for the state at step ${JSON.stringify(ctx.def.steps[i].id)}. ` +
-        `A forced unit replaces its region outright, so there is no fallback: either its case ` +
-        `table does not cover this state (a data gap), or it should be enabled in "compete" mode.`,
-    );
+    // Nothing answered. A `prefer` unit's promise is exactly this fallback: solve the
+    // region normally. A `force` unit's is the opposite.
+    const forced = forceHere.filter((a) => a.mode === "force");
+    if (forced.length > 0) {
+      // Every active force block failed to produce a candidate. Falling through to
+      // the region's normal solving would defeat the entire point of `force`: the
+      // mode exists for the curriculum case (see /DESIGN.md "Replacements" — `ZBLL`
+      // -> `OCLL+PLL` for someone who does not know full ZBLL), so quietly solving
+      // the region with the very Step the caller excluded hands them a solution they
+      // cannot execute, and reports success.
+      //
+      // It also hides data defects. Two shipped this way: `ocllPll` could not solve
+      // one OCLL class and `collEpll` could not solve a Z-perm last layer, and
+      // because both fell through to the core `zbll` step every solve still verified
+      // — nothing surfaced until the case tables were audited directly.
+      throw new SettingsError(
+        `force-mode ${forced.length > 1 ? "units" : forced[0].kind} ` +
+          `${forced.map((a) => JSON.stringify(a.id)).join(", ")} ` +
+          `produced no solution for the state at step ${JSON.stringify(ctx.def.steps[i].id)}. ` +
+          `A forced unit replaces its region outright, so there is no fallback: either its case ` +
+          `table does not cover this state (a data gap), or it should be enabled in "compete" ` +
+          `or "prefer" mode.`,
+      );
+    }
   }
 
   // 2. Connected span of enabled compete region alternatives overlapping i.

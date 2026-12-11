@@ -39,10 +39,12 @@ changes which pair a step means, and `slotAt` maps back to the physical position
 
 All off by default; enable them through `settings.replacements` / `settings.extras`.
 
-- **`xcross`** — the cross and one F2L pair in a single search, the pair chosen from all four slots,
-  in outer-face moves only. `force`: measured over 40 random scrambles it lowers the solve's cost
-  65.38 → 61.95 (moves 50.27 → 49.15) in about twice the time, while `compete` came out dearer than
-  `force` and far slower — see `src/cfop.ts`.
+- **`xcross`**, **`xxcross`**, **`xxxcross`** — the cross and one, two or three F2L pairs in a
+  single search, every choice of slots raced, outer-face moves only. `prefer`: used when found,
+  falling back through the smaller sizes to a plain cross. Enable one at a time. Measured (40
+  scrambles; XXXcross 6), cost against plain CFOP's 62.19: X-cross 59.68 at 2 s a solve, XXcross
+  55.02 at 10 s, XXXcross 52.93 at ~90 s. The bigger the block, the less it looks like something
+  planned in inspection — see `src/cfop.ts`.
 - **`zbls`** — insert three pairs, then the last with an alg that orients the last-layer edges.
   `compete`; measured under MCC it never paid for itself alone, since full OLL was already cheap.
 - **`zbll`** — the whole last layer in one alg, when the edges are oriented. With `zbls`, this is

@@ -28,6 +28,7 @@
  * @module
  */
 
+/** This package's version; kept equal to `deno.json` by a test. */
 export const VERSION = "0.3.5";
 
 export {
@@ -154,4 +155,5 @@ export {
   type SolverSettings,
   type SolveSegment,
   type StepOptions,
+  type UnitMode,
 } from "./src/method.ts";
