@@ -29,7 +29,7 @@ import { cfopDefinition } from "./src/cfop.ts";
 /** This package's version; kept equal to `deno.json` by a test. */
 export const VERSION = "0.6.0";
 /** The `@moishy/cubing-core` version this package was built against. */
-export const CUBING_CORE_VERSION_USED = CUBING_CORE_VERSION;
+export const CUBING_CORE_VERSION_USED: string = CUBING_CORE_VERSION;
 
 export { cfopDefinition } from "./src/cfop.ts";
 

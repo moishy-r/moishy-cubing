@@ -70,7 +70,9 @@ export type F2lProgress = (slots: readonly F2lSlot[]) => (s: CubeState) => boole
  * a slot this order never targets again and an incomplete F2L at the end. Naming the
  * slots removes the possibility.
  */
-export const exactProgress: F2lProgress = (slots) => regionSolved(crossPlus(slots));
+export function exactProgress(slots: readonly F2lSlot[]): (s: CubeState) => boolean {
+  return regionSolved(crossPlus(slots));
+}
 
 /** The cross plus the named slots, as one region. */
 export function crossPlus(slots: readonly F2lSlot[]): PieceRegion {
@@ -362,7 +364,9 @@ export function greedyInsertStrategy(cases: CaseLookup, idPrefix = "greedy"): St
  * offset shared rather than per-slot (see `regionSolvedUpToD`). Drop-in alternative to
  * {@link exactProgress}, and the reason {@link F2lProgress} takes a set of slots.
  */
-export const pseudoProgress: F2lProgress = (slots) => regionSolvedUpToD(crossPlus(slots));
+export function pseudoProgress(slots: readonly F2lSlot[]): (s: CubeState) => boolean {
+  return regionSolvedUpToD(crossPlus(slots));
+}
 
 // D turns offered as a case, so the correction phase emits one D and nothing else — the
 // same trick the last-slot alignment uses for `y`. A search over the D family would be

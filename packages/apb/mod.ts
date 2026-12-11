@@ -31,7 +31,7 @@ import { apbDefinition } from "./src/apb.ts";
 /** This package's version; kept equal to `deno.json` by a test. */
 export const VERSION = "0.3.1";
 /** The `@moishy/cubing-core` version this package was built against. */
-export const CUBING_CORE_VERSION_USED = CUBING_CORE_VERSION;
+export const CUBING_CORE_VERSION_USED: string = CUBING_CORE_VERSION;
 
 export { apbDefinition } from "./src/apb.ts";
 

@@ -100,14 +100,14 @@ export const ROUX_FB = { corners: [5, 6], edges: [6, 9, 10] };
  * The D-layer cross: DR, DF, DL, DB. CFOP's first step, and the largest block that
  * is edges-only.
  */
-export const CROSS = { corners: [], edges: [4, 5, 6, 7] };
+export const CROSS: PieceRegion = { corners: [], edges: [4, 5, 6, 7] };
 /**
  * Three of the four cross edges — DF, DL, DB — i.e. the cross *minus DR*. This is
  * not a method's cross; it is the edge part of the bottom-left 2x2x3, and exists
  * because APB's `cross1*` block strategies build it on the way to that block. A
  * method wanting the real thing wants {@link CROSS}.
  */
-export const CROSS3 = { corners: [], edges: [5, 6, 7] };
+export const CROSS3: PieceRegion = { corners: [], edges: [5, 6, 7] };
 // APB's cross1 strategies insert their two pairs one at a time (building CROSS3, not
 // the cross) and race both orders — the best order is scramble-dependent, ~0.5 moves a
 // scramble on average. These are CROSS3 plus the first pair for each order.
