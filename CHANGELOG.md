@@ -39,6 +39,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
   algSpeed: it replaced F2L on 4, but never by leaving the D layer turned — its correction phase
   emitted no move on any of the 40. Each win was an ordinary F2L the main F2L step had not chosen,
   so the option did something other than what its name says. `exactProgress` stays.
+
+  Those wins were not a better F2L search either. The replacement pooled each insert's algs
+  (`branchVariants`), which the F2L Step deliberately does not, and as a `compete` unit it was
+  judged on the whole solve. Pooling the Step's own inserts reproduces the same gain (62.44 → 62.08
+  over the same 40) with none of the pseudo machinery, and it is PLL luck: on F2L+OLL, the span the
+  Step's lookahead minimises, pooling is _dearer_ (37.56 → 37.94, cheaper on 4 scrambles and dearer
+  on 4), because near-identical cheap F2Ls crowd the 12-candidate cap the lookahead picks from. The
+  best of the two per scramble is 37.43 — 0.13 a solve is all a fix could win, so the Step stays as
+  it is.
 - **`createBlockCostModel`** from `@moishy/cubing-core`. Nothing used it; the block model every
   block search runs on is `@moishy/steps`' `BLOCK_COST_MODEL`.
 - **The `Step` type from `@moishy/steps`.** It was `MethodDefinition["steps"][number]`, i.e.
