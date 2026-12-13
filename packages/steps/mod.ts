@@ -49,17 +49,13 @@ export {
 
 export {
   crossPlus,
-  dCorrectionPhase,
   exactProgress,
   f2lOrderedStep,
-  type F2lProgress,
-  f2lPseudoReplacement,
   greedyInsertStrategy,
   insertOrderStrategies,
   type InsertSequenceOptions,
   insertSequencePhases,
   insertSequenceStrategy,
-  pseudoProgress,
   slotOrders,
 } from "./src/f2l-order.ts";
 

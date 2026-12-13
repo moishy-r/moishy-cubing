@@ -15,12 +15,10 @@ import { blockSearch, CROSS } from "./blocks.ts";
 import { F2L, F2L_OFFER_ORDER, type F2lSlot, f2lSlotLookups, slotSolved } from "./f2l.ts";
 import {
   crossPlus,
-  dCorrectionPhase,
   exactProgress,
   insertOrderStrategies,
   insertSequencePhases,
   insertSequenceStrategy,
-  pseudoProgress,
   slotOrders,
 } from "./f2l-order.ts";
 
@@ -137,34 +135,12 @@ Deno.test("an insert sequence's goals are monotone and end at the whole F2L", ()
   assert(mixed > 0, "no state met an early goal but not the last — population too narrow");
 });
 
-Deno.test("exactProgress and pseudoProgress differ exactly by a D offset", () => {
-  const slots: F2lSlot[] = ["fr", "bl"];
-  const exact = exactProgress(slots);
-  const pseudo = pseudoProgress(slots);
-  const solved = solvedCube();
-  assert(exact(solved) && pseudo(solved));
-  // Offset the whole bottom: still "in place" relative to itself, no longer exact.
-  const offset = applyMoves(solved, parseAlg("D"));
-  assertFalse(exact(offset), "an offset cross is not exactly solved");
-  assert(pseudo(offset), "but it is solved up to a D offset");
-  // Neither accepts a state that no D turn puts right.
-  const broken = applyMoves(solved, parseAlg("R"));
-  assertFalse(exact(broken));
-  assertFalse(pseudo(broken));
-});
-
-Deno.test("dCorrectionPhase spends nothing when there is no offset, one D when there is", () => {
-  const phase = dCorrectionPhase();
-  const none = runPhase(phase, solvedCube());
-  assert(none, "an exact F2L must still satisfy the correction phase");
-  assertEquals(none.moves.length, 0, "and cost no moves");
-  for (const d of ["D", "D2", "D'"]) {
-    const seg = runPhase(phase, applyMoves(solvedCube(), parseAlg(d)));
-    assert(seg, `no correction found for a ${d} offset`);
-    assertEquals(seg.moves.length, 1, `correcting ${d} should take one move`);
-    assertEquals(seg.moves[0].family, "D");
-    assert(f2lSolved(seg.endState), `${d} offset not actually corrected`);
-  }
+Deno.test("exactProgress wants the cross and exactly the named slots", () => {
+  const exact = exactProgress(["fr", "bl"]);
+  assert(exact(solvedCube()));
+  assertFalse(exact(applyMoves(solvedCube(), parseAlg("D"))), "an offset cross is not in place");
+  assertFalse(exact(applyMoves(solvedCube(), parseAlg("R U R'"))), "nor is a broken FR slot");
+  assert(exact(applyMoves(solvedCube(), parseAlg("L' U L"))), "an unnamed slot may be anything");
 });
 
 // The substance: a named order really does insert those pairs, in that order, and lands the

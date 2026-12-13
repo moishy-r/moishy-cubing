@@ -226,7 +226,6 @@ Steps: `cross` · `f2l` (24 pair orders plus a greedy walk, raced) · `oll` · `
 | `xcross`                | replacement | cross     | prefer       | cross + 1 pair in one search                           |
 | `xxcross`               | replacement | cross     | prefer       | cross + 2 pairs, falling back to X-cross, then a cross |
 | `xxxcross`              | replacement | cross     | prefer       | cross + 3 pairs, falling back through XX and X         |
-| `f2lPseudo`             | replacement | f2l       | compete      | pseudo-slotting (wired, never wins)                    |
 | `zbls`                  | replacement | f2l       | compete      | three pairs, then ZBLS                                 |
 | `twoLookOll`            | replacement | oll       | force        | EOLL then OCLL                                         |
 | `zbll`                  | extra       | oll … pll | compete      | ZBLL, when the edges are already oriented              |
@@ -391,8 +390,7 @@ Mostly for method authors; `steps` wraps the common cases (`blockSearch`, `cross
 
 **Regions** — `PieceRegion = { corners: number[]; edges: number[] }`, slots that must hold their own
 piece, oriented. Goals over a region: `regionSolved` (up to rotation), `regionSolvedStrict` (centers
-home too), `regionSolvedLRHome` (Roux's L–R drift allowed), `regionSolvedUpToD` (pseudo-slotting),
-`regionSolvedAndEO`.
+home too), `regionSolvedLRHome` (Roux's L–R drift allowed), `regionSolvedAndEO`.
 
 **Heuristics** — `regionHeuristic(corners, edges, moves, model)` builds a pruning table;
 `regionHeuristicMulti(groups, moves, model)` maxes several. A heuristic **must never overestimate**,
@@ -460,8 +458,8 @@ fallback?, caps?, costModel?, maxDepth?, maxNodes?, timeBudgetMs? })`;
 **F2L** — `f2lOrderedStep(slotCases, greedyCases)` is the whole step. The pieces:
 `f2lSlotLookups(sets)`, `f2lLookup(sets)`, `insertOrderStrategies`, `greedyInsertStrategy`,
 `insertSequenceStrategy/Phases`, `insertSetupPhase`, `slotOrders`. Geometry: `F2L`, `F2L_SLOTS`,
-`F2L_SLOT`, `slotSolved`, `openSlots`, `solvedSlotCount`, `slotAt`, `crossPlus`, `f2lGoal`.
-Pseudo-slotting: `f2lPseudoReplacement`, `pseudoProgress`, `dCorrectionPhase`.
+`F2L_SLOT`, `slotSolved`, `openSlots`, `solvedSlotCount`, `slotAt`, `crossPlus`, `f2lGoal`,
+`exactProgress`.
 
 **Last slot** — `zblsReplacement`, `zblsPhase`, `wvSvExtra`, `lastSlotSignature`,
 `alignSlotToFront`, `alignOpenSlotToFront`.

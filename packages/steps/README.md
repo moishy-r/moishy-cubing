@@ -81,10 +81,6 @@ a method that wants the search in another shape; note a Step and a Replacement w
 `branchVariants` settings, since a Step gets lookahead into the next one and a Replacement does not
 (see `InsertSequenceOptions.branchVariants`).
 
-`f2lPseudoReplacement` is the same search with the D layer deliberately offset and one D turn at the
-end to correct it. It works and it never wins — read the module doc in `src/f2l-order.ts` before
-reaching for it, because the reason is arithmetic rather than a wiring gap.
-
 **Last-slot and mid-insert variants** — `zblsReplacement` (three pairs in a searched order, then an
 alg that inserts the fourth and orients the last-layer edges) and `wvSvExtra` (Winter/Summer
 Variation, spliced part-way through the last insert).

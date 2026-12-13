@@ -9,7 +9,7 @@ import {
 } from "@moishy/cubing-core";
 import { CROSS, edgesOriented, F2L, llOriented, solvedSlotCount } from "@moishy/steps";
 import { normalizeOrientation } from "@moishy/cubing-core";
-import { formatAlg, Method, type MethodDefinition, type Move } from "@moishy/cubing-core";
+import { formatAlg, Method, type MethodDefinition } from "@moishy/cubing-core";
 import { ocllPllStrategy } from "@moishy/steps";
 import { oll as ollSet } from "@moishy/algsets/oll";
 import { pll as pllSet } from "@moishy/algsets/pll";
@@ -64,7 +64,6 @@ Deno.test("the method definition is the shape CFOP describes", () => {
     "xcross",
     "xxcross",
     "xxxcross",
-    "f2lPseudo",
     "zbls",
     "twoLookOll",
   ]);
@@ -560,22 +559,9 @@ Deno.test("ZBLS + ZBLL beats plain CFOP", async () => {
 // Which pair goes where is one decision, taken once, not four taken in sequence — so it is
 // one Step racing 24 order strategies (plus a greedy one as a safety net), not four Steps
 // each committing to the cheapest single insert. Every order is fully executed, so the race
-// compares real threaded MCC and not the optimistic `peekCost` estimate raising
+// compares real threaded cost and not the optimistic `peekCost` estimate raising
 // `lookahead.depth` would supply. (That was measured and is the wrong tool: 13x the wall
 // clock for a slightly worse result.)
-
-const F2L_UNITS = new Set(["f2l", "f2lPseudo", "zbls"]);
-
-/** Cost and move count of whatever covered the F2L span. */
-function f2lSpan(res: { segments: { unitId: string; cost: number; moves: Move[] }[] }) {
-  let cost = 0, moves = 0;
-  for (const seg of res.segments) {
-    if (!F2L_UNITS.has(seg.unitId)) continue;
-    cost += seg.cost;
-    moves += seg.moves.filter((m) => !"xyz".includes(m.family)).length;
-  }
-  return { cost, moves };
-}
 
 Deno.test("F2L is one step, and it names the order it inserted", async () => {
   for (const scramble of SCRAMBLES.slice(0, 6)) {
@@ -638,70 +624,4 @@ Deno.test("the order pool beats a greedy walk through OLL, in aggregate", async 
       (pooled / n).toFixed(2)
     }`,
   );
-});
-
-Deno.test("pseudo-slotting is opt-in, and off by default", async () => {
-  const res = await cfop.solve(SCRAMBLES[0]);
-  assert(
-    !res.segments.some((s) => s.unitId === "f2lPseudo"),
-    "f2lPseudo must not fire unless explicitly enabled",
-  );
-});
-
-// --- Pseudo-slotting ---------------------------------------------------------
-//
-// Insert pairs against a deliberately offset D layer, correcting with one D later. The
-// mechanism is correct and it never wins, for a reason that is arithmetic rather than
-// wiring: recognition is defined against an exact cross, so entering an offset and using it
-// each cost a D turn and the correction costs another — while a pseudo cross can be at most
-// ONE D turn cheaper than the exact one (if `M` leaves the cross solved up to `d`, then
-// `M·d` solves it exactly). Its real value is in the cases the offset makes available, and
-// an ergonomic cost model cannot see that. Both facts are asserted below.
-Deno.test("pseudo-slotting, forced, still solves and lands F2L exactly", async () => {
-  for (const scramble of SCRAMBLES.slice(0, 4)) {
-    const res = await cfop.solve(scramble, {
-      replacements: { f2lPseudo: { enabled: true, mode: "force" } },
-    });
-    assert(res.solved, `unsolved with f2lPseudo forced: ${scramble}`);
-    const framed = applyMoves(solvedCube(), [
-      ...invert(res.orientation),
-      ...parseAlg(scramble),
-      ...res.orientation,
-    ]);
-    assert(isSolved(applyMoves(framed, res.solution)), `wrong solution for "${scramble}"`);
-    const seg = res.segments.find((s) => s.unitId === "f2lPseudo");
-    assert(seg, `f2lPseudo forced but did not fire on "${scramble}"`);
-    // However the pairs went in, the span must hand over an EXACTLY solved F2L — the D
-    // correction is what guarantees the next step sees no offset.
-    assert(f2lSolved(seg.phases.at(-1)!.endState), `F2L not exact after pseudo on "${scramble}"`);
-  }
-});
-
-Deno.test("pseudo-slotting does not pay from an exact cross", async () => {
-  let used = 0, dearer = 0, n = 0;
-  for (const scramble of SCRAMBLES.slice(0, 4)) {
-    // One orientation for both. Colour neutrality weighs each orientation's cross against
-    // the F2L it leaves, but does not look into a forced region — so the two runs would
-    // otherwise pick different crosses and their F2L spans would not be comparable.
-    const exact = await cfop.solve(scramble, { colorNeutrality: "fixed" });
-    const pseudo = await cfop.solve(scramble, {
-      colorNeutrality: "fixed",
-      replacements: { f2lPseudo: { enabled: true, mode: "force" } },
-    });
-    // Did any offset actually get used? The correction phase emits a move only if so.
-    const correction = pseudo.segments
-      .find((s) => s.unitId === "f2lPseudo")?.phases
-      .find((p) => p.phaseId === "dCorrect");
-    assert(correction, "the pseudo route must always run its correction phase");
-    if (correction.moves.length > 0) used++;
-    if (f2lSpan(pseudo).cost > f2lSpan(exact).cost + 1e-9) dearer++;
-    n++;
-  }
-  // Recorded as the measurement it is, not as an aspiration: on these scrambles the offset
-  // is never worth using, so the pseudo route returns the same F2L as the exact one. If
-  // this ever starts failing, pseudo-slotting has found a reason to fire — which would be
-  // interesting, and worth reading the module doc in @moishy/steps' f2l-order before
-  // "fixing".
-  assertEquals(used, 0, `the D offset was used on ${used}/${n} — see f2l-order's module doc`);
-  assertEquals(dearer, 0, `pseudo came out dearer on ${dearer}/${n}, which compete would hide`);
 });

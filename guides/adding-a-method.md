@@ -43,7 +43,7 @@ export const cfopDefinition: MethodDefinition = {
   id: "cfop",
   label: "CFOP",
   steps: [cross, f2l, oll, pll],
-  replacements: [f2lPseudo, zbls],
+  replacements: [xcross, zbls],
   extras: [zbll, collEpll, winterSummerVariation],
   recommendedSettings: {
     moveCostModel: createAlgSpeedCostModel(),

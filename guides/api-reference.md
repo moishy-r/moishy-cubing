@@ -135,12 +135,9 @@ function aufOptions(families: MoveFamily[]): Move[][];
 The alignment options an `AlgorithmicPhase` tries before and after its case alg: the **product** of
 the given families, identity first.
 
-One family (`["U"]`, the default and what every phase passed before pseudo- slotting existed) gives
-exactly `{-, U, U2, U'}`. Two give all 16 combinations, `D U` and `U D2` included — not merely the
-union `{-, U, U2, U', D, D2, D'}`. The union is what this used to build, and it is not enough for a
-phase that needs both at once: pseudo-slotting inserts a pair against a deliberately offset D layer,
-so its alignment is a U turn to present the pair _and_ a D turn to choose the offset. A union can
-only ever express one of the two.
+One family (`["U"]`, the default) gives exactly `{-, U, U2, U'}`. Two give all 16 combinations,
+`D U` and `U D2` included — not merely the union `{-, U, U2, U', D, D2, D'}`, which could never
+express a phase that needs a turn of both layers in one alignment.
 
 The product is a superset of the union, so every existing phase is unaffected — and the cost is paid
 only where more than one family is asked for, since the option count is 4^families.
@@ -148,7 +145,7 @@ only where more than one family is asked for, since the option count is 4^famili
 Identity stays first so `runPhase`'s zero-move "skip" candidate is still seeded before any turning.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:352](../packages/cubing-core/src/step.ts#L352)</sub>
+[packages/cubing-core/src/step.ts:349](../packages/cubing-core/src/step.ts#L349)</sub>
 
 #### `axisCanonical`
 
@@ -170,7 +167,7 @@ commuting pairs are legitimate and non-reorderable (see search.ts). Rotations ar
 a block move set) and fall back to same-family only.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/regions.ts:322](../packages/cubing-core/src/regions.ts#L322)</sub>
+[packages/cubing-core/src/regions.ts:274](../packages/cubing-core/src/regions.ts#L274)</sub>
 
 #### `centersSolved`
 
@@ -220,7 +217,7 @@ leaving edge permutation to EPLL — so two states are the same COLL case iff th
 match, whatever the edges are doing. Slot-based, so AUF is handled upstream.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/regions.ts:364](../packages/cubing-core/src/regions.ts#L364)</sub>
+[packages/cubing-core/src/regions.ts:316](../packages/cubing-core/src/regions.ts#L316)</sub>
 
 #### `createAlgSpeedCostModel`
 
@@ -266,7 +263,7 @@ pattern — the U-layer slots {UR,UF,UL,UB} permute under U — letting `runPhas
 the one AUF-representative the algset stores (EO is otherwise 4x-redundant).
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/regions.ts:339](../packages/cubing-core/src/regions.ts#L339)</sub>
+[packages/cubing-core/src/regions.ts:291](../packages/cubing-core/src/regions.ts#L291)</sub>
 
 #### `fallThrough`
 
@@ -279,7 +276,7 @@ the corners-already-solved case, which the 472-case ZBLL set deliberately does n
 /DESIGN.md, SPEC ZBLL).
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:816](../packages/cubing-core/src/step.ts#L816)</sub>
+[packages/cubing-core/src/step.ts:813](../packages/cubing-core/src/step.ts#L813)</sub>
 
 #### `formatAlg`
 
@@ -437,7 +434,7 @@ state to the stored representative. (A plain whole-facelet signature would addit
 permutation — the bug that kept OLL/OCLL from recognizing any real solve's last layer.)
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/regions.ts:353](../packages/cubing-core/src/regions.ts#L353)</sub>
+[packages/cubing-core/src/regions.ts:305](../packages/cubing-core/src/regions.ts#L305)</sub>
 
 #### `parseAlg`
 
@@ -480,7 +477,7 @@ partial step: "where are the piece(s) this step places?". Everything else is ign
 still-scrambled surroundings don't perturb recognition.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/regions.ts:180](../packages/cubing-core/src/regions.ts#L180)</sub>
+[packages/cubing-core/src/regions.ts:132](../packages/cubing-core/src/regions.ts#L132)</sub>
 
 #### `regionCoordinate`
 
@@ -512,7 +509,7 @@ the single largest per-node cost; the packed integer partitions states identical
 cheaper (0.40µs -> 0.04µs on the 2x2x3 region).
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/regions.ts:214](../packages/cubing-core/src/regions.ts#L214)</sub>
+[packages/cubing-core/src/regions.ts:166](../packages/cubing-core/src/regions.ts#L166)</sub>
 
 #### `regionHeuristic`
 
@@ -604,7 +601,7 @@ function regionSolvedAndEO(region: PieceRegion): (s: CubeState) => boolean;
 True iff `region` is solved _and_ all 12 edges are oriented (EO's goal).
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/regions.ts:109](../packages/cubing-core/src/regions.ts#L109)</sub>
+[packages/cubing-core/src/regions.ts:61](../packages/cubing-core/src/regions.ts#L61)</sub>
 
 #### `regionSolvedLRHome`
 
@@ -631,7 +628,7 @@ admissible (see `regionHeuristic` in pruning.ts); the strict, all-centers-home t
 over-count the U/F/D/B fix the goal does not require.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/regions.ts:148](../packages/cubing-core/src/regions.ts#L148)</sub>
+[packages/cubing-core/src/regions.ts:100](../packages/cubing-core/src/regions.ts#L100)</sub>
 
 #### `regionSolvedStrict`
 
@@ -646,32 +643,7 @@ and A* loses its cost-ordering. Everywhere else the rotation-invariant `regionSo
 APB's block step is intentionally fixed-frame.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/regions.ts:122](../packages/cubing-core/src/regions.ts#L122)</sub>
-
-#### `regionSolvedUpToD`
-
-```ts
-function regionSolvedUpToD(region: PieceRegion): (s: CubeState) => boolean;
-```
-
-True iff `region` is solved **up to a D-layer offset** — exactly analogous to AUF, but on D instead
-of U, and evaluated (like `regionSolved`) up to whole-cube rotation.
-
-This is the goal predicate pseudo-slotting is defined against. A pseudo state is one where the cross
-and the pairs already inserted are correct _relative to each other_ but the whole bottom is turned
-with respect to the centers, to be put right by a single D later. Every other region goal here is
-exact, which cannot express that: a pseudo state has each individual piece off its home slot.
-
-Note the offset is shared across the _whole_ region, which is the entire point — a per-piece or
-per-slot D tolerance would accept states that are not solvable by one D turn and are not "pseudo" in
-any useful sense. So a caller asks about the cross plus the slots it has filled _as one region_,
-never slot by slot.
-
-Rotation is normalized first, so `D` means the physical bottom layer of the frame the cube is being
-held in rather than whichever face a mid-solve `x` left pointing down.
-
-<sub>@moishy/cubing-core ·
-[packages/cubing-core/src/regions.ts:90](../packages/cubing-core/src/regions.ts#L90)</sub>
+[packages/cubing-core/src/regions.ts:74](../packages/cubing-core/src/regions.ts#L74)</sub>
 
 #### `runPhase`
 
@@ -687,7 +659,7 @@ the phase cannot reach its goal.
   post-AUF, keeping the cheapest combination that meets the goal.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:497](../packages/cubing-core/src/step.ts#L497)</sub>
+[packages/cubing-core/src/step.ts:494](../packages/cubing-core/src/step.ts#L494)</sub>
 
 #### `scoreAlg`
 
@@ -2066,7 +2038,7 @@ The whole 2x2x3 step, all six strategies raced. Only `rouxFbDfdb` is enabled by 
 carry `enabledByDefault: false`.
 
 <sub>@moishy/steps ·
-[packages/steps/src/block223.ts:255](../packages/steps/src/block223.ts#L255)</sub>
+[packages/steps/src/block223.ts:254](../packages/steps/src/block223.ts#L254)</sub>
 
 #### `blockSearch`
 
@@ -2221,22 +2193,7 @@ function crossPlus(slots: readonly F2lSlot[]): PieceRegion;
 The cross plus the named slots, as one region.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:77](../packages/steps/src/f2l-order.ts#L77)</sub>
-
-#### `dCorrectionPhase`
-
-```ts
-function dCorrectionPhase(id?: string): AlgorithmicPhase;
-```
-
-Put a pseudo F2L right: one D turn, or none.
-
-`runPhase` tries the zero-move option first, so a sequence that happened not to use an offset pays
-nothing — which is what lets one strategy cover both the pseudo and the ordinary route rather than
-needing two.
-
-<sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:387](../packages/steps/src/f2l-order.ts#L387)</sub>
+[packages/steps/src/f2l-order.ts:54](../packages/steps/src/f2l-order.ts#L54)</sub>
 
 #### `dfdbSignature`
 
@@ -2255,7 +2212,7 @@ cases onto one key.) The 527-case set already encodes every drift; only the reco
 changed.
 
 <sub>@moishy/steps ·
-[packages/steps/src/block223.ts:48](../packages/steps/src/block223.ts#L48)</sub>
+[packages/steps/src/block223.ts:47](../packages/steps/src/block223.ts#L47)</sub>
 
 #### `edgesOriented`
 
@@ -2299,7 +2256,8 @@ EPLL — the PLL cases whose corners are already solved (Ua/Ub/Z/H).
 function exactProgress(slots: readonly F2lSlot[]): (s: CubeState) => boolean;
 ```
 
-The ordinary reading: the cross solved, and each named slot holding its own pair.
+"The cross plus exactly these slots are in place": the cross solved, and each named slot holding its
+own pair.
 
 Note this is stricter than the count-based `f2lGoal` the plain Steps use, and deliberately so. An
 order search has committed to _which_ pairs are done by now, so an alg that fills one of the
@@ -2309,7 +2267,7 @@ and breaking one, leaving a slot this order never targets again and an incomplet
 Naming the slots removes the possibility.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:72](../packages/steps/src/f2l-order.ts#L72)</sub>
+[packages/steps/src/f2l-order.ts:49](../packages/steps/src/f2l-order.ts#L49)</sub>
 
 #### `f2lGoal`
 
@@ -2370,33 +2328,7 @@ whole span, since which slot it leaves open is decided by the three inserts befo
 OLS-over-the-last-pair-only would have to re-do all four.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:288](../packages/steps/src/f2l-order.ts#L288)</sub>
-
-#### `f2lPseudoReplacement`
-
-```ts
-function f2lPseudoReplacement(
-  cases: Readonly<Record<F2lSlot, CaseLookup>>,
-  opts?: InsertSequenceOptions & { id?: string; region?: [string, string] },
-): Replacement;
-```
-
-Pseudo-slotting as a `compete` Replacement over a method's F2L span: the same exhaustive pair-order
-search, but every insert may leave the bottom offset, and one D at the end puts it right.
-
-`auf: ["U", "D"]` is what makes it possible, and it needs the _product_ the alignment builder now
-produces rather than the union it used to: an insert has to be able to turn the D layer back to
-exact so the case is recognizable **and** turn U to present the pair, i.e. a `D U`, which a union
-can never express. See cubing-core's `aufOptions`.
-
-The price is that alignment: 16 options each side instead of 4, so 16x the (pre, post) pairs per
-variant. `setupAuf` is deliberately left at `["U"]` to keep the setup search out of that
-multiplication — see `InsertSequenceOptions.setupAuf`.
-
-Read the measurement above before enabling it: it is correct, and it never wins.
-
-<sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:414](../packages/steps/src/f2l-order.ts#L414)</sub>
+[packages/steps/src/f2l-order.ts:262](../packages/steps/src/f2l-order.ts#L262)</sub>
 
 #### `f2lSlotLookups`
 
@@ -2431,7 +2363,7 @@ inside one Step. It is a safety net: a named order forbids un-solving a slot it 
 targeted, and a count goal does not, so there are states the orders cannot finish and this can.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:314](../packages/steps/src/f2l-order.ts#L314)</sub>
+[packages/steps/src/f2l-order.ts:288](../packages/steps/src/f2l-order.ts#L288)</sub>
 
 #### `insertOrderStrategies`
 
@@ -2451,7 +2383,7 @@ named rather than something the walk happened to leave. Narrowing `slots` exclud
 6 orders of the other three — which is all "reserving a slot" ever needed to mean.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:257](../packages/steps/src/f2l-order.ts#L257)</sub>
+[packages/steps/src/f2l-order.ts:231](../packages/steps/src/f2l-order.ts#L231)</sub>
 
 #### `insertReachable`
 
@@ -2506,7 +2438,7 @@ goal is the whole F2L. That also keeps multi-slotting free — an alg that fills
 this level and leaves the next a zero-move skip, with no mechanism required beyond the data.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:166](../packages/steps/src/f2l-order.ts#L166)</sub>
+[packages/steps/src/f2l-order.ts:141](../packages/steps/src/f2l-order.ts#L141)</sub>
 
 #### `insertSequenceStrategy`
 
@@ -2521,7 +2453,7 @@ function insertSequenceStrategy(
 A strategy that inserts `order`'s pairs in that order, and nothing else.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:206](../packages/steps/src/f2l-order.ts#L206)</sub>
+[packages/steps/src/f2l-order.ts:180](../packages/steps/src/f2l-order.ts#L180)</sub>
 
 #### `insertSetupPhase`
 
@@ -2696,21 +2628,6 @@ PLL as a step: permute the last layer, finishing the solve.
 <sub>@moishy/steps ·
 [packages/steps/src/last-layer.ts:168](../packages/steps/src/last-layer.ts#L168)</sub>
 
-#### `pseudoProgress`
-
-```ts
-function pseudoProgress(slots: readonly F2lSlot[]): (s: CubeState) => boolean;
-```
-
-Progress measured up to a shared D-layer offset — the pseudo reading of "in place".
-
-The cross and every filled slot are judged as **one** region, which is what makes the offset shared
-rather than per-slot (see `regionSolvedUpToD`). Drop-in alternative to `exactProgress`, and the
-reason `F2lProgress` takes a set of slots.
-
-<sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:366](../packages/steps/src/f2l-order.ts#L366)</sub>
-
 #### `rouxFbDfdb`
 
 ```ts
@@ -2722,7 +2639,7 @@ margin the cheapest of the six to run. Takes the `dfdb` algset so a method can s
 transition table.
 
 <sub>@moishy/steps ·
-[packages/steps/src/block223.ts:58](../packages/steps/src/block223.ts#L58)</sub>
+[packages/steps/src/block223.ts:57](../packages/steps/src/block223.ts#L57)</sub>
 
 #### `slotAt`
 
@@ -2754,7 +2671,7 @@ common here, since mirrored algs cost exactly the same. Pass slots in `F2L_OFFER
 equal-cost orders resolve back-slots-first, which is the same preference the greedy path expresses.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:234](../packages/steps/src/f2l-order.ts#L234)</sub>
+[packages/steps/src/f2l-order.ts:208](../packages/steps/src/f2l-order.ts#L208)</sub>
 
 #### `slotSignature`
 
@@ -3029,7 +2946,7 @@ const BLOCK_STRATEGIES: Strategy[];
 Every block-building strategy except `rouxFbDfdb`, which needs its algset.
 
 <sub>@moishy/steps ·
-[packages/steps/src/block223.ts:243](../packages/steps/src/block223.ts#L243)</sub>
+[packages/steps/src/block223.ts:242](../packages/steps/src/block223.ts#L242)</sub>
 
 #### `BLOCK223`
 
@@ -3050,7 +2967,7 @@ const cornerFirstBack: Strategy;
 A 2x2x2 at the back, then the rest of the block.
 
 <sub>@moishy/steps ·
-[packages/steps/src/block223.ts:174](../packages/steps/src/block223.ts#L174)</sub>
+[packages/steps/src/block223.ts:173](../packages/steps/src/block223.ts#L173)</sub>
 
 #### `cornerFirstFront`
 
@@ -3061,7 +2978,7 @@ const cornerFirstFront: Strategy;
 A 2x2x2 at the front, then the rest of the block.
 
 <sub>@moishy/steps ·
-[packages/steps/src/block223.ts:148](../packages/steps/src/block223.ts#L148)</sub>
+[packages/steps/src/block223.ts:147](../packages/steps/src/block223.ts#L147)</sub>
 
 #### `CROSS`
 
@@ -3102,7 +3019,7 @@ const cross1Back: Strategy;
 The D-layer cross, then the back pair, then the front pair.
 
 <sub>@moishy/steps ·
-[packages/steps/src/block223.ts:223](../packages/steps/src/block223.ts#L223)</sub>
+[packages/steps/src/block223.ts:222](../packages/steps/src/block223.ts#L222)</sub>
 
 #### `cross1Front`
 
@@ -3113,7 +3030,7 @@ const cross1Front: Strategy;
 The D-layer cross, then the front pair, then the back pair.
 
 <sub>@moishy/steps ·
-[packages/steps/src/block223.ts:203](../packages/steps/src/block223.ts#L203)</sub>
+[packages/steps/src/block223.ts:202](../packages/steps/src/block223.ts#L202)</sub>
 
 #### `CROSS3`
 
@@ -3137,7 +3054,7 @@ One search for the whole 7-piece block. The most expensive of the six, and the o
 block which does not factor as 2x2x2-first or cross-first.
 
 <sub>@moishy/steps ·
-[packages/steps/src/block223.ts:112](../packages/steps/src/block223.ts#L112)</sub>
+[packages/steps/src/block223.ts:111](../packages/steps/src/block223.ts#L111)</sub>
 
 #### `DIRECT_GROUPS`
 
@@ -3295,7 +3212,6 @@ interface InsertSequenceOptions
 
 How an insert sequence is built.
 
-- `progress`
 - `auf`
 - `setupAuf`
 - `setupDepth`
@@ -3304,25 +3220,9 @@ How an insert sequence is built.
 - `strategyPrefix`
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:85](../packages/steps/src/f2l-order.ts#L85)</sub>
+[packages/steps/src/f2l-order.ts:62](../packages/steps/src/f2l-order.ts#L62)</sub>
 
 ### Types
-
-#### `F2lProgress`
-
-```ts
-type F2lProgress = (slots: readonly F2lSlot[]) => (s: CubeState) => boolean;
-```
-
-"The cross plus exactly these slots are in place."
-
-The one thing an insert sequence needs to know, and the one thing pseudo-slotting changes. Taking a
-_set_ of slots rather than one slot is what makes it expressible: under a D-layer offset the solved
-portion is only correct relative to itself, so the cross and every filled slot have to be judged
-together.
-
-<sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:59](../packages/steps/src/f2l-order.ts#L59)</sub>
 
 #### `F2lSlot`
 
@@ -3449,7 +3349,7 @@ Lookahead defaults to depth 1 across every adjacent pair of core steps. Across `
 the order race minimises F2L plus the OLL it leaves, and will knowingly take a dearer F2L for a
 cheaper OLL.
 
-<sub>@moishy/cfop · [packages/cfop/src/cfop.ts:316](../packages/cfop/src/cfop.ts#L316)</sub>
+<sub>@moishy/cfop · [packages/cfop/src/cfop.ts:307](../packages/cfop/src/cfop.ts#L307)</sub>
 
 #### `VERSION`
 

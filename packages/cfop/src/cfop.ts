@@ -49,7 +49,6 @@ import {
   edgesOriented,
   f2lLookup,
   f2lOrderedStep,
-  f2lPseudoReplacement,
   f2lSlotLookups,
   ollStep,
   pllStep,
@@ -141,15 +140,6 @@ const pll = pllStep(pllSet);
  * correct, just not cheaper.
  */
 const zbls = zblsReplacement(zblsSet, F2L_CASES);
-
-/**
- * Pseudo-slotting: the same order search, but each pair may go in against a D layer turned
- * away from the centers, with one D at the end to put it right.
- *
- * See the measurement note in `@moishy/steps`' f2l-order before enabling it — under this
- * cost model, starting from an *exact* cross, it is close to a wash.
- */
-const f2lPseudo = f2lPseudoReplacement(F2L_CASES, { region: ["f2l", "f2l"] });
 
 /**
  * X-cross, XXcross and XXXcross over `[cross, cross]`: the cross and one, two or three F2L
@@ -318,7 +308,7 @@ export const cfopDefinition: MethodDefinition = {
   id: "cfop",
   label: "CFOP",
   steps: [cross, f2l, oll, pll],
-  replacements: [xcross, xxcross, xxxcross, f2lPseudo, zbls, twoLookOll],
+  replacements: [xcross, xxcross, xxxcross, zbls, twoLookOll],
   extras: [zbll, collEpll, winterSummerVariation],
   recommendedSettings: {
     moveCostModel: SPEED,

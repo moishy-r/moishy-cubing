@@ -335,13 +335,10 @@ function rawSegmentCost(moves: Move[], prevMove: Move | null, model: MoveCostMod
  * The alignment options an {@link AlgorithmicPhase} tries before and after its
  * case alg: the **product** of the given families, identity first.
  *
- * One family (`["U"]`, the default and what every phase passed before pseudo-
- * slotting existed) gives exactly `{-, U, U2, U'}`. Two give all 16 combinations,
- * `D U` and `U D2` included — not merely the union `{-, U, U2, U', D, D2, D'}`.
- * The union is what this used to build, and it is not enough for a phase that
- * needs both at once: pseudo-slotting inserts a pair against a deliberately
- * offset D layer, so its alignment is a U turn to present the pair *and* a D turn
- * to choose the offset. A union can only ever express one of the two.
+ * One family (`["U"]`, the default) gives exactly `{-, U, U2, U'}`. Two give all
+ * 16 combinations, `D U` and `U D2` included — not merely the union
+ * `{-, U, U2, U', D, D2, D'}`, which could never express a phase that needs a turn
+ * of both layers in one alignment.
  *
  * The product is a superset of the union, so every existing phase is unaffected —
  * and the cost is paid only where more than one family is asked for, since the

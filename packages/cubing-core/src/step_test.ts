@@ -271,14 +271,13 @@ Deno.test("phases compose: a Strategy's phases chain, threading state and prevMo
 //
 // The alignment set an algorithmic phase tries either side of its case alg. It is the
 // PRODUCT of the families given, not the union — the distinction only shows up with more
-// than one family, and it is what pseudo-slotting needs (a `D` to make the case
-// recognizable *and* a `U` to present the pair, in one alignment).
+// than one family, where a phase may need a turn of both layers in one alignment.
 
 Deno.test("aufOptions with one family is identity plus its three amounts", () => {
   assertEquals(
     aufOptions(["U"]).map(formatAlg),
     ["", "U", "U2", "U'"],
-    "the shape every phase written before pseudo-slotting relies on",
+    "the shape every U-aligned phase relies on",
   );
   // Identity first, so runPhase's zero-move "skip" candidate is seeded before any turning.
   assertEquals(aufOptions(["U"])[0], []);

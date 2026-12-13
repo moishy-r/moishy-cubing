@@ -1,10 +1,11 @@
 // Exhaustive pair-order search: solve F2L by trying every order the four pairs could
 // go in, and keeping whichever order actually came out cheapest.
 //
-// **Why this exists.** The four F2L Steps each pick greedily. Step N races every slot's
-// candidates and commits to the cheapest single insert, and a locally cheap insert can
-// leave the remaining three pairs in a mess that costs more than it saved. Measured over
-// 60 scrambles, that is worth ~3 moves — about a tenth of F2L.
+// **Why this exists.** Picking greedily, one insert at a time, commits to the cheapest
+// single insert, and a locally cheap insert can leave the remaining pairs in a mess that
+// costs more than it saved. Measured over 60 scrambles, that was worth ~3 moves — about a
+// tenth of F2L. `f2lOrderedStep` races every order as a strategy of one F2L Step, alongside
+// a greedy any-order walk.
 //
 // **Why it is not lookahead.** Raising `lookahead.depth` looks like the same idea and is
 // not: `peekCost` returns the *minimum* achievable cost over the next few steps, and the
@@ -12,55 +13,31 @@
 // re-derived, re-capped at `BRANCH_CAP`, and re-chosen under a different window), so the
 // adjustment misleads. Measured: depth 2 cost 13x the wall clock of depth 1 for a *worse*
 // result, depth 3 does not finish. Nothing here estimates anything. Each order is a real,
-// fully executed phase chain, so its number is the threaded MCC of the moves it actually
+// fully executed phase chain, so its number is the threaded cost of the moves it actually
 // emits, and the runner's ordinary strategy race compares those.
 //
-// **The four Steps survive.** This is a `compete` Replacement over the F2L span, which is
-// structurally the same thing `zblsReplacement` already is — another *cover* of the span,
-// not a collapse of it. `f2l4` remains its own Step, so a last-slot Replacement still has
-// something to replace.
-//
-// One consequence to know rather than discover: while this cover is the one in use, a
-// *checkpoint* Extra attached to `f2l4` (Winter/Summer Variation) cannot splice, because the
-// runner offers checkpoints on plain Steps and the span was covered in one unit. That is
-// true of any span-covering replacement, `zbls` included, and `compete` keeps it from
-// costing anything — the runner solves once with the compete units off, where WV/SV is free
-// to fire, and once with them on, and keeps the cheaper whole solve.
-//
-// **The done-predicate is pluggable, and joint rather than per-slot.** Pseudo-slotting
-// inserts pairs against a deliberately offset D layer, and "is this one slot done" has no
-// answer under that — a per-slot D offset means nothing. What is well defined is whether
-// the cross *plus a given set of slots* is in place, sharing one offset. So the parameter
-// is an {@link F2lProgress}: given the slots that should be done, a predicate on the
-// state. {@link exactProgress} is the ordinary reading, {@link pseudoProgress} the other.
+// One consequence to know rather than discover: a span-covering Replacement (`zbls`) covers
+// the whole F2L Step in one unit, so a *checkpoint* Extra on that Step (Winter/Summer
+// Variation) cannot splice into it. `compete` keeps that from costing anything — the
+// runner solves once with the compete units off, where WV/SV is free to fire, and once
+// with them on, and keeps the cheaper whole solve.
 
 import type {
-  AlgorithmicPhase,
   CaseLookup,
   CubeState,
   MoveFamily,
   Phase,
   PieceRegion,
-  Replacement,
   Step,
   Strategy,
 } from "@moishy/cubing-core";
-import { parseAlg, regionSolved, regionSolvedUpToD } from "@moishy/cubing-core";
+import { regionSolved } from "@moishy/cubing-core";
 import { CROSS } from "./blocks.ts";
 import { F2L_OFFER_ORDER, F2L_SLOT, f2lGoal, type F2lSlot, insertSetupPhase } from "./f2l.ts";
 
 /**
- * "The cross plus exactly these slots are in place."
- *
- * The one thing an insert sequence needs to know, and the one thing pseudo-slotting
- * changes. Taking a *set* of slots rather than one slot is what makes it expressible:
- * under a D-layer offset the solved portion is only correct relative to itself, so the
- * cross and every filled slot have to be judged together.
- */
-export type F2lProgress = (slots: readonly F2lSlot[]) => (s: CubeState) => boolean;
-
-/**
- * The ordinary reading: the cross solved, and each named slot holding its own pair.
+ * "The cross plus exactly these slots are in place": the cross solved, and each named
+ * slot holding its own pair.
  *
  * Note this is stricter than the count-based `f2lGoal` the plain Steps use, and
  * deliberately so. An order search has committed to *which* pairs are done by now, so an
@@ -84,8 +61,6 @@ export function crossPlus(slots: readonly F2lSlot[]): PieceRegion {
 
 /** How an insert sequence is built. */
 export interface InsertSequenceOptions {
-  /** What "the cross plus these slots are in place" means. Default {@link exactProgress}. */
-  progress?: F2lProgress;
   /** Alignment families each insert may use before and after its alg. Default `["U"]`. */
   auf?: MoveFamily[];
   /**
@@ -169,14 +144,13 @@ export function insertSequencePhases(
   cases: Readonly<Record<F2lSlot, CaseLookup>>,
   opts: InsertSequenceOptions = {},
 ): Phase[] {
-  const progress = opts.progress ?? exactProgress;
   const auf = opts.auf ?? ["U"];
   const setupAuf = opts.setupAuf ?? ["U"];
   const setupDepth = opts.setupDepth ?? 3;
   const prefix = opts.idPrefix ?? "insert";
   const phases: Phase[] = [];
   for (let k = 0; k < order.length; k++) {
-    const goal = progress(order.slice(0, k + 1));
+    const goal = exactProgress(order.slice(0, k + 1));
     const id = `${prefix}${k + 1}`;
     // Only the target slot's own cases. The merged all-slot lookup would offer four
     // times the algs for no gain: this level has *named* the slot it is filling, and an
@@ -327,111 +301,4 @@ export function greedyInsertStrategy(cases: CaseLookup, idPrefix = "greedy"): St
     });
   }
   return { id: "greedy", label: "F2L (greedy, any order)", phases, phaseChaining: false };
-}
-
-// --- Pseudo-slotting ----------------------------------------------------------------
-//
-// Insert pairs against a D layer that is deliberately turned away from the centers, and
-// put it right with a single D later. The pieces are correct *relative to each other*
-// throughout; only their relationship to the centers is deferred.
-//
-// **Measured: from an exact cross this never fires, and it provably cannot.** Over 12
-// scrambles the pseudo route returned the identical F2L to the exact order search on all
-// 12, with the D correction emitting zero moves every time — the offset was not used
-// once. That is not a wiring fault, and the arithmetic says why in two steps.
-//
-//  1. Recognition is defined against an exact cross. Every stored F2L case's state has
-//     the cross solved, so an insert can only be recognized after the offset has been
-//     turned *back* out — which is why `auf` must include D at all. So entering an offset
-//     and using it both cost a D turn, and the correction at the end costs a third.
-//  2. A pseudo cross cannot pay for them. If a sequence `M` leaves the cross solved up to
-//     offset `d`, then `M·d` solves it exactly — so the exact optimum is at most
-//     `cost(M) + cost(d)`, i.e. **a pseudo cross can be at most one D turn cheaper than
-//     the exact one**, and the correction owes exactly one D turn back. Net zero, before
-//     the offset has bought anything.
-//
-// So under a model that charges a D turn the same wherever it sits, pseudo-slotting's
-// entire value is in the *cases* the offset makes available — a shorter insert, a better
-// last slot — not in move count. This cost model scores turning ergonomics, so a technique
-// whose payoff is "the case you get is nicer" is exactly the kind it cannot see. The
-// mechanism is here, correct, and costs ~0.2s a solve when enabled; what it needs to be
-// worth enabling is a reason to prefer the offset that is not move count.
-
-/**
- * Progress measured up to a shared D-layer offset — the pseudo reading of "in place".
- *
- * The cross and every filled slot are judged as **one** region, which is what makes the
- * offset shared rather than per-slot (see `regionSolvedUpToD`). Drop-in alternative to
- * {@link exactProgress}, and the reason {@link F2lProgress} takes a set of slots.
- */
-export function pseudoProgress(slots: readonly F2lSlot[]): (s: CubeState) => boolean {
-  return regionSolvedUpToD(crossPlus(slots));
-}
-
-// D turns offered as a case, so the correction phase emits one D and nothing else — the
-// same trick the last-slot alignment uses for `y`. A search over the D family would be
-// free to spend several.
-const D_TURNS: CaseLookup = {
-  find: () => ({
-    id: "dCorrect",
-    algs: [{ moves: parseAlg("D") }, { moves: parseAlg("D2") }, { moves: parseAlg("D'") }],
-  }),
-};
-
-/**
- * Put a pseudo F2L right: one D turn, or none.
- *
- * `runPhase` tries the zero-move option first, so a sequence that happened not to use an
- * offset pays nothing — which is what lets one strategy cover both the pseudo and the
- * ordinary route rather than needing two.
- */
-export function dCorrectionPhase(id = "dCorrect"): AlgorithmicPhase {
-  return {
-    kind: "algorithmic",
-    id,
-    goal: regionSolved(crossPlus(F2L_OFFER_ORDER)),
-    cases: D_TURNS,
-    // No AUF: a U turn cannot fix a D offset, and offering one would only add noise.
-    auf: [],
-  };
-}
-
-/**
- * Pseudo-slotting as a `compete` Replacement over a method's F2L span: the same
- * exhaustive pair-order search, but every insert may leave the bottom offset, and one D
- * at the end puts it right.
- *
- * `auf: ["U", "D"]` is what makes it possible, and it needs the *product* the alignment
- * builder now produces rather than the union it used to: an insert has to be able to turn
- * the D layer back to exact so the case is recognizable **and** turn U to present the
- * pair, i.e. a `D U`, which a union can never express. See cubing-core's `aufOptions`.
- *
- * The price is that alignment: 16 options each side instead of 4, so 16x the (pre, post)
- * pairs per variant. `setupAuf` is deliberately left at `["U"]` to keep the setup search
- * out of that multiplication — see {@link InsertSequenceOptions.setupAuf}.
- *
- * Read the measurement above before enabling it: it is correct, and it never wins.
- */
-export function f2lPseudoReplacement(
-  cases: Readonly<Record<F2lSlot, CaseLookup>>,
-  opts: InsertSequenceOptions & { id?: string; region?: [string, string] } = {},
-): Replacement {
-  const strategies = insertOrderStrategies(cases, {
-    progress: pseudoProgress,
-    auf: ["U", "D"],
-    idPrefix: "pseudo",
-    strategyPrefix: "pseudo",
-    ...opts,
-  }).map((s): Strategy => ({
-    ...s,
-    label: `Pseudo ${s.label}`,
-    phases: [...s.phases, dCorrectionPhase()],
-  }));
-  return {
-    id: opts.id ?? "f2lPseudo",
-    label: "F2L pseudo-slotting",
-    region: opts.region ?? ["f2l", "f2l"],
-    mode: "compete",
-    strategies,
-  };
 }

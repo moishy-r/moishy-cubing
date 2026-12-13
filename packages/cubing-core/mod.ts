@@ -77,7 +77,6 @@ export {
   regionSolvedAndEO,
   regionSolvedLRHome,
   regionSolvedStrict,
-  regionSolvedUpToD,
 } from "./src/regions.ts";
 
 // Pattern databases: admissible, cost-based, centre-aware heuristics over a

@@ -52,7 +52,6 @@ All off by default; enable them through `settings.replacements` / `settings.extr
 - **`collEpll`** — corners in one alg, then an edge permutation; same condition as `zbll`.
 - **`winterSummerVariation`** — Winter/Summer Variation: finish the last pair and orient the corners
   together.
-- **`f2lPseudo`** — pseudo-slotting: pairs may go in against a turned D layer, fixed at the end.
 - **`twoLookOll`** — two-look OLL: orient the edges (3 cases), then the corners (7), instead of one
   of 57. `force`, since it describes what you know rather than a route to race. Measured over 40
   random scrambles: OLL 7.8 → 14.6 moves, the whole solve 50.3 → 58.4.
