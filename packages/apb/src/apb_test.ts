@@ -868,9 +868,10 @@ Deno.test("compete replacement never worsens a solve; wins only when cheaper", a
     r.segments.some((s) => s.unitId === id);
 
   // (1) A scramble whose core path is genuinely best: enabling backSlotEoLxs must
-  // NOT degrade it — compete equals pure-core (and keeps the core path). Before the
-  // fix, compete forced a worse block223 and shipped a longer solution here.
-  const coreScr = "D U2 R2 B' F' D2 L' U L D B2 U' F' L U' B2 U' D' R' F2";
+  // NOT degrade it — compete equals pure-core (and keeps the core path). Re-picked
+  // when region choices gained exit lookahead: on the previous fixture, where compete
+  // once forced a worse block223, backSlotEoLxs now wins outright (41.27 vs 47.27).
+  const coreScr = "R D F' U2 B R F2 U2 B F' D' L R F2 L2 F D' L D L2";
   const [c1, k1] = [await withBS(coreScr), await pureCore(coreScr)];
   assert(c1.solved && k1.solved);
   assert(
@@ -1022,11 +1023,11 @@ Deno.test("force-mode eodrLs fires on real solves and verifies", async () => {
 // solved right after brPair, satisfying zbls's boundary trigger. Guards the
 // zblsSignature projection + de-rotation (the old full-facelet signature never
 // matched a live state). Coupled to which brPair alg the solve picks, so re-pick when
-// the costing changes (last: the move from MCC to algSpeed).
+// the costing changes (last: brPair gaining lookahead into the forced region).
 Deno.test("force-mode zbls extra fires on triggering solves and verifies", async () => {
   const scrambles = [
-    "U2 R U B2 U2 F' B' D2 B' D' R2 L D' F' D B U' F2 D' F'",
-    "D F D B2 R L' U D2 B R' B F2 D' U' L' D' F D L' U",
+    "R B L F2 U2 R B' U' L2 R2 U2 L U B L' U F R B' R",
+    "L B2 U2 L D2 U B' U' F' U2 L U2 R' F2 R' F2 D2 U2 R D'",
   ];
   for (const scramble of scrambles) {
     const r = await apb.solve(scramble, {

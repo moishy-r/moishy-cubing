@@ -160,8 +160,14 @@ This is what makes multiple algs per case pay off: when a case has several inter
 solutions, the runner tries each and keeps the one whose _successor_ is cheapest. APB recommends
 `depth: 1` scoped to its adjacent step pairs.
 
+Scope pairs name **steps**, and a pair holds whatever covers those steps. With a replacement over
+`[cross, cross]`, `["cross", "f2l"]` makes the X-cross weigh the F2L it leaves; with a forced
+`ocllPll` over `[zbll, zbll]`, `["lxs", "zbll"]` makes LXS look ahead into OCLL+PLL, the route that
+will actually run.
+
 Lookahead costs real time — it solves the next step once per candidate — so scope it rather than
-enabling it everywhere if solves feel slow.
+enabling it everywhere if solves feel slow. A replacement with many candidates costs the most: an
+X-cross race has one per slot, and each peeks the whole F2L.
 
 ## Replacements
 

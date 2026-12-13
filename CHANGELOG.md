@@ -84,6 +84,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Changed
 
+- **Lookahead crosses Replacement and Extra boundaries** (`@moishy/cubing-core`). Scope pairs still
+  name Steps; a pair now holds whatever covers those Steps. A unit's own run is chosen on its cost
+  plus the peek past its region — before, it committed to its locally cheapest run, so an X-cross
+  never weighed the F2L it left. And a peek that reaches a `force` or `prefer` region runs that
+  region's strategies — before, lookahead stopped dead there, so the step in front chose blind. 40
+  scrambles each, average cost:
+
+  | Unit enabled                 | before | after | better / worse | s/solve   |
+  | ---------------------------- | ------ | ----- | -------------- | --------- |
+  | APB `collEpll` (force)       | 54.06  | 47.31 | 34 / 0         | 0.11      |
+  | APB `ocllPll` (force)        | 54.46  | 48.95 | 32 / 0         | 0.11      |
+  | APB `backSlotEoLxs`          | 43.49  | 43.00 | 10 / 0         | 0.13      |
+  | APB `eodrLs`                 | 43.73  | 43.38 | 5 / 0          | 0.13      |
+  | APB `eoPair`                 | 43.65  | 43.70 | 0 / 1          | 0.13      |
+  | CFOP `twoLookOll` (force)    | 70.56  | 65.42 | 33 / 3         | 0.39      |
+  | CFOP `zbls`                  | 61.96  | 61.93 | 1 / 0          | 0.70      |
+  | CFOP `xcross` (prefer)       | 60.18  | 58.38 | 14 / 2         | 2.3 → 9.5 |
+  | CFOP `xxcross` (8 scrambles) | 54.20  | 51.82 | 4 / 0          | 13.5 → 41 |
+
+  Default settings enable none of these and are unchanged (APB 44.09, CFOP 62.44). The X-cross sizes
+  pay in time: each orientation's race peeks the whole F2L once per slot candidate, where a plain
+  cross peeks it once. Dropping `["cross", "f2l"]` from the scope turns it off, for the plain cross
+  too.
 - **`ReplacementOptions` is renamed `UnitOptions`** (breaking), since it configures Extras too.
 - **`SolveOptions.signal` is documented as it behaves.** The solve runs synchronously in one task,
   so only an abort issued before it starts lands; the docs said it could cancel a running solve. To

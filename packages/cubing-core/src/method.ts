@@ -531,15 +531,18 @@ function tieredCands(strategies: Strategy[], run: (strategy: Strategy) => Cand[]
   return [];
 }
 
-/** Candidate runs for a region alternative (replacement/extra) over its whole region. */
+/**
+ * Candidate runs for a region alternative (replacement/extra) over its whole region.
+ * `branchTailVariants` pools the strategies' final phases, as a Step's are when its exit
+ * is under lookahead — see {@link chooseRegionCand}, the only caller that sets it.
+ */
 function regionAltCands(
   alt: RegionAlt,
   start: CubeState,
   prevMove: Move | null,
   ctx: RunCtx,
+  branchTailVariants = false,
 ): Cand[] {
-  // No cross-boundary lookahead into/out of a dynamically-chosen region (deferred
-  // in /DESIGN.md); intra-strategy lookahead still applies via strategyCands.
   const chaining = { enabled: true, slack: DEFAULT_SLACK };
   return tieredCands(alt.strategies, (strategy) =>
     strategyCands(
@@ -548,10 +551,61 @@ function regionAltCands(
       prevMove,
       ctx,
       chaining,
-      false,
+      branchTailVariants,
       alt.searchMaxDepth,
       alt.searchTimeBudgetMs,
     ));
+}
+
+/**
+ * Whether the boundary out of `alt`'s region is under lookahead: the scope pairs the
+ * region's last *Step* with the Step after it. A region occupies its Steps, so the boundary
+ * is the same one whatever covers it — plain Steps, this unit, or another.
+ */
+function regionExitLookahead(alt: RegionAlt, ctx: RunCtx): boolean {
+  const after = ctx.def.steps[alt.toIdx + 1];
+  return ctx.lookahead.depth > 0 && after !== undefined &&
+    ctx.scopeHas(ctx.def.steps[alt.toIdx].id, after.id);
+}
+
+/**
+ * A region alternative's chosen run: the cheapest by its own cost plus the lookahead past
+ * the region, when that boundary is in scope — the same score a plain Step is chosen on
+ * ({@link chooseStepCand}). Without it a unit committed to its locally cheapest run: an
+ * X-cross never weighed the F2L it left, nor ZBLS the OLL. `score` is what the choice was
+ * made on, for a caller comparing units; `cands` lists the region's alternatives.
+ */
+function chooseRegionCand(
+  alt: RegionAlt,
+  start: CubeState,
+  prevMove: Move | null,
+  ctx: RunCtx,
+): { cand: Cand; score: number; cands: Cand[] } | null {
+  const exit = regionExitLookahead(alt, ctx);
+  const cands = regionAltCands(alt, start, prevMove, ctx, exit);
+  if (cands.length === 0) return null;
+  if (!exit) return { cand: cands[0], score: cands[0].cost, cands };
+  let best: { cand: Cand; score: number; cands: Cand[] } | null = null;
+  for (const c of cands) {
+    const ahead = peekCost(alt.toIdx + 1, c.endState, c.lastMove, ctx.lookahead.depth, ctx);
+    const score = c.cost + aheadScore(ahead);
+    if (!best || score < best.score) best = { cand: c, score, cands };
+  }
+  return best;
+}
+
+/**
+ * A lookahead peek as a score term. A peek is `Infinity` when the continuation is a dead
+ * end — the next step has no candidate, or a forced unit cannot answer — and that must
+ * rank a candidate *last*, not first. It used to count as 0, which made a dead end the
+ * cheapest-looking option; harmless while nothing peeked into a forced unit, but once
+ * lookahead did, the step in front of a forced `zbls` steered straight into the states
+ * it cannot solve. A large finite penalty rather than `Infinity`, so when every
+ * candidate is a dead end their own costs still order them.
+ */
+const DEAD_END = 1e6;
+function aheadScore(ahead: number): number {
+  return ahead === Infinity ? DEAD_END : ahead;
 }
 
 /**
@@ -561,9 +615,10 @@ function regionAltCands(
  * core Steps: those Steps are a genuine alternative there (the region races core
  * vs replacement in `solveSpanDP`), so estimating with them is accurate — and it
  * keeps merely enabling a compete replacement from perturbing/pessimizing
- * upstream choices like the very first block. Still stops at a **force** region
- * (its plain Steps never run, so peeking them would mis-estimate — deferred, as
- * before). Returns 0 when nothing (more) to peek.
+ * upstream choices like the very first block. Peeks a **force** or **prefer**
+ * region with the region's own strategies, since its plain Steps never run (a
+ * `prefer` region that produces nothing falls back to them, as the walk does).
+ * Returns 0 when nothing (more) to peek.
  */
 function peekCost(
   fromIdx: number,
@@ -573,8 +628,25 @@ function peekCost(
   ctx: RunCtx,
 ): number {
   if (depth <= 0 || fromIdx >= ctx.def.steps.length) return 0;
-  // A forced (or preferred) region replaces its plain Steps — don't peek past it.
-  if (ctx.regionAlts.some((a) => a.fromIdx === fromIdx && a.mode !== "compete")) return 0;
+  // A forced (or preferred) region replaces its plain Steps, so peek with what will
+  // actually run there: the region's own strategies, the region counting as one level.
+  const carved = ctx.regionAlts.filter((a) =>
+    a.fromIdx === fromIdx && a.mode !== "compete" &&
+    (a.boundary ? a.boundary.test(state, { prevMove }) : true)
+  );
+  if (carved.length > 0) {
+    let best = Infinity;
+    for (const alt of carved) {
+      for (const c of regionAltCands(alt, state, prevMove, ctx, depth > 1)) {
+        const rest = peekCost(alt.toIdx + 1, c.endState, c.lastMove, depth - 1, ctx);
+        best = Math.min(best, c.cost + aheadScore(rest));
+      }
+    }
+    if (best < Infinity) return best;
+    // Nothing answered. A `prefer` region then falls back to its plain Steps (below);
+    // a `force` one throws when the walk reaches it, so this continuation is a dead end.
+    if (carved.some((a) => a.mode === "force")) return Infinity;
+  }
   const step = ctx.def.steps[fromIdx];
   const cands = stepCands(step, state, prevMove, ctx, depth > 1);
   if (cands.length === 0) return Infinity;
@@ -597,12 +669,11 @@ function chooseStepCand(
   const step = ctx.def.steps[stepIdx];
   const nextIdx = stepIdx + 1;
   const nextStep = ctx.def.steps[nextIdx];
-  // Look ahead into the next plain step even when a *compete* region starts there
-  // — its core Steps are a real alternative, so peeking them is accurate and keeps
-  // enabling a replacement from changing this step's choice (see `peekCost`). A
-  // *force* region still suppresses lookahead (its plain Steps never run).
+  // Look ahead into the next step whatever covers it: through a *compete* region's
+  // plain Steps (a real alternative there, and peeking them keeps merely enabling a
+  // replacement from changing this step's choice), and through a *force* or *prefer*
+  // region's own strategies (its plain Steps never run). See `peekCost`.
   const lookaheadActive = ctx.lookahead.depth > 0 && nextStep !== undefined &&
-    !ctx.regionAlts.some((a) => a.fromIdx === nextIdx && a.mode !== "compete") &&
     ctx.scopeHas(step.id, nextStep.id);
 
   const cands = stepCands(step, start, prevMove, ctx, lookaheadActive);
@@ -613,7 +684,7 @@ function chooseStepCand(
   let bestScore = Infinity;
   for (const c of cands) {
     const ahead = peekCost(nextIdx, c.endState, c.lastMove, ctx.lookahead.depth, ctx);
-    const score = c.cost + (ahead === Infinity ? 0 : ahead);
+    const score = c.cost + aheadScore(ahead);
     if (score < bestScore) {
       bestScore = score;
       best = c;
@@ -675,12 +746,11 @@ function solveSpanDP(
   const afterIdx = toIdx + 1;
   const afterStep = ctx.def.steps[afterIdx];
   const exitLookahead = ctx.lookahead.depth > 0 && afterStep !== undefined &&
-    !ctx.regionAlts.some((a) => a.fromIdx === afterIdx) &&
     ctx.scopeHas(ctx.def.steps[toIdx].id, afterStep.id);
   const coverScore = (cell: Cell, end: number): number => {
     if (end !== n || !exitLookahead) return cell.cost;
     const ahead = peekCost(afterIdx, cell.state, cell.lastMove, ctx.lookahead.depth, ctx);
-    return cell.cost + (ahead === Infinity ? 0 : ahead);
+    return cell.cost + aheadScore(ahead);
   };
 
   for (let end = 1; end <= n; end++) {
@@ -710,9 +780,9 @@ function solveSpanDP(
       if (startCellIdx < 0) continue;
       const base = best[startCellIdx];
       if (!base) continue;
-      const cands = regionAltCands(alt, base.state, base.lastMove, ctx);
-      if (cands.length === 0) continue;
-      const cand = cands[0];
+      const chosen = chooseRegionCand(alt, base.state, base.lastMove, ctx);
+      if (!chosen) continue;
+      const { cand, cands } = chosen;
       const cell: Cell = {
         cost: base.cost + cand.cost,
         state: cand.endState,
@@ -1080,7 +1150,7 @@ function exitPeek(unit: WalkStep, ctx: RunCtx): number {
   if (ctx.lookahead.depth <= 0 || next === undefined) return 0;
   if (!ctx.scopeHas(ctx.def.steps[unit.nextIdx - 1].id, next.id)) return 0;
   const ahead = peekCost(unit.nextIdx, unit.endState, unit.lastMove, ctx.lookahead.depth, ctx);
-  return ahead === Infinity ? 0 : ahead;
+  return aheadScore(ahead);
 }
 
 /** One committed unit of the walk: its segment(s), resulting state, and next index. */
@@ -1107,16 +1177,18 @@ function walkOne(i: number, state: CubeState, prevMove: Move | null, ctx: RunCtx
     (a.boundary ? a.boundary.test(state, { prevMove }) : true)
   );
   if (forceHere.length > 0) {
-    let best: { alt: RegionAlt; cand: Cand; alts: { strategyId: string; cost: number }[] } | null =
-      null;
+    let best:
+      | { alt: RegionAlt; cand: Cand; score: number; alts: { strategyId: string; cost: number }[] }
+      | null = null;
     for (const alt of forceHere) {
-      const cands = regionAltCands(alt, state, prevMove, ctx);
-      if (cands.length === 0) continue;
-      if (!best || cands[0].cost < best.cand.cost) {
+      const chosen = chooseRegionCand(alt, state, prevMove, ctx);
+      if (!chosen) continue;
+      if (!best || chosen.score < best.score) {
         best = {
           alt,
-          cand: cands[0],
-          alts: cands.map((c) => ({ strategyId: c.strategyId, cost: c.cost })),
+          cand: chosen.cand,
+          score: chosen.score,
+          alts: chosen.cands.map((c) => ({ strategyId: c.strategyId, cost: c.cost })),
         };
       }
     }

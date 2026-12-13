@@ -145,8 +145,9 @@ a greedy any-order strategy, no estimate anywhere. Three things shape any such f
   `AlgorithmicPhase.branchVariants` stops a phase committing to its own cheapest alg; lookahead into
   the next Step does much the same thing from the other side. Measured over 6 scrambles, either
   alone recovers ~3.5 of the ~4.6 available, and the second adds 0.71 for **4x the wall clock**. A
-  Step gets lookahead for free, so it should pool nothing; a Replacement gets none across its region
-  boundary, so it must pool. This is why the same search wants opposite settings in the two shapes.
+  Step gets lookahead for free, so it should pool nothing. A Replacement used to get none across its
+  region boundary and so had to pool; it now gets exit lookahead like a Step (scope pairs name the
+  Steps a region covers), and whether its pooling is still worth the clock has not been re-measured.
 - **Fan-out is not free and the race is not a formality.** In CFOP's F2L the greedy any-order
   strategy wins 14 of 20 races and the 24 exhaustive orders win 6 — and the combination still beats
   greedy alone in aggregate. Do not assume the elaborate strategy is the one doing the work; count.

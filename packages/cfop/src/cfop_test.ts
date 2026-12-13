@@ -5,6 +5,7 @@ import {
   isSolved,
   parseAlg,
   regionSolved,
+  runPhase,
   solvedCube,
 } from "@moishy/cubing-core";
 import { CROSS, edgesOriented, F2L, llOriented, solvedSlotCount } from "@moishy/steps";
@@ -13,6 +14,7 @@ import { formatAlg, Method, type MethodDefinition } from "@moishy/cubing-core";
 import { ocllPllStrategy } from "@moishy/steps";
 import { oll as ollSet } from "@moishy/algsets/oll";
 import { pll as pllSet } from "@moishy/algsets/pll";
+import { eoll as eollSet } from "@moishy/algsets/eoll";
 import { assertRejects } from "@std/assert";
 import { cfop, cfopDefinition, VERSION } from "../mod.ts";
 
@@ -248,9 +250,15 @@ Deno.test("two-look OLL, enabled, solves every scramble in two looks", async () 
     const framed = applyMoves(applyMoves(solvedCube(), parseAlg(scramble)), res.orientation);
     assert(isSolved(applyMoves(framed, res.solution)), `not solved: "${scramble}"`);
   }
-  // Every edge shape turns up in twenty solves; a missing one would mean its case never
-  // recognizes.
-  assertEquals([...shapes].sort(), ["dot", "l-shape", "line"]);
+  assert(shapes.size > 0);
+  // Every edge shape recognizes and solves. Checked on the cases themselves, not by
+  // waiting for twenty solves to meet all three: F2L looks ahead into two-look OLL, and
+  // steers away from the dot, the dearest shape, often enough that it may not turn up.
+  const eollPhase = cfopDefinition.replacements!.find((r) => r.id === "twoLookOll")!
+    .strategies[0].phases[0];
+  for (const c of eollSet.cases) {
+    assert(runPhase(eollPhase, eollSet.recognitionState(c.id)), `EOLL ${c.id} did not solve`);
+  }
 });
 
 Deno.test("X-cross, XXcross and XXXcross are opt-in, prefer, and fall back through the sizes", async () => {
@@ -273,9 +281,24 @@ Deno.test("X-cross, XXcross and XXXcross are opt-in, prefer, and fall back throu
   }
 });
 
+// The X-cross sizes weigh the F2L they leave, which peeks the whole F2L once per slot
+// candidate per orientation — 4x the time for X-cross, 3x for XXcross. These tests check
+// what the units *build*, not which one the peek prefers, so they drop that one boundary
+// from the scope and keep the rest of CFOP's.
+const NO_CROSS_PEEK = {
+  lookahead: {
+    ...cfopDefinition.recommendedSettings!.lookahead!,
+    scope: cfopDefinition.recommendedSettings!.lookahead!.scope!
+      .filter(([a, b]) => !(a === "cross" && b === "f2l")),
+  },
+};
+
 Deno.test("XXcross, enabled, builds the cross and two pairs, or falls back", async () => {
   for (const scramble of SCRAMBLES.slice(0, 4)) {
-    const res = await cfop.solve(scramble, { replacements: { xxcross: { enabled: true } } });
+    const res = await cfop.solve(scramble, {
+      ...NO_CROSS_PEEK,
+      replacements: { xxcross: { enabled: true } },
+    });
     const seg = res.segments[0];
     assert(["xxcross", "cross"].includes(seg.unitId), seg.unitId);
     if (seg.unitId === "xxcross") {
@@ -301,7 +324,10 @@ Deno.test("XXcross with its searches capped to nothing falls back to a plain cro
 
 Deno.test("X-cross, enabled, builds the cross and a pair in outer-face moves", async () => {
   for (const scramble of SCRAMBLES.slice(0, 8)) {
-    const res = await cfop.solve(scramble, { replacements: { xcross: { enabled: true } } });
+    const res = await cfop.solve(scramble, {
+      ...NO_CROSS_PEEK,
+      replacements: { xcross: { enabled: true } },
+    });
     const seg = res.segments[0];
     assertEquals(seg.unitId, "xcross", `X-cross did not run first on "${scramble}"`);
     const end = seg.phases[0].endState;

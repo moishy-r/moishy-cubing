@@ -314,11 +314,12 @@ actually overlap each other (e.g. two different force-mode alternatives both reg
 `[zbll]` - the caller must enable at most one; this should be a settings-validation error, not
 silent last-one-wins behavior).
 
-*(Open, deferred: whether Lookahead should be able to peek across a dynamically-_chosen_
-Replacement's boundary, e.g. from whatever wins the `eo`-ish slot into `lxs` regardless of whether
-that was plain `eo`, `EODR+LS`'s `eodr` phase, or something else. Not required for correctness -
-today's model requires Lookahead scope to reference concrete ids - but worth revisiting once there's
-more than one method's worth of real replacements to generalize from.)
+Lookahead crosses a region's boundary by the Step ids it covers. A scope pair `["eo", "lxs"]` holds
+whether `eo` was solved plainly, by `eoPair`, or by `EODR+LS`'s `eodr` phase: a unit's own run is
+chosen on its cost plus the peek past its region, the same score a plain Step is chosen on, and a
+peek that reaches a `force` or `prefer` region runs that region's strategies rather than the plain
+Steps it replaces. (This was an open question until the measurements in the CHANGELOG: lookahead had
+stopped dead at a forced unit, so LXS chose blind before a forced `collEpll`.)
 
 ## Extras
 
@@ -605,12 +606,14 @@ Rough build order, each step depending on the last:
 
 ## Open Questions (Not Yet Resolved)
 
-- Whether Lookahead should be able to peek across a dynamically-_chosen_ Replacement/Extra's
-  boundary rather than only referencing concrete static ids (see the Overlapping regions section) -
-  not required for correctness today. Not blocking 1.0: it would be an additive setting, not a
-  change to an existing one.
+- None.
 
 Resolved:
+
+- **Lookahead across a Replacement/Extra's boundary** - by scope pairs of _Step_ ids, the static ids
+  it always used. A region occupies its Steps, so a pair holds whatever covers them: a unit's own
+  run is chosen on its cost plus the peek past its last Step, and a peek into a `force` or `prefer`
+  region runs the region's strategies, since its plain Steps never run. No new setting.
 
 - **Recognition/Lookahead safety for real algset data** - safe by construction rather than by a
   per-Step audit: `runPhase` goal-checks every candidate alg against the phase's own goal predicate

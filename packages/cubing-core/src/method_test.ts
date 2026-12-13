@@ -278,6 +278,96 @@ Deno.test("lookahead: picks the upstream variant with the cheaper continuation",
   assertEquals(on.segments[1].phases[0].caseId, "fromY");
 });
 
+// --- Lookahead across a region's boundary --------------------------------------
+// The same a -> b shape, with one of the two Steps replaced by a forced unit. Scope pairs
+// name Steps, and a pair holds whatever covers them.
+const fromXY = (x: string, y: string) =>
+  algPhase("pr", isSolved, [
+    { state: st("R"), case: { id: "fromX", algs: [{ moves: parseAlg(x) }] } },
+    { state: st("R2"), case: { id: "fromY", algs: [{ moves: parseAlg(y) }] } },
+  ]);
+
+Deno.test("lookahead: a step peeks a forced region with the region's own strategies", async () => {
+  const base = lookaheadMethod().definition;
+  // The plain step b prefers X; the forced unit that actually runs prefers Y. Peeking b's
+  // plain Steps would pick X — the old behaviour was to not peek at all, which also does.
+  const plainB: Step = {
+    id: "b",
+    strategies: [{ id: "sb", phases: [fromXY("R'", "R2 D U D' U'")] }],
+  };
+  const m = new Method({
+    ...base,
+    steps: [base.steps[0], plainB],
+    replacements: [{
+      id: "rb",
+      region: ["b", "b"],
+      mode: "force",
+      strategies: [{ id: "srb", phases: [fromXY("R' D U D' U'", "R2")] }],
+    }],
+  });
+  const res = await m.solve("", {
+    lookahead: { depth: 1, scope: [["a", "b"]] },
+    replacements: { rb: { enabled: true } },
+  });
+  assert(res.solved);
+  assertEquals(
+    res.segments[0].phases[0].variantIndex,
+    1,
+    "a must leave Y, which rb solves cheaply",
+  );
+  assertEquals(res.segments[1].unitId, "rb");
+  assertEquals(res.segments[1].phases[0].caseId, "fromY");
+});
+
+Deno.test("lookahead: a dead end ranks last, not first", async () => {
+  // The forced unit cannot solve X at all. Counting that dead end as a free continuation
+  // made a step steer straight into it, and the solve then threw.
+  const base = lookaheadMethod().definition;
+  const m = new Method({
+    ...base,
+    replacements: [{
+      id: "rb",
+      region: ["b", "b"],
+      mode: "force",
+      strategies: [{
+        id: "srb",
+        phases: [algPhase("pr", isSolved, [
+          { state: st("R2"), case: { id: "fromY", algs: [{ moves: parseAlg("R2 D U D' U'") }] } },
+        ])],
+      }],
+    }],
+  });
+  const res = await m.solve("", {
+    lookahead: { depth: 1, scope: [["a", "b"]] },
+    replacements: { rb: { enabled: true } },
+  });
+  assert(res.solved);
+  assertEquals(res.segments[1].phases[0].caseId, "fromY");
+});
+
+Deno.test("lookahead: a region's own choice weighs the step after it", async () => {
+  // Step a replaced by a forced unit with the same two variants. Its exit boundary is the
+  // Step pair [a, b], so it must pick the dearer variant that leaves b cheap.
+  const base = lookaheadMethod().definition;
+  const m = new Method({
+    ...base,
+    replacements: [{
+      id: "ra",
+      region: ["a", "a"],
+      mode: "force",
+      strategies: [{ id: "sra", phases: [...base.steps[0].strategies[0].phases] }],
+    }],
+  });
+  const res = await m.solve("", {
+    lookahead: { depth: 1, scope: [["a", "b"]] },
+    replacements: { ra: { enabled: true } },
+  });
+  assert(res.solved);
+  assertEquals(res.segments[0].unitId, "ra");
+  assertEquals(res.segments[0].phases[0].variantIndex, 1);
+  assertEquals(res.segments[1].phases[0].caseId, "fromY");
+});
+
 // --- Region-covering DP (overlapping compete replacements) --------------------
 // Steps a,b,c. R1 covers [a,b] cheaply; R2 covers [b,c] cheaply; they overlap at
 // b so at most one applies. The DP should cover the span with the best mix.
