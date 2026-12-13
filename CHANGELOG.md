@@ -70,6 +70,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
   each slot. This was the "~35 last-slot states not recognized" listed as known below. CFOP with
   ZBLS enabled, 40 scrambles: 62.23 → 61.96; it still wins only 2 races of 40, since ZBLS pays for
   itself in the last layer only some of the time.
+- **Winter/Summer Variation recognizes its cases with the FL or BR slot last** (`@moishy/steps`,
+  `wvSvSignature`). It read the FR _cubies_ wherever they were, so it worked only when the FR pair
+  itself was the last one in: with FL or BR last, 0 of the 27 WV and 27 SV cases solved, even after
+  the alignment `y`. Both last-slot signatures now read the state conjugated by the `y`-power that
+  brings the open slot to the front, which carries positions, cubies and edge orientation round
+  together — replacing the hand-written relabelling the ZBLS fix above patched. All 54 solve at
+  every slot, under the same test. Little changes in practice: CFOP with WV/SV enabled, 200
+  scrambles, wins 4 races instead of 3 at the same average cost (62.81), since WV needs the
+  last-layer edges already oriented and rarely beats a plain insert and OLL even then.
+- **`wvSvSignature` and `wvSvExtra` take no `slot`** (breaking). Recognition follows whichever slot
+  is open, so naming one meant nothing but "only this pair".
 
 ### Changed
 

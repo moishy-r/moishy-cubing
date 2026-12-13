@@ -28,6 +28,7 @@ import {
   type AlgorithmicPhase,
   applyMoves,
   type CaseLookup,
+  compose,
   type CubeState,
   type Extra,
   fallThrough,
@@ -43,108 +44,70 @@ import {
 } from "@moishy/cubing-core";
 import { llOriented } from "./last-layer.ts";
 import { insertOrderStrategies } from "./f2l-order.ts";
-import {
-  F2L,
-  F2L_OFFER_ORDER,
-  F2L_SLOT,
-  F2L_SLOTS,
-  type F2lSlot,
-  openSlots,
-  slotAt,
-} from "./f2l.ts";
+import { F2L, F2L_OFFER_ORDER, F2L_SLOT, type F2lSlot, openSlots, slotAt } from "./f2l.ts";
 
-// The four y-powers as states. On a solved cube cubie index == slot index, so each state's
-// `cp`/`ep` arrays *are* that rotation's position-relabelling map. A y-power never twists a
-// corner or flips an edge (both are measured against the U-D axis), so permutation is the
-// whole story and no orientation term is needed.
-const Y_POWERS: CubeState[] = ["", "y", "y2", "y'"].map((m) =>
-  m ? applyMoves(solvedCube(), parseAlg(m)) : solvedCube()
-);
+// Each y-power paired with its inverse, as states. Conjugating by one of these turns the
+// whole case round the U-D axis: positions, cubie identities and edge orientations together.
+const Y_CONJUGATES: [CubeState, CubeState][] = [["", ""], ["y", "y'"], ["y'", "y"], ["y2", "y2"]]
+  .map(([a, b]) => [at(a), at(b)]);
 
-/** The y-power that carries `slot` round to the front-right position. */
-function rotationToFront(slot: F2lSlot): CubeState {
-  const target = F2L_SLOT[slot].corners[0];
-  const fr = F2L_SLOT.fr.corners[0];
-  // `r.cp[fr] === target` reads as: after r, the front-right position holds slot's cubie.
-  return Y_POWERS.find((r) => r.cp[fr] === target) ?? Y_POWERS[0];
+function at(moves: string): CubeState {
+  return moves ? applyMoves(solvedCube(), parseAlg(moves)) : solvedCube();
 }
-
-const RELABEL = Object.fromEntries(
-  F2L_SLOTS.map((slot) => {
-    const r = rotationToFront(slot);
-    const corner = new Int8Array(8), edge = new Int8Array(12);
-    for (let i = 0; i < 8; i++) corner[r.cp[i]] = i;
-    for (let i = 0; i < 12; i++) edge[r.ep[i]] = i;
-    return [slot, { r, corner, edge }];
-  }),
-) as Record<F2lSlot, { r: CubeState; corner: Int8Array; edge: Int8Array }>;
 
 /**
- * The orientation of the edge that `r` brings to position `i`, read in the frame `r` turns
- * to.
+ * `s` as the same case with its one open slot at the front-right — the frame a last-slot set
+ * is authored in — or `null` if `s` is not a last-slot state.
  *
- * Edge orientation here is measured against the F/B axis for E-slice positions and E-slice
- * cubies, and against U/D for the rest. So a quarter `y`, which swaps F/B for R/L, changes
- * the reading of an edge exactly when *one* of its position and its cubie is E-slice: a
- * solved slot edge (both) and a last-layer edge in the U layer (neither) read the same in
- * either frame, while an E-slice cubie up in the U layer — the last pair's edge, waiting to
- * be inserted — reads flipped. `y2` changes nothing. `r.eo` already marks the E-slice
- * positions of a quarter turn (it is 1 on exactly those), so it supplies the position term.
+ * These sets are authored for the front-right slot, and that constrains the slot's *physical*
+ * position, not which cubie pair is in it: an FR-authored alg solves whichever slot the cuber
+ * holds at front-right, so a state with the FL or BR pair open is an ordinary FR case after one
+ * `y'`/`y`. Conjugating by the `y`-power that brings the open slot round (`y⁻¹ · s · y`)
+ * produces exactly that case, so a signature can read the FR pieces off the result and mean
+ * the same thing at every slot.
+ *
+ * Two hand-written versions of this were wrong before it, and both failed silently. Keying on
+ * the FR *cubies* rejected every FL- and BR-open state. Relabelling positions but not edge
+ * orientation still matched every case — to the wrong case, because a quarter `y` changes how
+ * an E-slice edge up in the U layer reads, and that is where the last pair's edge waits; the
+ * wrong alg then failed the goal and the route was dropped (62 of 302 ZBLS cases solved at FL
+ * and at BR). Conjugation carries the orientation along by construction.
  */
-function frontFrameEo(n: CubeState, r: CubeState, i: number): number {
-  const quarter = r.eo[8] === 1;
-  const cubieInE = n.ep[r.ep[i]] >= 8 ? 1 : 0;
-  return (n.eo[r.ep[i]] + r.eo[i] + (quarter ? cubieInE : 0)) % 2;
+function frontFrame(s: CubeState): CubeState | null {
+  const n = normalizeOrientation(s);
+  if (openSlots(n).length !== 1) return null;
+  for (const [y, yInv] of Y_CONJUGATES) {
+    const t = compose(compose(y, n), yInv);
+    if (openSlots(t)[0] === "fr") return t;
+  }
+  return null;
 }
+
+const FR_CORNER = F2L_SLOT.fr.corners[0], FR_EDGE = F2L_SLOT.fr.edges[0];
 
 /**
  * Recognition for a last-slot set: the open pair and the edge-orientation pattern, both
- * read **in the frame where that pair's slot is at the front-right**.
+ * read **in the frame where that pair's slot is at the front-right** ({@link frontFrame}).
  *
  * The pair alone is not enough — ZBLS both inserts the pair and orients the edges, so the
  * same pair position with a different edge-orientation state is a different case. And the
  * set's own full-facelet signature is too much: it pins the last-layer permutation that OLL
  * and PLL still have to fix, so it never matches a live state.
  *
- * **The frame is the part that is easy to get wrong, and was.** These sets are authored for
- * the front-right slot, and the obvious reading of that — "the FR *cubies*, corner 4 and
- * edge 8" — is wrong: an FR-authored alg solves whichever slot the cuber physically holds at
- * front-right, so a state with the FL or BR pair left open is an ordinary FR case after one
- * `y'`/`y`. Keying on the cubies rejects every one of those. Measured over 88 real
- * post-three-insert states: 45 are solvable within a single `y`, and the cubie-keyed
- * signature recognized 22 of them.
- *
- * Reading the pair's position *relative to its own slot* is not enough either, because
- * `pieceSignature` reports absolute slot indices and rotating the case relabels them. So
- * every index is mapped through {@link rotationToFront}, the rotation that brings the open
- * slot to the front — and every edge orientation through {@link frontFrameEo}, because a
- * quarter `y` changes how an E-slice edge in the U layer reads. That second half was missing
- * for a long time, and nothing failed: every FL- and BR-open case still *matched* a key, just
- * the key of a different case, whose alg then failed the goal and was dropped. 62 of the 302
- * cases solved at FL and at BR, against all 302 at FR and BL (`y2` changes no reading). The
- * gap was recorded as "~35 states recognition misses" without a cause; it was this.
- * `last-slot_test.ts` now places every case at every slot.
- *
  * Do not quote a recognition-match count as if it were a solve count: a match says a key was
  * found, not that it was the right one. That error has been made here three times.
+ * `last-slot_test.ts` places every case at every slot and checks it *solves*.
  *
- * Rotation-invariant by construction, since it normalizes the frame before relabelling — so
- * it reads the same whether it runs before or after the alignment rotation. The alignment's
- * job is to *emit* that rotation for execution, not to make recognition work.
+ * Rotation-invariant by construction, since it normalizes the frame first — so it reads the
+ * same whether it runs before or after the alignment rotation. The alignment's job is to
+ * *emit* that rotation for execution, not to make recognition work.
  */
 export function lastSlotSignature(): (s: CubeState) => string {
   return (s) => {
-    const n = normalizeOrientation(s);
-    const open = openSlots(n);
-    if (open.length !== 1) return "?"; // not a last-slot state; matches no case
-    const { corner, edge } = RELABEL[open[0]];
-    const cornerCubie = F2L_SLOT[open[0]].corners[0];
-    const edgeCubie = F2L_SLOT[open[0]].edges[0];
-    const { r } = RELABEL[open[0]];
-    const cs = n.cp.indexOf(cornerCubie), es = n.ep.indexOf(edgeCubie);
-    let eo = "";
-    for (let i = 0; i < 12; i++) eo += frontFrameEo(n, r, i);
-    return `${corner[cs]}.${n.co[cs]}/${edge[es]}.${frontFrameEo(n, r, edge[es])}/${eo}`;
+    const t = frontFrame(s);
+    if (!t) return "?"; // not a last-slot state; matches no case
+    const cs = t.cp.indexOf(FR_CORNER), es = t.ep.indexOf(FR_EDGE);
+    return `${cs}.${t.co[cs]}/${es}.${t.eo[es]}/${t.eo.join("")}`;
   };
 }
 
@@ -284,10 +247,19 @@ export { zblsPhase };
  * recognition keys on the orientation (like OLL) plus the pair setup that distinguishes
  * the pre-insert positions, and must NOT pin the last-layer permutation, which PLL
  * still fixes. The sets' own full-facelet signature does pin it, and so never matches.
+ *
+ * Read in the frame where the open slot is at the front-right ({@link frontFrame}), like
+ * {@link lastSlotSignature}. It used to read the FR *cubies* wherever they were, so it
+ * recognized a case only when the FR pair itself was the last one in: with FL or BR last, 0
+ * of the 27 WV and 27 SV cases solved, even after the alignment `y`.
  */
-export function wvSvSignature(slot: F2lSlot = "fr"): (s: CubeState) => string {
-  const pair = pieceSignature(F2L_SLOT[slot].corners, F2L_SLOT[slot].edges);
-  return (s) => `${orientationSignature()(s)}/${pair(s)}`;
+export function wvSvSignature(): (s: CubeState) => string {
+  const pair = pieceSignature(F2L_SLOT.fr.corners, F2L_SLOT.fr.edges);
+  const orientation = orientationSignature();
+  return (s) => {
+    const t = frontFrame(s);
+    return t ? `${orientation(t)}/${pair(t)}` : "?";
+  };
 }
 
 /**
@@ -312,10 +284,9 @@ export function wvSvSignature(slot: F2lSlot = "fr"): (s: CubeState) => string {
 export function wvSvExtra(
   wv: AlgSet,
   sv: AlgSet,
-  opts: { id?: string; region?: [string, string]; slot?: F2lSlot } = {},
+  opts: { id?: string; region?: [string, string] } = {},
 ): Extra {
-  const slot = opts.slot ?? "fr";
-  const sig = wvSvSignature(slot);
+  const sig = wvSvSignature();
   return {
     id: opts.id ?? "winterSummerVariation",
     label: "Winter/Summer Variation",

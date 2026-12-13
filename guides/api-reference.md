@@ -1999,7 +1999,7 @@ It yields no candidate at all when the slot is diagonally opposite, dropping its
 race rather than spending a `y2`.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:168](../packages/steps/src/last-slot.ts#L168)</sub>
+[packages/steps/src/last-slot.ts:131](../packages/steps/src/last-slot.ts#L131)</sub>
 
 #### `alignSlotToFront`
 
@@ -2010,7 +2010,7 @@ function alignSlotToFront(slot: F2lSlot, id?: string): AlgorithmicPhase;
 Bring a _named_ slot round to the physical front-right, in at most a single `y`.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:183](../packages/steps/src/last-slot.ts#L183)</sub>
+[packages/steps/src/last-slot.ts:146](../packages/steps/src/last-slot.ts#L146)</sub>
 
 #### `anySlotLookup`
 
@@ -2493,39 +2493,23 @@ function lastSlotSignature(): (s: CubeState) => string;
 ```
 
 Recognition for a last-slot set: the open pair and the edge-orientation pattern, both read **in the
-frame where that pair's slot is at the front-right**.
+frame where that pair's slot is at the front-right** (`frontFrame`).
 
 The pair alone is not enough — ZBLS both inserts the pair and orients the edges, so the same pair
 position with a different edge-orientation state is a different case. And the set's own full-facelet
 signature is too much: it pins the last-layer permutation that OLL and PLL still have to fix, so it
 never matches a live state.
 
-**The frame is the part that is easy to get wrong, and was.** These sets are authored for the
-front-right slot, and the obvious reading of that — "the FR _cubies_, corner 4 and edge 8" — is
-wrong: an FR-authored alg solves whichever slot the cuber physically holds at front-right, so a
-state with the FL or BR pair left open is an ordinary FR case after one `y'`/`y`. Keying on the
-cubies rejects every one of those. Measured over 88 real post-three-insert states: 45 are solvable
-within a single `y`, and the cubie-keyed signature recognized 22 of them.
-
-Reading the pair's position _relative to its own slot_ is not enough either, because
-`pieceSignature` reports absolute slot indices and rotating the case relabels them. So every index
-is mapped through `rotationToFront`, the rotation that brings the open slot to the front — and every
-edge orientation through `frontFrameEo`, because a quarter `y` changes how an E-slice edge in the U
-layer reads. That second half was missing for a long time, and nothing failed: every FL- and BR-open
-case still _matched_ a key, just the key of a different case, whose alg then failed the goal and was
-dropped. 62 of the 302 cases solved at FL and at BR, against all 302 at FR and BL (`y2` changes no
-reading). The gap was recorded as "~35 states recognition misses" without a cause; it was this.
-`last-slot_test.ts` now places every case at every slot.
-
 Do not quote a recognition-match count as if it were a solve count: a match says a key was found,
-not that it was the right one. That error has been made here three times.
+not that it was the right one. That error has been made here three times. `last-slot_test.ts` places
+every case at every slot and checks it _solves_.
 
-Rotation-invariant by construction, since it normalizes the frame before relabelling — so it reads
-the same whether it runs before or after the alignment rotation. The alignment's job is to _emit_
-that rotation for execution, not to make recognition work.
+Rotation-invariant by construction, since it normalizes the frame first — so it reads the same
+whether it runs before or after the alignment rotation. The alignment's job is to _emit_ that
+rotation for execution, not to make recognition work.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:134](../packages/steps/src/last-slot.ts#L134)</sub>
+[packages/steps/src/last-slot.ts:104](../packages/steps/src/last-slot.ts#L104)</sub>
 
 #### `llOriented`
 
@@ -2749,7 +2733,7 @@ The slot and case id a chosen variant came from (see `anySlotLookup`).
 function wvSvExtra(
   wv: AlgSet,
   sv: AlgSet,
-  opts?: { id?: string; region?: [string, string]; slot?: F2lSlot },
+  opts?: { id?: string; region?: [string, string] },
 ): Extra;
 ```
 
@@ -2771,12 +2755,12 @@ Unlike ZBLS its payoff lands _inside_ OLL rather than merely reshaping it: the l
 fully oriented, so the region covers the OLL step outright.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:311](../packages/steps/src/last-slot.ts#L311)</sub>
+[packages/steps/src/last-slot.ts:283](../packages/steps/src/last-slot.ts#L283)</sub>
 
 #### `wvSvSignature`
 
 ```ts
-function wvSvSignature(slot?: F2lSlot): (s: CubeState) => string;
+function wvSvSignature(): (s: CubeState) => string;
 ```
 
 WV/SV recognition: last-layer orientation, plus the last pair's position.
@@ -2787,8 +2771,13 @@ pair while orienting the last-layer corners, landing on PLL — so recognition k
 last-layer permutation, which PLL still fixes. The sets' own full-facelet signature does pin it, and
 so never matches.
 
+Read in the frame where the open slot is at the front-right (`frontFrame`), like
+`lastSlotSignature`. It used to read the FR _cubies_ wherever they were, so it recognized a case
+only when the FR pair itself was the last one in: with FL or BR last, 0 of the 27 WV and 27 SV cases
+solved, even after the alignment `y`.
+
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:287](../packages/steps/src/last-slot.ts#L287)</sub>
+[packages/steps/src/last-slot.ts:255](../packages/steps/src/last-slot.ts#L255)</sub>
 
 #### `xcrossSearch`
 
@@ -2835,7 +2824,7 @@ function zblsPhase(set: AlgSet, id?: string): AlgorithmicPhase;
 The ZBLS phase itself: last slot in, every edge oriented.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:197](../packages/steps/src/last-slot.ts#L197)</sub>
+[packages/steps/src/last-slot.ts:160](../packages/steps/src/last-slot.ts#L160)</sub>
 
 #### `zblsReplacement`
 
@@ -2886,7 +2875,7 @@ every replacement.
 open is decided by the three inserts, not by the last one.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:247](../packages/steps/src/last-slot.ts#L247)</sub>
+[packages/steps/src/last-slot.ts:210](../packages/steps/src/last-slot.ts#L210)</sub>
 
 ### Constants
 
