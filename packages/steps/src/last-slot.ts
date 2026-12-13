@@ -80,6 +80,24 @@ const RELABEL = Object.fromEntries(
 ) as Record<F2lSlot, { r: CubeState; corner: Int8Array; edge: Int8Array }>;
 
 /**
+ * The orientation of the edge that `r` brings to position `i`, read in the frame `r` turns
+ * to.
+ *
+ * Edge orientation here is measured against the F/B axis for E-slice positions and E-slice
+ * cubies, and against U/D for the rest. So a quarter `y`, which swaps F/B for R/L, changes
+ * the reading of an edge exactly when *one* of its position and its cubie is E-slice: a
+ * solved slot edge (both) and a last-layer edge in the U layer (neither) read the same in
+ * either frame, while an E-slice cubie up in the U layer — the last pair's edge, waiting to
+ * be inserted — reads flipped. `y2` changes nothing. `r.eo` already marks the E-slice
+ * positions of a quarter turn (it is 1 on exactly those), so it supplies the position term.
+ */
+function frontFrameEo(n: CubeState, r: CubeState, i: number): number {
+  const quarter = r.eo[8] === 1;
+  const cubieInE = n.ep[r.ep[i]] >= 8 ? 1 : 0;
+  return (n.eo[r.ep[i]] + r.eo[i] + (quarter ? cubieInE : 0)) % 2;
+}
+
+/**
  * Recognition for a last-slot set: the open pair and the edge-orientation pattern, both
  * read **in the frame where that pair's slot is at the front-right**.
  *
@@ -99,19 +117,16 @@ const RELABEL = Object.fromEntries(
  * Reading the pair's position *relative to its own slot* is not enough either, because
  * `pieceSignature` reports absolute slot indices and rotating the case relabels them. So
  * every index is mapped through {@link rotationToFront}, the rotation that brings the open
- * slot to the front.
+ * slot to the front — and every edge orientation through {@link frontFrameEo}, because a
+ * quarter `y` changes how an E-slice edge in the U layer reads. That second half was missing
+ * for a long time, and nothing failed: every FL- and BR-open case still *matched* a key, just
+ * the key of a different case, whose alg then failed the goal and was dropped. 62 of the 302
+ * cases solved at FL and at BR, against all 302 at FR and BL (`y2` changes no reading). The
+ * gap was recorded as "~35 states recognition misses" without a cause; it was this.
+ * `last-slot_test.ts` now places every case at every slot.
  *
- * **This is a partial fix and the numbers are the honest ones.** End to end — recognized AND
- * the chosen case's alg actually reaching the goal — it takes the routes that complete from
- * 22 to 32 out of 85 states that reach the alignment, and it unlocks slots that were
- * previously impossible outright (a BL pair drifted to BR or FL: 4 of 4). But a BR pair at BR
- * completes on 2 of 17 and an FL pair at FL on 3 of 20, where brute force says every one of
- * those 37 is solvable by *some* alg in the set. So the projection lands on a key without
- * always landing on the right case: recognition matches, the alg then fails the goal, and the
- * candidate is dropped. It is safe — `runPhase` goal-checks, so a mis-recognition costs a
- * missed route, never a wrong solve — but the remaining ~35 states are unclaimed headroom, not
- * a solved problem. Do not quote a recognition-match count as if it were a solve count; that
- * error has already been made twice in this file's history.
+ * Do not quote a recognition-match count as if it were a solve count: a match says a key was
+ * found, not that it was the right one. That error has been made here three times.
  *
  * Rotation-invariant by construction, since it normalizes the frame before relabelling — so
  * it reads the same whether it runs before or after the alignment rotation. The alignment's
@@ -125,10 +140,11 @@ export function lastSlotSignature(): (s: CubeState) => string {
     const { corner, edge } = RELABEL[open[0]];
     const cornerCubie = F2L_SLOT[open[0]].corners[0];
     const edgeCubie = F2L_SLOT[open[0]].edges[0];
+    const { r } = RELABEL[open[0]];
     const cs = n.cp.indexOf(cornerCubie), es = n.ep.indexOf(edgeCubie);
     let eo = "";
-    for (let i = 0; i < 12; i++) eo += n.eo[RELABEL[open[0]].r.ep[i]];
-    return `${corner[cs]}.${n.co[cs]}/${edge[es]}.${n.eo[es]}/${eo}`;
+    for (let i = 0; i < 12; i++) eo += frontFrameEo(n, r, i);
+    return `${corner[cs]}.${n.co[cs]}/${edge[es]}.${frontFrameEo(n, r, edge[es])}/${eo}`;
   };
 }
 

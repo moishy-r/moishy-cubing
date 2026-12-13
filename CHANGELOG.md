@@ -59,6 +59,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - **`SolverSettings.maxDepth`.** Pass it as `SolveOptions.maxDepth` (the third argument to `solve`),
   which already took precedence. The demos' duplicate field is gone with it.
 
+### Fixed
+
+- **ZBLS recognizes every case with the FL or BR slot open** (`@moishy/steps`, `lastSlotSignature`).
+  The signature relabelled positions into the frame where the open slot is at the front but read
+  edge orientation as the home frame had it, and a quarter `y` changes how an E-slice edge in the U
+  layer reads — which is where the last pair's edge waits. Every case still matched a key, of the
+  wrong case, so its alg failed the goal and the route was dropped: 62 of 302 cases solved at FL and
+  at BR, all 302 at FR and BL. Now all 302 at every slot, under a new test that places each case at
+  each slot. This was the "~35 last-slot states not recognized" listed as known below. CFOP with
+  ZBLS enabled, 40 scrambles: 62.23 → 61.96; it still wins only 2 races of 40, since ZBLS pays for
+  itself in the last layer only some of the time.
+
 ### Changed
 
 - **`ReplacementOptions` is renamed `UnitOptions`** (breaking), since it configures Extras too.
