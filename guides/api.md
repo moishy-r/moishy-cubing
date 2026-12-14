@@ -149,6 +149,7 @@ it**, then committed — not kept alive through the solve.
 
 ```ts
 interface StepOptions {
+  variant?: string; // solve with one of the step's Step.variants instead of its own strategies
   forceStrategy?: string; // pin one strategy, no race
   enabledStrategies?: string[]; // race only these
   phaseChaining?: { enabled?: boolean; slack?: number };
@@ -212,7 +213,7 @@ Steps: `block223` (six strategies, only `rouxFbDfdb` on by default) · `brPair` 
 | `backSlotEoLxs`         | replacement | brPair … lxs | compete      | build the back slot last              |
 | `oll`                   | extra       | eo … zbll    | force        | OLL + PLL, when F2L is already solved |
 | `zbls`                  | extra       | eo … lxs     | force        | ZBLS, when its case applies           |
-| `winterSummerVariation` | extra       | lxs … zbll   | force        | WV/SV spliced into the last slot      |
+| `winterSummerVariation` | extra       | lxs … zbll   | compete      | WV/SV spliced into the last slot      |
 
 Also exported: `apbDefinition`, and the piece groups only APB has: `AFTER_BR`, `BR_PAIR`,
 `EO_EDGE_SLOTS`, `LAST_SLOT`. Its 2x2x3 and F2L regions are `steps`' `BLOCK223` and `F2L`.
@@ -322,7 +323,7 @@ interface Replacement {
 interface Extra {
   trigger:
     | { kind: "boundary"; test(state, { prevMove }): boolean } // checked at the region start
-    | { kind: "checkpoint"; label?: string }; // spliced part-way through an alg
+    | { kind: "checkpoint"; label?: string }; // spliced part-way through an alg; compete only
 }
 ```
 

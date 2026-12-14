@@ -10,6 +10,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Added
 
+- **Step variants** (`@moishy/cubing-core`): `Step.variants` (`StepVariant`), with
+  `Step.defaultVariantLabel`, and `StepOptions.variant` to pick one per solve. A variant is another
+  strategy set for the same Step — what the solver knows, not a route the race weighs.
+  `enabledStrategies`/`forceStrategy` apply within it; an unknown id is a `SettingsError`. The demos
+  show a Variant select on any step that offers one.
+- **Basic F2L for CFOP**, as `stepOptions: { f2l: { variant: "basic" } }`: only the classic 41
+  cases, anything else reached with a setup. The pair orders' setups go two moves deep, not three:
+  at three, every order the 41 cannot reach searches its whole setup tree for nothing. 40 random
+  scrambles, cost / F2L moves / s a solve:
+
+  | F2L                      | cost  | F2L moves | s/solve |
+  | ------------------------ | ----- | --------- | ------- |
+  | full (default)           | 63.79 | 23.1      | 0.94    |
+  | basic, setups to depth 3 | 65.41 | 25.0      | 11.2    |
+  | basic, setups to depth 2 | 65.93 | 25.2      | 2.8     |
+  | basic, greedy order only | 66.25 | 25.3      | 1.1     |
+
 - **`prefer` mode for Replacements and Extras** (`@moishy/cubing-core`, `UnitMode`). Used whenever
   it produces a solution; the region is solved normally when it does not. Between `force` (must be
   used, errors otherwise) and `compete` (used only if the whole solve is cheaper). Carves out its
@@ -61,6 +78,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Fixed
 
+- **The CFOP demo's warm-up solve never ran.** Its fast defaults set APB's `block223` strategy,
+  which CFOP has no field for, and the error stopped the page's start-up before the first solve.
+
 - **ZBLS recognizes every case with the FL or BR slot open** (`@moishy/steps`, `lastSlotSignature`).
   The signature relabelled positions into the frame where the open slot is at the front but read
   edge orientation as the home frame had it, and a quarter `y` changes how an E-slice edge in the U
@@ -84,6 +104,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Changed
 
+- **A checkpoint Extra only runs in `compete` mode** (breaking, `@moishy/cubing-core`): `force` or
+  `prefer` is a `SettingsError`, and the demos offer only `compete` for one. It splices into the alg
+  its step already chose and races that against finishing normally, so neither mode could mean what
+  it says. They were accepted and only skipped the whole-solve race — a splice won ties, and
+  enabling it could make a solve dearer. APB's `winterSummerVariation` was declared `force` and is
+  now `compete`, which costs a second solve when it is enabled.
 - **Lookahead crosses Replacement and Extra boundaries** (`@moishy/cubing-core`). Scope pairs still
   name Steps; a pair now holds whatever covers those Steps. A unit's own run is chosen on its cost
   plus the peek past its region — before, it committed to its locally cheapest run, so an X-cross

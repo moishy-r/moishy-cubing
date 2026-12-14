@@ -52,6 +52,9 @@ All off by default; enable them through `settings.replacements` / `settings.extr
 - **`collEpll`** — corners in one alg, then an edge permutation; same condition as `zbll`.
 - **`winterSummerVariation`** — Winter/Summer Variation: finish the last pair and orient the corners
   together.
+- **Basic F2L** — not a unit but a step option, `stepOptions: { f2l: { variant: "basic" } }`: F2L
+  from the classic 41 cases alone, with a short setup for anything they miss. Over 40 random
+  scrambles: cost 63.79 → 65.93, F2L 23.1 → 25.2 moves, 0.94 → 2.8 s a solve.
 - **`twoLookOll`** — two-look OLL: orient the edges (3 cases), then the corners (7), instead of one
   of 57. `force`, since it describes what you know rather than a route to race. Measured over 40
   random scrambles: OLL 7.8 → 14.6 moves, the whole solve 50.3 → 58.4.

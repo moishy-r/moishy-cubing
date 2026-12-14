@@ -113,6 +113,16 @@ only `fbDfdb`:
 **`forceStrategy`** pins one, skipping racing entirely — useful for demos and for comparing
 strategies head to head.
 
+**`variant`** solves the step with one of its declared `variants` instead of its own strategies —
+for what the solver may know, not how it searches. CFOP's `f2l` offers `"basic"`: only the classic
+41 cases, anything else reached with a short setup and a basic insert. Over 40 random scrambles it
+cost 65.93 against the full set's 63.79, at 2.8 s a solve against 0.94. `enabledStrategies` and
+`forceStrategy` then pick within the variant. An id the step does not offer is a `SettingsError`.
+
+```ts
+await cfop.solve(scramble, { stepOptions: { f2l: { variant: "basic" } } });
+```
+
 **`phaseChaining`** applies to multi-phase strategies. Instead of committing the cheapest output of
 phase 1 and then solving phase 2, it keeps a pool of phase-1 candidates within `slack` of optimum
 and picks the pair with the best _combined_ cost. `slack` defaults to 2.

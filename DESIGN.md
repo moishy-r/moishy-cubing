@@ -342,6 +342,13 @@ trigger, which comes in two forms:
   checkpoints just run straight through - this costs nothing for the common case. Mid-search (as
   opposed to mid-alg) checkpoint triggers are out of scope for v1.
 
+  A checkpoint Extra is always `compete`; `force` or `prefer` is a `SettingsError`. It is not a
+  choice between two routes made at its region's start, which is what those modes steer: it scans
+  the alg the step already chose and races each splice against finishing normally. `force` would
+  fail on the many solves with no splice point, and `prefer` would need the step to choose its alg
+  _for_ the splice. They used to be accepted and meant neither: they only skipped the whole-solve
+  race, so a splice won ties and lost the "never worse" guarantee.
+
 Multiple triggered Extras (and Replacements) with overlapping regions are resolved by the exact same
 region-covering mechanism described above - `enabled` and "trigger evaluates true for the current
 state" together determine whether an Extra is even a candidate block; the DP (or `force`'s
@@ -458,6 +465,7 @@ supplies only configuration on top.
 
 ```ts
 interface StepOptions {
+  variant?: string; // one of the Step's declared variants, in place of its own strategies
   forceStrategy?: string; // pin to one Strategy id, e.g. "fbDfdb" - skips racing entirely
   enabledStrategies?: string[]; // omit to enable all registered Strategies for this Step
 }
@@ -466,6 +474,12 @@ interface StepOptions {
 Solve mode (default): all enabled Strategies race, cheapest (lookahead- adjusted, see #3) MCC wins.
 Pinned/demo mode: `forceStrategy` set, used for teaching tools that want "show me FB->DFDB
 specifically." No soft bias mode - force/compete is the whole story, decided as sufficient for now.
+
+A Step can also declare `variants`: other strategy sets for the same Step, picked by
+`StepOptions.variant`. A variant is a setting, not a raced route: it describes what the solver knows
+(CFOP's basic F2L knows only the classic 41 cases), and racing it against the full set would always
+lose. That is also why it is not a Replacement - a Replacement is a different route over a region,
+offered because it may be cheaper.
 
 **2. Phase-chaining** (per Step, e.g. `stepOptions.block223.phaseChaining`): governs Strategies
 whose Phases are chained such that an upstream Phase (typically `SearchPhase`) can yield multiple

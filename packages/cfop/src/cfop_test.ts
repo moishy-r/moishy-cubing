@@ -15,6 +15,7 @@ import { ocllPllStrategy } from "@moishy/steps";
 import { oll as ollSet } from "@moishy/algsets/oll";
 import { pll as pllSet } from "@moishy/algsets/pll";
 import { eoll as eollSet } from "@moishy/algsets/eoll";
+import { f2lBySlot } from "@moishy/algsets/f2l";
 import { assertRejects } from "@std/assert";
 import { cfop, cfopDefinition, VERSION } from "../mod.ts";
 
@@ -588,6 +589,54 @@ Deno.test("ZBLS + ZBLL beats plain CFOP", async () => {
 // compares real threaded cost and not the optimistic `peekCost` estimate raising
 // `lookahead.depth` would supply. (That was measured and is the wrong tool: 13x the wall
 // clock for a slightly worse result.)
+
+// An insert's moves are its alg with a U-layer adjustment before it, which merges into
+// any U move the alg starts with. So compare with U moves trimmed from both ends.
+function trimU(alg: string): string {
+  const m = alg.split(" ").filter(Boolean);
+  let a = 0, b = m.length;
+  while (a < b && m[a][0] === "U") a++;
+  while (b > a && m[b - 1][0] === "U") b--;
+  return m.slice(a, b).join(" ");
+}
+
+Deno.test("the basic F2L variant inserts only the classic 41 cases", async () => {
+  const basic = new Set<string>();
+  for (const set of Object.values(f2lBySlot)) {
+    for (const c of set.cases) for (const v of c.algs) basic.add(trimU(formatAlg(v.moves)));
+  }
+  const nonBasic = (seg: { phases: { kind: string; moves: unknown[] }[] }) =>
+    seg.phases.filter((p) =>
+      p.kind === "algorithmic" && p.moves.length > 0 &&
+      !basic.has(trimU(formatAlg(p.moves as never)))
+    ).length;
+
+  let fullReachesPast = false;
+  for (const scramble of SCRAMBLES.slice(0, 6)) {
+    const full = await cfop.solve(scramble);
+    fullReachesPast ||= nonBasic(full.segments.find((x) => x.unitId === "f2l")!) > 0;
+
+    const res = await cfop.solve(scramble, { stepOptions: { f2l: { variant: "basic" } } });
+    assert(res.solved, `unsolved: ${scramble}`);
+    const seg = res.segments.find((x) => x.unitId === "f2l")!;
+    assertEquals(nonBasic(seg), 0, `an insert outside the 41 on "${scramble}"`);
+  }
+  // Otherwise the assertion above proves nothing: the full step must really reach past them.
+  assert(fullReachesPast, "the full F2L step used only basic algs on every scramble");
+});
+
+Deno.test("a step variant that does not exist is a settings error", async () => {
+  await assertRejects(
+    () => cfop.solve(SCRAMBLES[0], { stepOptions: { f2l: { variant: "nope" } } }),
+    Error,
+    `step "f2l" has no variant "nope"; it offers "basic"`,
+  );
+  await assertRejects(
+    () => cfop.solve(SCRAMBLES[0], { stepOptions: { oll: { variant: "basic" } } }),
+    Error,
+    `step "oll" has no variant "basic"`,
+  );
+});
 
 Deno.test("F2L is one step, and it names the order it inserted", async () => {
   for (const scramble of SCRAMBLES.slice(0, 6)) {

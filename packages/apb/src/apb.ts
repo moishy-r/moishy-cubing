@@ -509,7 +509,7 @@ const winterSummerVariation = {
   id: "winterSummerVariation",
   label: "Winter/Summer Variation",
   region: ["lxs", "zbll"] as [string, string],
-  mode: "force" as const,
+  mode: "compete" as const, // checkpoint extras always race; other modes are a SettingsError
   trigger: { kind: "checkpoint" as const },
   strategies: [{
     id: "wvSv",

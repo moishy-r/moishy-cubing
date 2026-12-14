@@ -539,7 +539,9 @@ Deno.test("boundary extra (opt-in, force): a triggered extra replaces its region
 Deno.test("checkpoint extra (opt-in): splices its continuation mid-alg", async () => {
   const sexyCase: AlgCase = {
     id: "sexy",
-    algs: [{ moves: parseAlg("R U R' U'"), checkpoints: [{ label: "insert", index: 2 }] }],
+    // Padded: `D U' D'` is `U'` the long way, so the splice (`R U` + the search's `R' U'`) is
+    // cheaper. An exact tie would go to the normal finish: a checkpoint extra competes.
+    algs: [{ moves: parseAlg("R U R' D U' D'"), checkpoints: [{ label: "insert", index: 2 }] }],
   };
   const method = new Method({
     id: "demo",
@@ -553,7 +555,7 @@ Deno.test("checkpoint extra (opt-in): splices its continuation mid-alg", async (
     extras: [{
       id: "mid",
       region: ["ll", "ll"],
-      mode: "force",
+      mode: "compete",
       trigger: { kind: "checkpoint", label: "insert" },
       strategies: [{
         id: "cont",
@@ -571,12 +573,39 @@ Deno.test("checkpoint extra (opt-in): splices its continuation mid-alg", async (
   assertEquals(formatAlg(on.segments[0].moves.slice(0, 2)), "R U");
 });
 
+Deno.test("a checkpoint extra in force or prefer mode is a settings error", async () => {
+  // It splices into the step's chosen alg and always races that against finishing
+  // normally, so those modes would mean nothing. They used to be silently ignored.
+  const method = new Method({
+    id: "demo",
+    steps: [{
+      id: "ll",
+      strategies: [{ id: "s", phases: [algPhase("p", isSolved, [])] }],
+    }],
+    extras: [{
+      id: "mid",
+      region: ["ll", "ll"],
+      mode: "compete",
+      trigger: { kind: "checkpoint" },
+      strategies: [{ id: "cont", phases: [] }],
+    }],
+  });
+  for (const mode of ["force", "prefer"] as const) {
+    await assertRejects(
+      () => method.solve("R", { extras: { mid: { enabled: true, mode } } }),
+      SettingsError,
+      "checkpoint extra",
+    );
+  }
+});
+
 Deno.test("checkpoint extra with no label auto-scans alg prefixes for the splice", async () => {
   // The step alg declares NO checkpoints and the trigger has NO label: the runner
   // must scan every prefix and find the point where the extra's first phase
   // recognizes. The continuation recognizes ONLY at the "R U" prefix (midState),
   // so a splice can only be found by scanning — not from any pre-declared index.
-  const bareSexy: AlgCase = { id: "sexy", algs: [{ moves: parseAlg("R U R' U'") }] };
+  // Padded so the splice is strictly cheaper; see the labelled test above.
+  const bareSexy: AlgCase = { id: "sexy", algs: [{ moves: parseAlg("R U R' D U' D'") }] };
   const contCase: AlgCase = { id: "cont", algs: [{ moves: parseAlg("R' U'") }] };
   const method = new Method({
     id: "demo",
@@ -590,7 +619,7 @@ Deno.test("checkpoint extra with no label auto-scans alg prefixes for the splice
     extras: [{
       id: "mid",
       region: ["ll", "ll"],
-      mode: "force",
+      mode: "compete",
       trigger: { kind: "checkpoint" }, // no label -> auto-scan
       strategies: [{
         id: "cont",

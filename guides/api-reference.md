@@ -34,7 +34,7 @@ their own packages (e.g. `@moishy/apb`) and construct/subclass this.
   an abort can land.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:781](../packages/cubing-core/src/method.ts#L781)</sub>
+[packages/cubing-core/src/method.ts:867](../packages/cubing-core/src/method.ts#L867)</sub>
 
 #### `NotationError`
 
@@ -66,7 +66,7 @@ report a success they cannot use. See `walkOne`.
 - `new SettingsError(message: string)`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:257](../packages/cubing-core/src/method.ts#L257)</sub>
+[packages/cubing-core/src/method.ts:263](../packages/cubing-core/src/method.ts#L263)</sub>
 
 ### Functions
 
@@ -90,7 +90,7 @@ function allOrientations(): Move[][];
 The 24 cube orientations as shortest rotation sequences (BFS over x/y/z).
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:743](../packages/cubing-core/src/method.ts#L743)</sub>
+[packages/cubing-core/src/method.ts:829](../packages/cubing-core/src/method.ts#L829)</sub>
 
 #### `applyAlg`
 
@@ -145,7 +145,7 @@ only where more than one family is asked for, since the option count is 4^famili
 Identity stays first so `runPhase`'s zero-move "skip" candidate is still seeded before any turning.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:349](../packages/cubing-core/src/step.ts#L349)</sub>
+[packages/cubing-core/src/step.ts:371](../packages/cubing-core/src/step.ts#L371)</sub>
 
 #### `axisCanonical`
 
@@ -276,7 +276,7 @@ the corners-already-solved case, which the 472-case ZBLL set deliberately does n
 /DESIGN.md, SPEC ZBLL).
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:813](../packages/cubing-core/src/step.ts#L813)</sub>
+[packages/cubing-core/src/step.ts:835](../packages/cubing-core/src/step.ts#L835)</sub>
 
 #### `formatAlg`
 
@@ -659,7 +659,7 @@ the phase cannot reach its goal.
   post-AUF, keeping the cheapest combination that meets the goal.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:494](../packages/cubing-core/src/step.ts#L494)</sub>
+[packages/cubing-core/src/step.ts:516](../packages/cubing-core/src/step.ts#L516)</sub>
 
 #### `scoreAlg`
 
@@ -1064,7 +1064,7 @@ Lookahead controls (solve-global; spans step and algorithmic-phase boundaries).
 - `scope`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:177](../packages/cubing-core/src/method.ts#L177)</sub>
+[packages/cubing-core/src/method.ts:183](../packages/cubing-core/src/method.ts#L183)</sub>
 
 #### `MethodDefaults`
 
@@ -1159,7 +1159,7 @@ Phase-chaining controls (a `SearchPhase` feeding downstream phases).
 - `slack`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:169](../packages/cubing-core/src/method.ts#L169)</sub>
+[packages/cubing-core/src/method.ts:175](../packages/cubing-core/src/method.ts#L175)</sub>
 
 #### `PhaseSegment`
 
@@ -1183,7 +1183,7 @@ The result of running one phase: the moves chosen and rich metadata.
 - `nodesVisited`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:280](../packages/cubing-core/src/step.ts#L280)</sub>
+[packages/cubing-core/src/step.ts:302](../packages/cubing-core/src/step.ts#L302)</sub>
 
 #### `PieceRegion`
 
@@ -1331,7 +1331,7 @@ Solve-time context threaded through phases by the pipeline runner.
 - `maxDepth`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:266](../packages/cubing-core/src/step.ts#L266)</sub>
+[packages/cubing-core/src/step.ts:288](../packages/cubing-core/src/step.ts#L288)</sub>
 
 #### `SolveOptions`
 
@@ -1346,7 +1346,7 @@ Per-call solver options: how hard to try, rather than what to solve with.
 - `timeBudgetMs`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:228](../packages/cubing-core/src/method.ts#L228)</sub>
+[packages/cubing-core/src/method.ts:234](../packages/cubing-core/src/method.ts#L234)</sub>
 
 #### `SolveResult`
 
@@ -1366,7 +1366,7 @@ The full result of a solve.
 - `finalState`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:281](../packages/cubing-core/src/method.ts#L281)</sub>
+[packages/cubing-core/src/method.ts:287](../packages/cubing-core/src/method.ts#L287)</sub>
 
 #### `SolverSettings`
 
@@ -1384,7 +1384,7 @@ Per-solve settings (all optional; sensible defaults applied).
 - `lookahead`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:209](../packages/cubing-core/src/method.ts#L209)</sub>
+[packages/cubing-core/src/method.ts:215](../packages/cubing-core/src/method.ts#L215)</sub>
 
 #### `SolveSegment`
 
@@ -1403,7 +1403,7 @@ One committed unit of a solve, with the strategy chosen and alternatives seen.
 - `alternatives`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:267](../packages/cubing-core/src/method.ts#L267)</sub>
+[packages/cubing-core/src/method.ts:273](../packages/cubing-core/src/method.ts#L273)</sub>
 
 #### `Step`
 
@@ -1416,6 +1416,8 @@ A named slot in a method's step list, offering one or more strategies.
 - `id`
 - `label`
 - `strategies`
+- `variants`
+- `defaultVariantLabel`
 
 <sub>@moishy/cubing-core ·
 [packages/cubing-core/src/step.ts:257](../packages/cubing-core/src/step.ts#L257)</sub>
@@ -1428,6 +1430,7 @@ interface StepOptions
 
 Per-Step strategy selection + phase-chaining. See /DESIGN.md "Solver settings".
 
+- `variant`
 - `forceStrategy`
 - `enabledStrategies`
 - `phaseChaining`
@@ -1436,6 +1439,21 @@ Per-Step strategy selection + phase-chaining. See /DESIGN.md "Solver settings".
 
 <sub>@moishy/cubing-core ·
 [packages/cubing-core/src/method.ts:143](../packages/cubing-core/src/method.ts#L143)</sub>
+
+#### `StepVariant`
+
+```ts
+interface StepVariant
+```
+
+A named alternative set of strategies for a Step. See `Step.variants`.
+
+- `id`
+- `label`
+- `strategies`
+
+<sub>@moishy/cubing-core ·
+[packages/cubing-core/src/step.ts:279](../packages/cubing-core/src/step.ts#L279)</sub>
 
 #### `Strategy`
 
@@ -1469,7 +1487,7 @@ Per-unit (Replacement or Extra) opt-in. `enabled` always defaults to `false`.
 - `searchTimeBudgetMs`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:188](../packages/cubing-core/src/method.ts#L188)</sub>
+[packages/cubing-core/src/method.ts:194](../packages/cubing-core/src/method.ts#L194)</sub>
 
 ### Types
 
@@ -2328,7 +2346,7 @@ whole span, since which slot it leaves open is decided by the three inserts befo
 OLS-over-the-last-pair-only would have to re-do all four.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:262](../packages/steps/src/f2l-order.ts#L262)</sub>
+[packages/steps/src/f2l-order.ts:264](../packages/steps/src/f2l-order.ts#L264)</sub>
 
 #### `f2lSlotLookups`
 
@@ -2363,7 +2381,7 @@ inside one Step. It is a safety net: a named order forbids un-solving a slot it 
 targeted, and a count goal does not, so there are states the orders cannot finish and this can.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:288](../packages/steps/src/f2l-order.ts#L288)</sub>
+[packages/steps/src/f2l-order.ts:290](../packages/steps/src/f2l-order.ts#L290)</sub>
 
 #### `insertOrderStrategies`
 
@@ -2383,7 +2401,7 @@ named rather than something the walk happened to leave. Narrowing `slots` exclud
 6 orders of the other three — which is all "reserving a slot" ever needed to mean.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:231](../packages/steps/src/f2l-order.ts#L231)</sub>
+[packages/steps/src/f2l-order.ts:233](../packages/steps/src/f2l-order.ts#L233)</sub>
 
 #### `insertReachable`
 
@@ -2438,7 +2456,7 @@ goal is the whole F2L. That also keeps multi-slotting free — an alg that fills
 this level and leaves the next a zero-move skip, with no mechanism required beyond the data.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:141](../packages/steps/src/f2l-order.ts#L141)</sub>
+[packages/steps/src/f2l-order.ts:143](../packages/steps/src/f2l-order.ts#L143)</sub>
 
 #### `insertSequenceStrategy`
 
@@ -2453,7 +2471,7 @@ function insertSequenceStrategy(
 A strategy that inserts `order`'s pairs in that order, and nothing else.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:180](../packages/steps/src/f2l-order.ts#L180)</sub>
+[packages/steps/src/f2l-order.ts:182](../packages/steps/src/f2l-order.ts#L182)</sub>
 
 #### `insertSetupPhase`
 
@@ -2653,7 +2671,7 @@ common here, since mirrored algs cost exactly the same. Pass slots in `F2L_OFFER
 equal-cost orders resolve back-slots-first, which is the same preference the greedy path expresses.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:208](../packages/steps/src/f2l-order.ts#L208)</sub>
+[packages/steps/src/f2l-order.ts:210](../packages/steps/src/f2l-order.ts#L210)</sub>
 
 #### `slotSignature`
 
@@ -3336,7 +3354,7 @@ Lookahead defaults to depth 1 across every adjacent pair of core steps. Across `
 the order race minimises F2L plus the OLL it leaves, and will knowingly take a dearer F2L for a
 cheaper OLL.
 
-<sub>@moishy/cfop · [packages/cfop/src/cfop.ts:306](../packages/cfop/src/cfop.ts#L306)</sub>
+<sub>@moishy/cfop · [packages/cfop/src/cfop.ts:331](../packages/cfop/src/cfop.ts#L331)</sub>
 
 #### `VERSION`
 

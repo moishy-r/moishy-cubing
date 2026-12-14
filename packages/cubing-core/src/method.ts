@@ -142,6 +142,12 @@ export type ColorNeutrality = "fixed" | "full" | Move[][];
 
 /** Per-Step strategy selection + phase-chaining. See /DESIGN.md "Solver settings". */
 export interface StepOptions {
+  /**
+   * Which of the Step's {@link Step.variants} to solve it with, by id; omit for the
+   * step's own strategies. The strategy options below then apply within that variant.
+   * An id the step does not offer is a {@link SettingsError}.
+   */
+  variant?: string;
   /** Pin to one Strategy id, skipping racing entirely (demo mode). */
   forceStrategy?: string;
   /** Strategy ids to enable; omit to enable all registered (default-enabled) ones. */
@@ -478,13 +484,23 @@ function strategyCands(
   return fold;
 }
 
-/** The enabled strategies of a Step, honoring `forceStrategy`/`enabledStrategies`. */
+/** The strategies of the Step's chosen {@link StepOptions.variant} (validated in buildCtx). */
+function variantStrategies(step: Step, opts: StepOptions): Strategy[] {
+  if (opts.variant === undefined) return step.strategies;
+  return step.variants!.find((v) => v.id === opts.variant)!.strategies;
+}
+
+/**
+ * The enabled strategies of a Step, honoring `variant`, then
+ * `forceStrategy`/`enabledStrategies`.
+ */
 function enabledStrategies(step: Step, opts: StepOptions): Strategy[] {
-  if (opts.forceStrategy) return step.strategies.filter((s) => s.id === opts.forceStrategy);
+  const strategies = variantStrategies(step, opts);
+  if (opts.forceStrategy) return strategies.filter((s) => s.id === opts.forceStrategy);
   if (opts.enabledStrategies) {
-    return step.strategies.filter((s) => opts.enabledStrategies!.includes(s.id));
+    return strategies.filter((s) => opts.enabledStrategies!.includes(s.id));
   }
-  return step.strategies.filter((s) => s.enabledByDefault ?? true);
+  return strategies.filter((s) => s.enabledByDefault ?? true);
 }
 
 /** Candidate runs for a plain Step: the union over its enabled strategies' pools. */
@@ -956,6 +972,17 @@ export class Method {
       ...rec.stepOptions?.[stepId],
       ...settings.stepOptions?.[stepId],
     });
+    for (const step of def.steps) {
+      const variant = resolveStep(step.id).variant;
+      if (variant !== undefined && !step.variants?.some((v) => v.id === variant)) {
+        throw new SettingsError(
+          `step ${JSON.stringify(step.id)} has no variant ${JSON.stringify(variant)}` +
+            (step.variants?.length
+              ? `; it offers ${step.variants.map((v) => JSON.stringify(v.id)).join(", ")}`
+              : ""),
+        );
+      }
+    }
 
     // Effective replacement/extra opt-in: caller overrides Method-recommended;
     // `enabled` defaults to false project-wide, `mode` to the definition's own.
@@ -995,6 +1022,23 @@ export class Method {
       if (!o.enabled) continue;
       const [fromIdx, toIdx] = region(e.region);
       if (e.trigger.kind === "checkpoint") {
+        // A checkpoint extra is not a choice between two routes made at its region's start:
+        // it scans the alg the step already chose for points where it recognizes a case, and
+        // races each splice against finishing normally. So it always competes. `force` would
+        // fail on the many solves with no splice point at all, and `prefer` would need the
+        // step to pick its alg *for* the splice. Both used to be accepted, and only skipped
+        // the whole-solve race (see `solveRaced`), so a splice won ties and could make a solve
+        // dearer. Reject them instead.
+        const mode = o.mode ?? e.mode;
+        if (mode !== "compete") {
+          throw new SettingsError(
+            `checkpoint extra ${JSON.stringify(e.id)} cannot run in ${
+              JSON.stringify(mode)
+            } mode: ` +
+              `it splices into the step's chosen alg wherever it recognizes a case, and always ` +
+              `races that against finishing normally, so only "compete" means anything`,
+          );
+        }
         checkpointExtras.push({
           id: e.id,
           fromIdx,

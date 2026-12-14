@@ -411,6 +411,17 @@
         ),
       );
 
+      // variant (only for steps that offer one)
+      let variant = null;
+      if (step.variants?.length) {
+        variant = el(
+          "select",
+          { class: "st-variant", "data-step": step.id },
+          el("option", { value: "" }, step.defaultVariantLabel ?? "Default"),
+        );
+        for (const v of step.variants) variant.append(el("option", { value: v.id }, v.label ?? v.id));
+      }
+
       // forceStrategy
       const force = el(
         "select",
@@ -462,6 +473,9 @@
       });
 
       unit.append(
+        variant
+          ? el("div", { class: "field inline" }, el("label", {}, "Variant"), variant)
+          : el("span"),
         el("div", { class: "field inline" }, el("label", {}, "Strategy"), force),
         step.strategies.length > 1
           ? el(
@@ -489,12 +503,13 @@
       box.append(el("summary", {}, `${kindLabel} (opt-in)`));
       for (const u of list) {
         const enabled = el("input", { type: "checkbox", class: `${cls}-en`, "data-id": u.id });
+        // A checkpoint extra splices into the step's chosen alg and always races that
+        // against finishing normally, so "compete" is its only mode (others are rejected).
+        const modes = u.trigger?.kind === "checkpoint" ? ["compete"] : ["compete", "force", "prefer"];
         const mode = el(
           "select",
           { class: `${cls}-mode`, "data-id": u.id },
-          el("option", { value: "compete" }, "compete"),
-          el("option", { value: "force" }, "force"),
-          el("option", { value: "prefer" }, "prefer"),
+          ...modes.map((m) => el("option", { value: m }, m)),
         );
         mode.value = u.mode ?? "compete";
         const region = Array.isArray(u.region) ? `${u.region[0]} … ${u.region[1]}` : "";
@@ -570,6 +585,7 @@
       document.querySelectorAll(".la-pair").forEach((c) => (c.checked = true));
       // Steps: auto everywhere, default-enabled strategies, phase-chaining on.
       document.querySelectorAll(".st-force").forEach((s) => (s.value = ""));
+      document.querySelectorAll(".st-variant").forEach((s) => (s.value = ""));
       document.querySelectorAll(".st-enabled").forEach((c) => {
         const step = DEF.steps.find((x) => x.id === c.dataset.step);
         const strat = step.strategies.find((x) => x.id === c.dataset.strat);
@@ -624,6 +640,8 @@
         const o = {};
         const force = document.querySelector(`.st-force[data-step="${step.id}"]`).value;
         if (force) o.forceStrategy = force;
+        const variant = document.querySelector(`.st-variant[data-step="${step.id}"]`)?.value;
+        if (variant) o.variant = variant;
         const enabled = [...document.querySelectorAll(`.st-enabled[data-step="${step.id}"]`)]
           .filter((c) => c.checked).map((c) => c.dataset.strat);
         if (enabled.length && enabled.length !== step.strategies.length) o.enabledStrategies = enabled;

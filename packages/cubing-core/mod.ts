@@ -127,6 +127,7 @@ export {
   type SearchPhase,
   type SolveContext,
   type Step,
+  type StepVariant,
   type Strategy,
 } from "./src/step.ts";
 

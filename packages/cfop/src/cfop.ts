@@ -106,7 +106,32 @@ const cross: Step = {
 const F2L_SETS = [f2lBySlot, advancedF2lBySlot, generatedF2lBySlot];
 const F2L_CASES = f2lSlotLookups(F2L_SETS);
 // 24 order strategies plus the greedy any-order one as a safety net; the race picks.
-const f2l = f2lOrderedStep(F2L_CASES, f2lLookup(F2L_SETS));
+//
+// `stepOptions: { f2l: { variant: "basic" } }` solves it knowing only the classic 41 cases,
+// reaching anything else with a short setup and a basic insert. The orders' setups go only
+// two moves deep there: at three, every order the 41 cannot reach searches its whole setup
+// tree for nothing. Measured over 40 random scrambles (s/solve, whole-solve cost):
+//
+// | F2L                            | cost  | F2L moves | setups/solve | s/solve |
+// | ------------------------------ | ----- | --------- | ------------ | ------- |
+// | full (default)                 | 63.79 | 23.1      | 0.07         | 0.94    |
+// | basic, order setups to depth 3 | 65.41 | 25.0      | 0.40         | 11.2    |
+// | basic, order setups to depth 2 | 65.93 | 25.2      | 0.23         | 2.8     |
+// | basic, greedy only             | 66.25 | 25.3      | 0.23         | 1.1     |
+const BASIC_F2L_SETS = [f2lBySlot];
+const f2l: Step = {
+  ...f2lOrderedStep(F2L_CASES, f2lLookup(F2L_SETS)),
+  defaultVariantLabel: "Full (classic, advanced and generated cases)",
+  variants: [{
+    id: "basic",
+    label: "Basic (the classic 41 cases + setups)",
+    strategies: f2lOrderedStep(
+      f2lSlotLookups(BASIC_F2L_SETS),
+      f2lLookup(BASIC_F2L_SETS),
+      { setupDepth: 2 },
+    ).strategies,
+  }],
+};
 
 // --- Steps: oll, pll ---------------------------------------------------------
 const oll = ollStep(ollSet);
