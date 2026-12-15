@@ -97,11 +97,11 @@ Publishing is automated. Two GitHub Actions workflows:
 To cut a release:
 
 1. Bump `version` in the package's `deno.json`, **and** the `VERSION` constant in its `mod.ts`,
-   **and** any `jsr:@moishy/...@^x.y.z` range in the packages that depend on it. On a 0.x line
-   `^0.1.0` admits only `0.1.*`, so a minor bump strands dependents on a version that no longer
-   exists. `deno task ok` fails if any of the three drift apart.
+   **and** any `jsr:@moishy/...@^x.y.z` range in the packages that depend on it. `^1.0.0` admits
+   only `1.*`, so a major bump strands dependents on a version that no longer exists. `deno task ok`
+   fails if any of the three drift apart.
 2. Merge to `main`.
-3. Either push a tag `<package-dir>-v<version>` (e.g. `cubing-core-v0.1.0`), or run the Release
+3. Either push a tag `<package-dir>-v<version>` (e.g. `cubing-core-v1.0.1`), or run the Release
    workflow from the Actions tab and pick a package — or `all`, which publishes every package in
    dependency order at whatever version its manifest declares.
 
@@ -131,7 +131,7 @@ completed JSR release rather than a half-finished one, and you can re-run just t
 For a one-off local build of an npm artifact:
 
 ```sh
-cd packages/cubing-core && deno run -A ../../scripts/build_npm.ts 0.1.0
+cd packages/cubing-core && deno run -A ../../scripts/build_npm.ts 1.0.0
 ```
 
 ## License

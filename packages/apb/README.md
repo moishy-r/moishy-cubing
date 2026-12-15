@@ -15,11 +15,12 @@ deno add jsr:@moishy/apb    # Deno — https://jsr.io/@moishy/apb
 npm  install @moishy/apb    # Node — https://www.npmjs.com/package/@moishy/apb
 ```
 
-> **Pre-1.0.** The solver is verified end to end — every algset is audited against the lookup it is
-> used with, every last-layer orientation and corner state is covered by a test that walks the state
+> **1.0.** The solver is verified end to end — every algset is audited against the lookup it is used
+> with, every last-layer orientation and corner state is covered by a test that walks the state
 > space rather than the stored cases, and solves across every replacement and extra all verify by
-> re-executing the solution on the scramble. What is not frozen yet is the public API; it settles at
-> 1.0. See the [changelog](https://github.com/moishy-r/moishy-cubing/blob/main/CHANGELOG.md).
+> re-executing the solution on the scramble. The public API follows semver from here: breaking
+> changes mean a major bump. See the
+> [changelog](https://github.com/moishy-r/moishy-cubing/blob/main/CHANGELOG.md).
 
 ## Use
 

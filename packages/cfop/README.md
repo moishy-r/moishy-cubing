@@ -59,4 +59,4 @@ All off by default; enable them through `settings.replacements` / `settings.extr
   of 57. `force`, since it describes what you know rather than a route to race. Measured over 40
   random scrambles: OLL 7.8 → 14.6 moves, the whole solve 50.3 → 58.4.
 
-Pre-1.0: the API is not frozen.
+1.0: the public API follows semver, so breaking changes mean a major bump.

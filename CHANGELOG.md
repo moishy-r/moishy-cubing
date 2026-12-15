@@ -4,9 +4,14 @@ All five packages version independently but are released together when a change 
 is one file. Each entry lists the versions it shipped as.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are
-[semver](https://semver.org/) — on a `0.x` line, a **minor** bump is the breaking one.
+[semver](https://semver.org/). From 1.0 a **major** bump is the breaking one; on the `0.x` lines
+below, a minor bump was.
 
-## Unreleased
+## 2026-12-15 — 1.0.0: `cubing-core` · `algsets` · `steps` · `apb` · `cfop`
+
+All five packages move to 1.0 together: APB and CFOP are both complete, which was the condition for
+freezing the public API. From here it follows semver. Everything below shipped as part of 1.0.0; the
+entries marked breaking are breaking against the last 0.x releases.
 
 ### Added
 

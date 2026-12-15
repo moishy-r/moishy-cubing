@@ -5,15 +5,15 @@
 Every exported symbol of every package, with its signature and doc comment. For how the pieces fit
 together, read [the API guide](./api.md) first.
 
-- [`@moishy/cubing-core`](#moishycubingcore) 0.3.5
-- [`@moishy/algsets`](#moishyalgsets) 0.3.5
-- [`@moishy/steps`](#moishysteps) 0.5.0
-- [`@moishy/apb`](#moishyapb) 0.3.1
-- [`@moishy/cfop`](#moishycfop) 0.6.0
+- [`@moishy/cubing-core`](#moishycubingcore) 1.0.0
+- [`@moishy/algsets`](#moishyalgsets) 1.0.0
+- [`@moishy/steps`](#moishysteps) 1.0.0
+- [`@moishy/apb`](#moishyapb) 1.0.0
+- [`@moishy/cfop`](#moishycfop) 1.0.0
 
 ## `@moishy/cubing-core`
 
-Version 0.3.5.
+Version 1.0.0.
 
 ### Classes
 
@@ -816,7 +816,7 @@ The solved cube. Frozen; use `solvedCube` for a mutable fresh copy.
 #### `VERSION`
 
 ```ts
-const VERSION: "0.3.5";
+const VERSION: "1.0.0";
 ```
 
 This package's version; kept equal to `deno.json` by a test.
@@ -1624,7 +1624,7 @@ How an enabled Replacement or Extra is used.
 
 ## `@moishy/algsets`
 
-Version 0.3.5.
+Version 1.0.0.
 
 ### Classes
 
@@ -1783,7 +1783,7 @@ Opt-in checks are enabled by the corresponding `ValidateOptions` field.
 #### `VERSION`
 
 ```ts
-const VERSION: "0.3.5";
+const VERSION: "1.0.0";
 ```
 
 This package's version; kept equal to `deno.json` by a test.
@@ -2000,7 +2000,7 @@ a narrower projection to recognize only a sub-region of the cube.
 
 ## `@moishy/steps`
 
-Version 0.5.0.
+Version 1.0.0.
 
 ### Functions
 
@@ -3171,7 +3171,7 @@ Roux's first block, the left 1x2x3: corners DLF, DBL, edges DL, FL, BL (no DF/DB
 #### `VERSION`
 
 ```ts
-const VERSION: "0.5.0";
+const VERSION: "1.0.0";
 ```
 
 This package's version; kept equal to `deno.json` by a test.
@@ -3241,7 +3241,7 @@ The four F2L slots, named by their home position in the fixed frame.
 
 ## `@moishy/apb`
 
-Version 0.3.1.
+Version 1.0.0.
 
 ### Constants
 
@@ -3319,7 +3319,7 @@ Last slot (LXS): DFR corner + FR edge + DR edge.
 #### `VERSION`
 
 ```ts
-const VERSION: "0.3.1";
+const VERSION: "1.0.0";
 ```
 
 This package's version; kept equal to `deno.json` by a test.
@@ -3328,7 +3328,7 @@ This package's version; kept equal to `deno.json` by a test.
 
 ## `@moishy/cfop`
 
-Version 0.6.0.
+Version 1.0.0.
 
 ### Constants
 
@@ -3359,7 +3359,7 @@ cheaper OLL.
 #### `VERSION`
 
 ```ts
-const VERSION: "0.6.0";
+const VERSION: "1.0.0";
 ```
 
 This package's version; kept equal to `deno.json` by a test.

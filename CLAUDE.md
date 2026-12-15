@@ -75,9 +75,9 @@ A version lives in **three** places per package. Changing only the manifest ship
 2. `packages/<pkg>/mod.ts` → the exported `VERSION` constant
 3. **Every dependent's dependency range**, in their `deno.json` `imports`
 
-Point 3 is the trap. On a `0.x` line, **`^0.1.0` means `>=0.1.0 <0.2.0`** — so `0.1.0 → 0.1.1` is
-fine and needs no dependent changes, but `0.1.x → 0.2.0` strands every dependent on a version that
-no longer exists. `^0.0.1` is narrower still: it admits only `0.0.1` exactly.
+Point 3 is the trap. Since 1.0, **`^1.0.0` means `>=1.0.0 <2.0.0`** — so minor and patch bumps need
+no dependent changes, but `1.x → 2.0.0` strands every dependent on a version that no longer exists.
+(Before 1.0 it was tighter: `^0.1.0` admitted only `0.1.*`.)
 
 **A range has to admit the _lowest_ version that has what you use, not just the version you tested
 against.** `deno publish` validates every subpath import against the actual floor of the declared

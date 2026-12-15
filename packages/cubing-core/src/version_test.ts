@@ -3,9 +3,9 @@
 // two in step, and a release bump touches the manifest, so the constant is the
 // half that silently rots. This asserts they agree for every workspace member,
 // and doubles as a guard that inter-package dependency ranges still admit the
-// versions being published: `^0.0.1` means `>=0.0.1 <0.0.2`, so a 0.x bump that
-// updates only the `version` fields would leave dependents pinned to a version
-// that no longer exists.
+// versions being published: `^1.0.0` admits only 1.x.x (and on 0.x, `^0.1.0` only
+// 0.1.x), so a major bump that updates only the `version` fields would leave
+// dependents pinned to a version that no longer exists.
 
 import { assertEquals } from "@std/assert";
 import { VERSION as CORE } from "../mod.ts";
@@ -46,12 +46,14 @@ Deno.test("workspace dependency ranges admit the versions being published", asyn
       const published = versions.get(dep);
       if (published === undefined) continue; // an external dep, not ours
       const range = specifier.replace(/^jsr:.*@\^?/, "");
-      // Caret semantics on 0.x: ^0.a.b admits only 0.a.* — so the minor must match.
+      // Caret semantics: ^a.b.c admits only a.*.* from 1.0 on, but on 0.x ^0.a.b admits
+      // only 0.a.* — so the major must match, and below 1.0 the minor too.
       const [rMajor, rMinor] = range.split(".");
       const [pMajor, pMinor] = published.split(".");
+      const line = (major: string, minor: string) => major === "0" ? `0.${minor}` : major;
       assertEquals(
-        `${rMajor}.${rMinor}`,
-        `${pMajor}.${pMinor}`,
+        line(rMajor, rMinor),
+        line(pMajor, pMinor),
         `${pkg} depends on ${dep}@${specifier}, which cannot resolve to the ` +
           `${published} being published — update the range alongside the version`,
       );
