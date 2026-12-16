@@ -1,0 +1,71 @@
+# @moishy/zb
+
+A solver for the **ZB** method — cross, three F2L pairs, ZBLS, ZBLL — producing human-executable
+solutions ranked by turning ergonomics.
+
+```sh
+deno add jsr:@moishy/zb    # Deno
+npm  install @moishy/zb    # Node
+```
+
+```ts
+import { zb } from "@moishy/zb";
+
+const res = await zb.solve("R U2 F' L D B2 R' U F2 D' L2 B R2 U' F D2 B' L U2 R'");
+res.solutionString;
+for (const seg of res.segments) console.log(seg.unitId, seg.strategyId, seg.cost);
+```
+
+## What it does
+
+Four core steps:
+
+- **`cross`** — the four D-layer edges, by search.
+- **`f2l`** (F2L-1) — three pairs. Every choice of three and every order is raced on real cost, plus
+  a greedy any-order walk. The slot it leaves open is always at most one `y` from the front-right,
+  where ZBLS is authored; never a `y2`.
+- **`zbls`** — the last pair, with an alg that also orients the last-layer edges. If the fourth pair
+  went in by itself, the edges are oriented with EOLL instead.
+- **`zbll`** — the whole last layer in one alg.
+
+The package is configuration only. Every step is assembled in [`@moishy/steps`](../steps), and the
+cost model (trangium's algSpeed), colour neutrality and treatment of rotations are the same as in
+[`@moishy/cfop`](../cfop).
+
+## Lookahead
+
+How far ahead to look is up to you. It defaults to 1: each step weighs the one after it. 0 turns it
+off and solves each step on its own.
+
+```ts
+await zb.solve(scramble, { lookahead: { depth: 0 } }); // off
+await zb.solve(scramble, { lookahead: { depth: 3 } }); // from the cross, all the way to ZBLL
+```
+
+Over 120 random scrambles, all solved at every depth:
+
+| lookahead       | moves | cost  | s/solve |
+| --------------- | ----- | ----- | ------- |
+| 0 (off)         | 47.4  | 66.27 | 0.04    |
+| **1 (default)** | 44.5  | 60.87 | 0.11    |
+| 2               | 43.0  | 58.65 | 0.13    |
+| 3               | 41.0  | 57.30 | 0.18    |
+
+CFOP on the same scrambles: 48.3 moves, cost 62.56. The steps are ordinary ones at every depth; what
+2 and 3 add is choosing between them with more foresight than most people have mid-solve.
+
+## Options
+
+All off by default; enable them through `settings.replacements` / `settings.extras`. Measured at
+lookahead 1.
+
+- **`ocllPll`** — OCLL + PLL instead of ZBLL. 49.9 moves.
+- **`collEpll`** — COLL + EPLL instead of ZBLL. 47.2 moves. Both are `force`, since they describe
+  what you know rather than a route to race. Enable one at a time.
+- **`xcross`**, **`xxcross`** — the cross and one or two pairs in a single search, falling back to
+  less when none is found. Enable one at a time. X-cross: 39.0 moves at 0.2 s a solve (40
+  scrambles). XXcross: 37.8 at 5 s (12 scrambles).
+- **`winterSummerVariation`** — finish the last pair and orient the corners together, leaving a PLL.
+  `compete`, and rare: it needs the edges already oriented, and won 2 solves of 120.
+
+This package follows semver.

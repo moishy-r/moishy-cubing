@@ -1,6 +1,6 @@
 # The API, end to end
 
-How the five packages fit together, what you call to solve a cube, what you configure, and what you
+How the six packages fit together, what you call to solve a cube, what you configure, and what you
 build a method from. Every signature here is current as of the versions listed in
 [the reference](./api-reference.md). The reference is generated from the code (`deno task api-doc`)
 and lists every exported symbol with its full doc comment; this page is the map.
@@ -13,7 +13,7 @@ writing this.
 1. [The packages](#1-the-packages)
 2. [Solving](#2-solving)
 3. [Settings](#3-settings)
-4. [What APB and CFOP offer](#4-what-apb-and-cfop-offer)
+4. [What each method offers](#4-what-each-method-offers)
 5. [Defining a method](#5-defining-a-method)
 6. [Cube, notation and cost](#6-cube-notation-and-cost)
 7. [Search, regions and recognition](#7-search-regions-and-recognition)
@@ -29,19 +29,21 @@ writing this.
 ```
 @moishy/cubing-core  →  @moishy/algsets  →  @moishy/steps  →  @moishy/apb
                                                           ↘  @moishy/cfop
+                                                          ↘  @moishy/zb
 ```
 
 | package               | what it is                                                                                                                                                               | exports |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `@moishy/cubing-core` | Cube state, notation, cost models, the search engines, and the runner that turns a method definition into a solve. Knows nothing about any method.                       | 99      |
+| `@moishy/cubing-core` | Cube state, notation, cost models, the search engines, and the runner that turns a method definition into a solve. Knows nothing about any method.                       | 98      |
 | `@moishy/algsets`     | Algorithm case data (19 sets, one subpath each), `defineAlgSet`, validation, and the adapters that turn a set into a recognizer.                                         | 19      |
-| `@moishy/steps`       | Reusable steps built from the two above: block searches (cross, X/XX/XXX-cross, 2x2x3), F2L, last slot, last layer. Takes case data as arguments; imports no set itself. | 85      |
-| `@moishy/apb`         | The APB method, as configuration.                                                                                                                                        | 11      |
-| `@moishy/cfop`        | The CFOP method, as configuration.                                                                                                                                       | 4       |
+| `@moishy/steps`       | Reusable steps built from the two above: block searches (cross, X/XX/XXX-cross, 2x2x3), F2L, last slot, last layer. Takes case data as arguments; imports no set itself. | 84      |
+| `@moishy/apb`         | The APB method, as configuration.                                                                                                                                        | 7       |
+| `@moishy/cfop`        | The CFOP method, as configuration.                                                                                                                                       | 3       |
+| `@moishy/zb`          | The ZB method, as configuration.                                                                                                                                         | 3       |
 
-Someone who only wants solutions needs `apb` or `cfop`, and occasionally a type from `cubing-core`.
-Someone building a method needs all of `cubing-core`'s composition types, `steps` for the pieces,
-and `algsets` for the data.
+Someone who only wants solutions needs `apb`, `cfop` or `zb`, and occasionally a type from
+`cubing-core`. Someone building a method needs all of `cubing-core`'s composition types, `steps` for
+the pieces, and `algsets` for the data.
 
 ---
 
@@ -55,7 +57,7 @@ res.solutionString; // the moves, as a string
 res.segments; // what each step did
 ```
 
-`apb` and `cfop` are both instances of `Method`:
+`apb`, `cfop` and `zb` are all instances of `Method`:
 
 ```ts
 class Method {
@@ -115,7 +117,7 @@ The solution is executed with the cube **held in `orientation`**. Rotations insi
 (CFOP's F2L uses them) are real and meant to be performed.
 
 `cost` is comparable between solves of the same method with the same cost model, and not otherwise.
-Both shipped methods price everything in trangium's algSpeed (lower is faster to execute).
+All shipped methods price everything in trangium's algSpeed (lower is faster to execute).
 
 ---
 
@@ -149,7 +151,6 @@ it**, then committed — not kept alive through the solve.
 
 ```ts
 interface StepOptions {
-  variant?: string; // solve with one of the step's Step.variants instead of its own strategies
   forceStrategy?: string; // pin one strategy, no race
   enabledStrategies?: string[]; // race only these
   phaseChaining?: { enabled?: boolean; slack?: number };
@@ -197,7 +198,7 @@ worth it (see CLAUDE.md); something that genuinely needs search should be strate
 
 ---
 
-## 4. What APB and CFOP offer
+## 4. What each method offers
 
 ### `@moishy/apb`
 
@@ -234,6 +235,20 @@ Steps: `cross` · `f2l` (24 pair orders plus a greedy walk, raced) · `oll` · `
 | `winterSummerVariation` | extra       | f2l … oll | compete      | WV/SV spliced into the last insert                     |
 
 Measured costs for each are in `packages/cfop/README.md`.
+
+### `@moishy/zb`
+
+Steps: `cross` · `f2l` (three pairs, every choice and order raced) · `zbls` · `zbll`.
+
+| unit                    | kind        | region      | default mode | what                                                   |
+| ----------------------- | ----------- | ----------- | ------------ | ------------------------------------------------------ |
+| `xcross`                | replacement | cross       | prefer       | cross + 1 pair in one search                           |
+| `xxcross`               | replacement | cross       | prefer       | cross + 2 pairs, falling back to X-cross, then a cross |
+| `ocllPll`               | replacement | zbll        | force        | OCLL + PLL instead of ZBLL                             |
+| `collEpll`              | replacement | zbll        | force        | COLL + EPLL instead of ZBLL                            |
+| `winterSummerVariation` | extra       | zbls … zbll | compete      | WV/SV spliced into the last insert, then PLL           |
+
+Measured costs, and what each lookahead depth buys, are in `packages/zb/README.md`.
 
 ---
 
@@ -458,12 +473,11 @@ fallback?, caps?, costModel?, maxDepth?, maxNodes?, timeBudgetMs? })`;
 
 **F2L** — `f2lOrderedStep(slotCases, greedyCases)` is the whole step. The pieces:
 `f2lSlotLookups(sets)`, `f2lLookup(sets)`, `insertOrderStrategies`, `greedyInsertStrategy`,
-`insertSequenceStrategy/Phases`, `insertSetupPhase`, `slotOrders`. Geometry: `F2L`, `F2L_SLOTS`,
-`F2L_SLOT`, `slotSolved`, `openSlots`, `solvedSlotCount`, `slotAt`, `crossPlus`, `f2lGoal`,
-`exactProgress`.
+`insertSequenceStrategy/Phases`, `slotOrders`. Geometry: `F2L`, `F2L_SLOTS`, `F2L_SLOT`,
+`slotSolved`, `openSlots`, `solvedSlotCount`, `slotAt`, `crossPlus`, `f2lGoal`, `exactProgress`.
 
-**Last slot** — `zblsReplacement`, `zblsPhase`, `wvSvExtra`, `lastSlotSignature`,
-`alignSlotToFront`, `alignOpenSlotToFront`.
+**Last slot** — `f2lThreePairStep`, `zblsStep`, `zblsReplacement`, `zblsPhase`, `lastSlotReachable`,
+`wvSvExtra`, `lastSlotSignature`, `alignSlotToFront`, `alignOpenSlotToFront`.
 
 **Last layer** — steps `ollStep(oll)`, `pllStep(pll)`; strategies `twoLookOllStrategy`,
 `ocllPllStrategy`, `collEpllStrategy`, `ollPllStrategy`, `zbllStrategy`; lookups `ollLookup`,

@@ -97,7 +97,7 @@ and `eo` begins with `f'`, so they cancel: 42 segment moves, 40 in `solution`.
 awkward faces and wide/slice moves cost more than a clean `R` or `U`. The solver minimizes _this_,
 so it will happily return a longer solution that turns better.
 
-Both shipped methods price their algorithm steps with **algSpeed**, a port of trangium's finger
+All shipped methods price their algorithm steps with **algSpeed**, a port of trangium's finger
 simulation (plus 1.0 per `u` turn), which scores a whole sequence at once. Searches can't use a
 whole-sequence score while they expand, so they run on the per-move **MCC** model and have their
 results re-priced; a few block-building searches rank by move count instead (see
@@ -182,4 +182,4 @@ it committed, rather than throwing.
 
 - [Solver Settings](./solver-settings.md) — every knob: color neutrality, strategy selection,
   lookahead, replacements, extras
-- [Adding a Method](./adding-a-method.md) — build a CFOP/Roux/ZZ plugin on the same engine
+- [Adding a Method](./adding-a-method.md) — build a Roux/ZZ/… plugin on the same engine

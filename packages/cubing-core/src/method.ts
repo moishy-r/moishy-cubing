@@ -142,12 +142,6 @@ export type ColorNeutrality = "fixed" | "full" | Move[][];
 
 /** Per-Step strategy selection + phase-chaining. See /DESIGN.md "Solver settings". */
 export interface StepOptions {
-  /**
-   * Which of the Step's {@link Step.variants} to solve it with, by id; omit for the
-   * step's own strategies. The strategy options below then apply within that variant.
-   * An id the step does not offer is a {@link SettingsError}.
-   */
-  variant?: string;
   /** Pin to one Strategy id, skipping racing entirely (demo mode). */
   forceStrategy?: string;
   /** Strategy ids to enable; omit to enable all registered (default-enabled) ones. */
@@ -484,18 +478,9 @@ function strategyCands(
   return fold;
 }
 
-/** The strategies of the Step's chosen {@link StepOptions.variant} (validated in buildCtx). */
-function variantStrategies(step: Step, opts: StepOptions): Strategy[] {
-  if (opts.variant === undefined) return step.strategies;
-  return step.variants!.find((v) => v.id === opts.variant)!.strategies;
-}
-
-/**
- * The enabled strategies of a Step, honoring `variant`, then
- * `forceStrategy`/`enabledStrategies`.
- */
+/** The enabled strategies of a Step, honoring `forceStrategy`/`enabledStrategies`. */
 function enabledStrategies(step: Step, opts: StepOptions): Strategy[] {
-  const strategies = variantStrategies(step, opts);
+  const { strategies } = step;
   if (opts.forceStrategy) return strategies.filter((s) => s.id === opts.forceStrategy);
   if (opts.enabledStrategies) {
     return strategies.filter((s) => opts.enabledStrategies!.includes(s.id));
@@ -972,17 +957,6 @@ export class Method {
       ...rec.stepOptions?.[stepId],
       ...settings.stepOptions?.[stepId],
     });
-    for (const step of def.steps) {
-      const variant = resolveStep(step.id).variant;
-      if (variant !== undefined && !step.variants?.some((v) => v.id === variant)) {
-        throw new SettingsError(
-          `step ${JSON.stringify(step.id)} has no variant ${JSON.stringify(variant)}` +
-            (step.variants?.length
-              ? `; it offers ${step.variants.map((v) => JSON.stringify(v.id)).join(", ")}`
-              : ""),
-        );
-      }
-    }
 
     // Effective replacement/extra opt-in: caller overrides Method-recommended;
     // `enabled` defaults to false project-wide, `mode` to the definition's own.

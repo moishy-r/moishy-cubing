@@ -1,0 +1,17 @@
+{
+  "name": "@moishy/zb",
+  "version": "1.0.0",
+  "description": "A solver for the ZB speedsolving method (cross, three F2L pairs, ZBLS, ZBLL), producing human-executable solutions ranked by turning ergonomics.",
+  "exports": "./mod.ts",
+  "license": "MIT",
+  "imports": {
+    "@moishy/cubing-core": "jsr:@moishy/cubing-core@^2.0.0",
+    "@moishy/algsets": "jsr:@moishy/algsets@^1.0.1",
+    "@moishy/steps": "jsr:@moishy/steps@^2.0.0"
+  },
+  "publish": {
+    "exclude": [
+      "**/*_test.ts"
+    ]
+  }
+}

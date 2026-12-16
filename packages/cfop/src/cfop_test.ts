@@ -15,7 +15,6 @@ import { ocllPllStrategy } from "@moishy/steps";
 import { oll as ollSet } from "@moishy/algsets/oll";
 import { pll as pllSet } from "@moishy/algsets/pll";
 import { eoll as eollSet } from "@moishy/algsets/eoll";
-import { f2lBySlot } from "@moishy/algsets/f2l";
 import { assertRejects } from "@std/assert";
 import { cfop, cfopDefinition, VERSION } from "../mod.ts";
 
@@ -499,12 +498,6 @@ Deno.test("ZBLS + ZBLL solves, and the last layer collapses to one alg", async (
 
 // The point of reserving a slot: with FR kept back, ZBLS applies to EVERY solve rather
 // than to the roughly one in four where the open slot happens to be FR already.
-//
-// This only works because each reserved insert carries a setup fallback. Without one the
-// reserved inserts failed on 39 of 60 crosses — reserving removes options, so a state
-// some slot could have handled may have nothing left for the slots still allowed — while
-// recognition, once reached, was already 100%. With the fallback: 60/60 inserts, and 59
-// of 60 recognised and solved.
 Deno.test("ZBLS, forced, applies to every solve", async () => {
   let applied = 0;
   for (const scramble of SCRAMBLES) {
@@ -590,52 +583,13 @@ Deno.test("ZBLS + ZBLL beats plain CFOP", async () => {
 // `lookahead.depth` would supply. (That was measured and is the wrong tool: 13x the wall
 // clock for a slightly worse result.)
 
-// An insert's moves are its alg with a U-layer adjustment before it, which merges into
-// any U move the alg starts with. So compare with U moves trimmed from both ends.
-function trimU(alg: string): string {
-  const m = alg.split(" ").filter(Boolean);
-  let a = 0, b = m.length;
-  while (a < b && m[a][0] === "U") a++;
-  while (b > a && m[b - 1][0] === "U") b--;
-  return m.slice(a, b).join(" ");
-}
-
-Deno.test("the basic F2L variant inserts only the classic 41 cases", async () => {
-  const basic = new Set<string>();
-  for (const set of Object.values(f2lBySlot)) {
-    for (const c of set.cases) for (const v of c.algs) basic.add(trimU(formatAlg(v.moves)));
+// What a solve returns for F2L is the four pairs and nothing else.
+Deno.test("F2L comes back as four inserts", async () => {
+  for (const scramble of SCRAMBLES) {
+    const seg = (await cfop.solve(scramble)).segments.find((s) => s.unitId === "f2l")!;
+    assertEquals(seg.phases.map((p) => p.kind), Array(4).fill("algorithmic"));
+    seg.phases.forEach((p, i) => assert(solvedSlotCount(p.endState) >= i + 1));
   }
-  const nonBasic = (seg: { phases: { kind: string; moves: unknown[] }[] }) =>
-    seg.phases.filter((p) =>
-      p.kind === "algorithmic" && p.moves.length > 0 &&
-      !basic.has(trimU(formatAlg(p.moves as never)))
-    ).length;
-
-  let fullReachesPast = false;
-  for (const scramble of SCRAMBLES.slice(0, 6)) {
-    const full = await cfop.solve(scramble);
-    fullReachesPast ||= nonBasic(full.segments.find((x) => x.unitId === "f2l")!) > 0;
-
-    const res = await cfop.solve(scramble, { stepOptions: { f2l: { variant: "basic" } } });
-    assert(res.solved, `unsolved: ${scramble}`);
-    const seg = res.segments.find((x) => x.unitId === "f2l")!;
-    assertEquals(nonBasic(seg), 0, `an insert outside the 41 on "${scramble}"`);
-  }
-  // Otherwise the assertion above proves nothing: the full step must really reach past them.
-  assert(fullReachesPast, "the full F2L step used only basic algs on every scramble");
-});
-
-Deno.test("a step variant that does not exist is a settings error", async () => {
-  await assertRejects(
-    () => cfop.solve(SCRAMBLES[0], { stepOptions: { f2l: { variant: "nope" } } }),
-    Error,
-    `step "f2l" has no variant "nope"; it offers "basic"`,
-  );
-  await assertRejects(
-    () => cfop.solve(SCRAMBLES[0], { stepOptions: { oll: { variant: "basic" } } }),
-    Error,
-    `step "oll" has no variant "basic"`,
-  );
 });
 
 Deno.test("F2L is one step, and it names the order it inserted", async () => {

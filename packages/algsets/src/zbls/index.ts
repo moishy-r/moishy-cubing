@@ -6,13 +6,14 @@
  * the one solvers learn; a consumer whose last slot is elsewhere rotates to bring it
  * there — see `@moishy/steps`' last-slot module.
  *
- * Sourced entirely from the community ZBLS spreadsheet (algs by Chad Batten and Tao Yu).
+ * Sourced from the community ZBLS spreadsheet (algs by Chad Batten and Tao Yu).
  * There is no SpeedCubeDB-style page for ZBLS, so a single consistent source matters more
  * here than usual: a set stitched from several sources is exactly where slot and frame
  * inconsistencies creep in, and the previous one had ten cases authored against the wrong
  * slot.
  *
- * 302 cases, 648 algs — **every cell and every alg in the sheet**, nothing excluded.
+ * 302 cases, 651 algs — **every cell and every alg in the sheet**, nothing excluded, plus three
+ * algs for f2l-34-2.
  * The FR tab holds 302 filled cells: 41 F2L headings x 8 edge-orientation sub-cases, except
  * headings 37, 40 and 41 which carry 2 each and 38 and 39 which carry 4
  * (36x8 + 2+2+2 + 4+4 = 302). Three things about reading it, each learned by getting it
@@ -37,6 +38,12 @@
  * belongs to **f2l-9-7**, and `r U2 B U' B' U2 r'` (I35, listed under f2l-26-7) belongs to
  * **f2l-26-6**. Both were placed by applying them to each candidate's derived state, not by
  * reading the sheet.
+ *
+ * A third, `U' R U' R' F' U' F R U2 R'` (G44), is the sheet's only alg for f2l-34-2 and
+ * solves **f2l-33-2** instead, so f2l-34-2 had no alg and a state needing it no answer. Its
+ * three algs were searched for over `R U F r M` and ranked by algSpeed; the first is one or
+ * two turns from the sheet's, which is probably a typo of it. `@moishy/steps`' last-slot test
+ * now walks every last-slot state, so a hole like this one fails there.
  *
  * ```ts
  * import { zbls } from "@moishy/algsets/zbls";
@@ -1156,7 +1163,11 @@ export const zbls: AlgSet = defineAlgSet({
       ],
     },
     { id: "f2l-33-1", subset: "F2L 33", algs: ["U' R U' R' U2 R U' R'"] },
-    { id: "f2l-33-2", subset: "F2L 33", algs: ["R U M U' R' U r U' R'"] },
+    {
+      id: "f2l-33-2",
+      subset: "F2L 33",
+      algs: ["R U M U' R' U r U' R'", "U' R U' R' F' U' F R U2 R'"],
+    },
     {
       id: "f2l-33-3",
       subset: "F2L 33",
@@ -1188,7 +1199,11 @@ export const zbls: AlgSet = defineAlgSet({
       algs: ["U' F R' F' R2 U2 R2 F R F'", "D' r U' r' F2 U R' F R F2 D"],
     },
     { id: "f2l-34-1", subset: "F2L 34", algs: ["U R' D' R U' R' D R", "U' R' D' R U R' D R"] },
-    { id: "f2l-34-2", subset: "F2L 34", algs: ["U' R U' R' F' U' F R U2 R'"] },
+    {
+      id: "f2l-34-2",
+      subset: "F2L 34",
+      algs: ["U' R U R' F' U' F U2 R U R'", "U R F R U R2 U' R F' R'", "r U r' U' R U M' U' r'"],
+    },
     {
       id: "f2l-34-3",
       subset: "F2L 34",

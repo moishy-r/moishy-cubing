@@ -1,6 +1,6 @@
 {
   "name": "@moishy/algsets",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Algorithm case data for Rubik's cube speedsolving methods (ZBLL, PLL, OLL, COLL and more), with case recognition derived from the algorithms themselves.",
   "exports": {
     ".": "./mod.ts",
@@ -26,7 +26,7 @@
   },
   "license": "MIT",
   "imports": {
-    "@moishy/cubing-core": "jsr:@moishy/cubing-core@^1.0.0"
+    "@moishy/cubing-core": "jsr:@moishy/cubing-core@^2.0.0"
   },
   "publish": {
     "exclude": [

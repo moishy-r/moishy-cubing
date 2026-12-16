@@ -5,15 +5,16 @@
 Every exported symbol of every package, with its signature and doc comment. For how the pieces fit
 together, read [the API guide](./api.md) first.
 
-- [`@moishy/cubing-core`](#moishycubingcore) 1.0.0
-- [`@moishy/algsets`](#moishyalgsets) 1.0.0
-- [`@moishy/steps`](#moishysteps) 1.0.0
-- [`@moishy/apb`](#moishyapb) 1.0.0
-- [`@moishy/cfop`](#moishycfop) 1.0.0
+- [`@moishy/cubing-core`](#moishycubingcore) 2.0.0
+- [`@moishy/algsets`](#moishyalgsets) 1.0.1
+- [`@moishy/steps`](#moishysteps) 2.0.0
+- [`@moishy/apb`](#moishyapb) 1.0.1
+- [`@moishy/cfop`](#moishycfop) 2.0.0
+- [`@moishy/zb`](#moishyzb) 1.0.0
 
 ## `@moishy/cubing-core`
 
-Version 1.0.0.
+Version 2.0.0.
 
 ### Classes
 
@@ -34,7 +35,7 @@ their own packages (e.g. `@moishy/apb`) and construct/subclass this.
   an abort can land.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:867](../packages/cubing-core/src/method.ts#L867)</sub>
+[packages/cubing-core/src/method.ts:852](../packages/cubing-core/src/method.ts#L852)</sub>
 
 #### `NotationError`
 
@@ -66,7 +67,7 @@ report a success they cannot use. See `walkOne`.
 - `new SettingsError(message: string)`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:263](../packages/cubing-core/src/method.ts#L263)</sub>
+[packages/cubing-core/src/method.ts:257](../packages/cubing-core/src/method.ts#L257)</sub>
 
 ### Functions
 
@@ -90,7 +91,7 @@ function allOrientations(): Move[][];
 The 24 cube orientations as shortest rotation sequences (BFS over x/y/z).
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:829](../packages/cubing-core/src/method.ts#L829)</sub>
+[packages/cubing-core/src/method.ts:814](../packages/cubing-core/src/method.ts#L814)</sub>
 
 #### `applyAlg`
 
@@ -145,7 +146,7 @@ only where more than one family is asked for, since the option count is 4^famili
 Identity stays first so `runPhase`'s zero-move "skip" candidate is still seeded before any turning.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:371](../packages/cubing-core/src/step.ts#L371)</sub>
+[packages/cubing-core/src/step.ts:349](../packages/cubing-core/src/step.ts#L349)</sub>
 
 #### `axisCanonical`
 
@@ -276,7 +277,7 @@ the corners-already-solved case, which the 472-case ZBLL set deliberately does n
 /DESIGN.md, SPEC ZBLL).
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:835](../packages/cubing-core/src/step.ts#L835)</sub>
+[packages/cubing-core/src/step.ts:813](../packages/cubing-core/src/step.ts#L813)</sub>
 
 #### `formatAlg`
 
@@ -659,7 +660,7 @@ the phase cannot reach its goal.
   post-AUF, keeping the cheapest combination that meets the goal.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:516](../packages/cubing-core/src/step.ts#L516)</sub>
+[packages/cubing-core/src/step.ts:494](../packages/cubing-core/src/step.ts#L494)</sub>
 
 #### `scoreAlg`
 
@@ -816,7 +817,7 @@ The solved cube. Frozen; use `solvedCube` for a mutable fresh copy.
 #### `VERSION`
 
 ```ts
-const VERSION: "1.0.0";
+const VERSION: "2.0.0";
 ```
 
 This package's version; kept equal to `deno.json` by a test.
@@ -1064,7 +1065,7 @@ Lookahead controls (solve-global; spans step and algorithmic-phase boundaries).
 - `scope`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:183](../packages/cubing-core/src/method.ts#L183)</sub>
+[packages/cubing-core/src/method.ts:177](../packages/cubing-core/src/method.ts#L177)</sub>
 
 #### `MethodDefaults`
 
@@ -1159,7 +1160,7 @@ Phase-chaining controls (a `SearchPhase` feeding downstream phases).
 - `slack`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:175](../packages/cubing-core/src/method.ts#L175)</sub>
+[packages/cubing-core/src/method.ts:169](../packages/cubing-core/src/method.ts#L169)</sub>
 
 #### `PhaseSegment`
 
@@ -1183,7 +1184,7 @@ The result of running one phase: the moves chosen and rich metadata.
 - `nodesVisited`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:302](../packages/cubing-core/src/step.ts#L302)</sub>
+[packages/cubing-core/src/step.ts:280](../packages/cubing-core/src/step.ts#L280)</sub>
 
 #### `PieceRegion`
 
@@ -1331,7 +1332,7 @@ Solve-time context threaded through phases by the pipeline runner.
 - `maxDepth`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:288](../packages/cubing-core/src/step.ts#L288)</sub>
+[packages/cubing-core/src/step.ts:266](../packages/cubing-core/src/step.ts#L266)</sub>
 
 #### `SolveOptions`
 
@@ -1346,7 +1347,7 @@ Per-call solver options: how hard to try, rather than what to solve with.
 - `timeBudgetMs`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:234](../packages/cubing-core/src/method.ts#L234)</sub>
+[packages/cubing-core/src/method.ts:228](../packages/cubing-core/src/method.ts#L228)</sub>
 
 #### `SolveResult`
 
@@ -1366,7 +1367,7 @@ The full result of a solve.
 - `finalState`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:287](../packages/cubing-core/src/method.ts#L287)</sub>
+[packages/cubing-core/src/method.ts:281](../packages/cubing-core/src/method.ts#L281)</sub>
 
 #### `SolverSettings`
 
@@ -1384,7 +1385,7 @@ Per-solve settings (all optional; sensible defaults applied).
 - `lookahead`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:215](../packages/cubing-core/src/method.ts#L215)</sub>
+[packages/cubing-core/src/method.ts:209](../packages/cubing-core/src/method.ts#L209)</sub>
 
 #### `SolveSegment`
 
@@ -1403,7 +1404,7 @@ One committed unit of a solve, with the strategy chosen and alternatives seen.
 - `alternatives`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:273](../packages/cubing-core/src/method.ts#L273)</sub>
+[packages/cubing-core/src/method.ts:267](../packages/cubing-core/src/method.ts#L267)</sub>
 
 #### `Step`
 
@@ -1416,8 +1417,6 @@ A named slot in a method's step list, offering one or more strategies.
 - `id`
 - `label`
 - `strategies`
-- `variants`
-- `defaultVariantLabel`
 
 <sub>@moishy/cubing-core ·
 [packages/cubing-core/src/step.ts:257](../packages/cubing-core/src/step.ts#L257)</sub>
@@ -1430,7 +1429,6 @@ interface StepOptions
 
 Per-Step strategy selection + phase-chaining. See /DESIGN.md "Solver settings".
 
-- `variant`
 - `forceStrategy`
 - `enabledStrategies`
 - `phaseChaining`
@@ -1439,21 +1437,6 @@ Per-Step strategy selection + phase-chaining. See /DESIGN.md "Solver settings".
 
 <sub>@moishy/cubing-core ·
 [packages/cubing-core/src/method.ts:143](../packages/cubing-core/src/method.ts#L143)</sub>
-
-#### `StepVariant`
-
-```ts
-interface StepVariant
-```
-
-A named alternative set of strategies for a Step. See `Step.variants`.
-
-- `id`
-- `label`
-- `strategies`
-
-<sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:279](../packages/cubing-core/src/step.ts#L279)</sub>
 
 #### `Strategy`
 
@@ -1487,7 +1470,7 @@ Per-unit (Replacement or Extra) opt-in. `enabled` always defaults to `false`.
 - `searchTimeBudgetMs`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:194](../packages/cubing-core/src/method.ts#L194)</sub>
+[packages/cubing-core/src/method.ts:188](../packages/cubing-core/src/method.ts#L188)</sub>
 
 ### Types
 
@@ -1624,7 +1607,7 @@ How an enabled Replacement or Extra is used.
 
 ## `@moishy/algsets`
 
-Version 1.0.0.
+Version 1.0.1.
 
 ### Classes
 
@@ -1783,7 +1766,7 @@ Opt-in checks are enabled by the corresponding `ValidateOptions` field.
 #### `VERSION`
 
 ```ts
-const VERSION: "1.0.0";
+const VERSION: "1.0.1";
 ```
 
 This package's version; kept equal to `deno.json` by a test.
@@ -2000,7 +1983,7 @@ a narrower projection to recognize only a sub-region of the cube.
 
 ## `@moishy/steps`
 
-Version 1.0.0.
+Version 2.0.0.
 
 ### Functions
 
@@ -2017,7 +2000,7 @@ It yields no candidate at all when the slot is diagonally opposite, dropping its
 race rather than spending a `y2`.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:131](../packages/steps/src/last-slot.ts#L131)</sub>
+[packages/steps/src/last-slot.ts:136](../packages/steps/src/last-slot.ts#L136)</sub>
 
 #### `alignSlotToFront`
 
@@ -2028,7 +2011,7 @@ function alignSlotToFront(slot: F2lSlot, id?: string): AlgorithmicPhase;
 Bring a _named_ slot round to the physical front-right, in at most a single `y`.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:146](../packages/steps/src/last-slot.ts#L146)</sub>
+[packages/steps/src/last-slot.ts:151](../packages/steps/src/last-slot.ts#L151)</sub>
 
 #### `anySlotLookup`
 
@@ -2097,7 +2080,7 @@ function collEpllStrategy(coll: AlgSet, pll: AlgSet, id?: string): Strategy;
 COLL + EPLL as one strategy: solve the corners outright, then permute the edges.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:228](../packages/steps/src/last-layer.ts#L228)</sub>
+[packages/steps/src/last-layer.ts:234](../packages/steps/src/last-layer.ts#L234)</sub>
 
 #### `collLookup`
 
@@ -2119,7 +2102,7 @@ corner states) but reachable, and without it a forced COLL+EPLL would hard-error
 nothing.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:137](../packages/steps/src/last-layer.ts#L137)</sub>
+[packages/steps/src/last-layer.ts:138](../packages/steps/src/last-layer.ts#L138)</sub>
 
 #### `cornersOriented`
 
@@ -2130,7 +2113,7 @@ function cornersOriented(s: CubeState): boolean;
 Every corner oriented (up to whole-cube rotation).
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:42](../packages/steps/src/last-layer.ts#L42)</sub>
+[packages/steps/src/last-layer.ts:43](../packages/steps/src/last-layer.ts#L43)</sub>
 
 #### `cornersSolved`
 
@@ -2141,7 +2124,7 @@ function cornersSolved(s: CubeState): boolean;
 Every corner permuted _and_ oriented — COLL's goal.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:53](../packages/steps/src/last-layer.ts#L53)</sub>
+[packages/steps/src/last-layer.ts:54](../packages/steps/src/last-layer.ts#L54)</sub>
 
 #### `cornersSolvedUpToAUF`
 
@@ -2158,7 +2141,7 @@ AUF in is exactly right: recognition is AUF-invariant, so corners solved up to a
 solved. It still rejects the genuine corner-permuting PLLs.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:68](../packages/steps/src/last-layer.ts#L68)</sub>
+[packages/steps/src/last-layer.ts:69](../packages/steps/src/last-layer.ts#L69)</sub>
 
 #### `crossPairsSearch`
 
@@ -2241,7 +2224,7 @@ function edgesOriented(s: CubeState): boolean;
 Every edge oriented (up to whole-cube rotation).
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:46](../packages/steps/src/last-layer.ts#L46)</sub>
+[packages/steps/src/last-layer.ts:47](../packages/steps/src/last-layer.ts#L47)</sub>
 
 #### `eollLookup`
 
@@ -2255,7 +2238,7 @@ The corners are deliberately ignored: they are the second look's job, and keying
 each of the three edge shapes into dozens of cases the set does not (and should not) hold.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:109](../packages/steps/src/last-layer.ts#L109)</sub>
+[packages/steps/src/last-layer.ts:110](../packages/steps/src/last-layer.ts#L110)</sub>
 
 #### `epllLookup`
 
@@ -2266,7 +2249,7 @@ function epllLookup(pll: AlgSet): CaseLookup;
 EPLL — the PLL cases whose corners are already solved (Ua/Ub/Z/H).
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:114](../packages/steps/src/last-layer.ts#L114)</sub>
+[packages/steps/src/last-layer.ts:115](../packages/steps/src/last-layer.ts#L115)</sub>
 
 #### `exactProgress`
 
@@ -2313,7 +2296,7 @@ merged into one case (see `anySlotLookup`).
 `sets` supplies the per-slot case data, so a method passes its plain F2L set and its advanced one
 and gets both competing.
 
-<sub>@moishy/steps · [packages/steps/src/f2l.ts:319](../packages/steps/src/f2l.ts#L319)</sub>
+<sub>@moishy/steps · [packages/steps/src/f2l.ts:236](../packages/steps/src/f2l.ts#L236)</sub>
 
 #### `f2lOrderedStep`
 
@@ -2346,7 +2329,7 @@ whole span, since which slot it leaves open is decided by the three inserts befo
 OLS-over-the-last-pair-only would have to re-do all four.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:264](../packages/steps/src/f2l-order.ts#L264)</sub>
+[packages/steps/src/f2l-order.ts:242](../packages/steps/src/f2l-order.ts#L242)</sub>
 
 #### `f2lSlotLookups`
 
@@ -2366,22 +2349,48 @@ A step that does not care which pair it takes wants `f2lLookup`, the merge of al
 has _named_ its slot — the exhaustive pair-order search — wants the one lookup, which is both more
 meaningful and about four times less work per recognition.
 
-<sub>@moishy/steps · [packages/steps/src/f2l.ts:288](../packages/steps/src/f2l.ts#L288)</sub>
+<sub>@moishy/steps · [packages/steps/src/f2l.ts:205](../packages/steps/src/f2l.ts#L205)</sub>
+
+#### `f2lThreePairStep`
+
+```ts
+function f2lThreePairStep(
+  cases: Readonly<Record<F2lSlot, CaseLookup>>,
+  greedyCases: CaseLookup,
+  opts?: InsertSequenceOptions & { id?: string; label?: string },
+): Step;
+```
+
+The cross's three-pair continuation ("F2L-1") as a core Step, for a method whose next step is a
+last-slot set: every order of every three pairs, plus a greedy any-order walk, each required to
+leave a slot `lastSlotReachable`.
+
+All 24 orders stay in, including those that leave the BL pair: an insert containing a `y` can leave
+it held somewhere reachable.
+
+<sub>@moishy/steps ·
+[packages/steps/src/last-slot.ts:273](../packages/steps/src/last-slot.ts#L273)</sub>
 
 #### `greedyInsertStrategy`
 
 ```ts
-function greedyInsertStrategy(cases: CaseLookup, idPrefix?: string): Strategy;
+function greedyInsertStrategy(
+  cases: CaseLookup,
+  idPrefix?: string,
+  opts?: { pairs?: number; endCondition?: (s: CubeState) => boolean },
+): Strategy;
 ```
 
-Insert four pairs by the count-based goals — "any slot, cheapest first" — as a single strategy.
+Insert the pairs by the count-based goals — "any slot, cheapest first" — as a single strategy. All
+four by default; `pairs` stops sooner, and `endCondition` constrains what the last insert may leave
+(see `InsertSequenceOptions.endCondition`).
 
 This is a pair-at-a-time greedy walk, folded into one strategy so it can race the fixed orders
 inside one Step. It is a safety net: a named order forbids un-solving a slot it has already
 targeted, and a count goal does not, so there are states the orders cannot finish and this can.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:290](../packages/steps/src/f2l-order.ts#L290)</sub>
+[packages/steps/src/f2l-order.ts:269](../packages/steps/src/f2l-order.ts#L269)</sub>
 
 #### `insertOrderStrategies`
 
@@ -2401,35 +2410,7 @@ named rather than something the walk happened to leave. Narrowing `slots` exclud
 6 orders of the other three — which is all "reserving a slot" ever needed to mean.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:233](../packages/steps/src/f2l-order.ts#L233)</sub>
-
-#### `insertReachable`
-
-```ts
-function insertReachable(
-  goal: (s: CubeState) => boolean,
-  cases: CaseLookup,
-  auf?: MoveFamily[],
-): (s: CubeState) => boolean;
-```
-
-"An insert from here will actually finish the step" — the goal a setup search aims at, given the
-goal the insert itself has to reach.
-
-Merely _recognizable_ is too weak: a case can match a state and still be unable to net a slot, and a
-search aimed at recognition would happily stop at the cheapest such dead end and hand the next phase
-something it cannot solve. So this asks the real question — is there some case, some variant, some
-pre/post alignment that reaches `goal` — by trying exactly what `runPhase` will try.
-
-The alignment set is built with cubing-core's `aufOptions` rather than a hand-written list, so the
-two cannot drift apart in _form_. `auf` must be a subset of the insert phase's own families — never
-a superset. A subset only under-promises: the search stops where a narrower insert already works,
-and an insert with more alignments available can still do at least that, so what it costs is
-coverage (and possibly a dearer setup than necessary), not correctness. A superset is the unsafe
-direction — it aims the search at a goal the insert cannot reach, so the search succeeds and the
-insert then fails.
-
-<sub>@moishy/steps · [packages/steps/src/f2l.ts:215](../packages/steps/src/f2l.ts#L215)</sub>
+[packages/steps/src/f2l-order.ts:211](../packages/steps/src/f2l-order.ts#L211)</sub>
 
 #### `insertSequencePhases`
 
@@ -2441,22 +2422,15 @@ function insertSequencePhases(
 ): Phase[];
 ```
 
-The phases that insert `order`'s pairs, in that order: for each, a short setup search and then the
-insert itself.
-
-The setup is not optional padding. The case data covers a pair in the U layer or its own slot and
-(via `advanced-f2l`) many trapped configurations, but not every way three unsolved slots can hold
-each other's pieces — and _targeting a named slot_ hits that gap far more often than "advance any
-slot" does, because naming the slot removes the three alternatives that would otherwise have rescued
-the step. Omitting it is why the first probe of this idea completed only 4 of 24 orders on some
-scrambles and then lost to the greedy runner on a scramble it should have beaten.
+The phases that insert `order`'s pairs, in that order: one alg each, nothing between.
 
 Each insert's goal names every slot targeted _so far_, so the sequence is monotone: the last one's
 goal is the whole F2L. That also keeps multi-slotting free — an alg that fills two slots satisfies
-this level and leaves the next a zero-move skip, with no mechanism required beyond the data.
+this level and leaves the next a zero-move skip, with no mechanism required beyond the data. A pair
+already in is the same skip.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:143](../packages/steps/src/f2l-order.ts#L143)</sub>
+[packages/steps/src/f2l-order.ts:131](../packages/steps/src/f2l-order.ts#L131)</sub>
 
 #### `insertSequenceStrategy`
 
@@ -2471,38 +2445,23 @@ function insertSequenceStrategy(
 A strategy that inserts `order`'s pairs in that order, and nothing else.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:182](../packages/steps/src/f2l-order.ts#L182)</sub>
+[packages/steps/src/f2l-order.ts:166](../packages/steps/src/f2l-order.ts#L166)</sub>
 
-#### `insertSetupPhase`
+#### `lastSlotReachable`
 
 ```ts
-function insertSetupPhase(
-  id: string,
-  goal: (s: CubeState) => boolean,
-  cases: CaseLookup,
-  auf?: MoveFamily[],
-  maxDepth?: number,
-): SearchPhase;
+function lastSlotReachable(s: CubeState): boolean;
 ```
 
-The short-setup search phase shared by every insert that has a fallback: pull a stuck pair out with
-a trigger, then let an ordinary case read off what it became.
+Whether a last-slot alg can take over from here: the cube held upright, at most one slot open, and
+that slot physically no further than a single `y` from the front-right. No slot open counts — see
+`zblsStep`.
 
-Three moves, outer faces only. Searching for the whole insertion instead is a 6-face search to depth
-12 that does not terminate — the first shape of this fallback, and a dead end worth recording.
-`runPhase` reaches the goal check on the start state before expanding anything, so this costs one
-goal evaluation and no moves whenever an insert already works.
+Upright, because a few inserts end with the cube tipped over, where no `y` brings a slot to the
+front. One of 120 solves with lookahead off stopped there before this asked.
 
-`useAStar` with no heuristic — i.e. uniform-cost search — rather than the IDA* default, and the
-reason is the _goal_, not the state space. This goal is expensive (it runs a whole trial insert per
-state), and IDA* re-expands its entire tree once per cost threshold; with real-valued MCC costs
-there are many thresholds between zero and three moves, so the same states get their goal
-re-evaluated over and over. A* visits each once. Both are cost-optimal, so this changes only the
-clock. Measured over the 240 setups a 60-scramble CFOP run actually reaches: **88x fewer nodes**,
-4.8x less time in the setups themselves, 2.2x faster whole solves (1732 -> 775 ms), and **zero**
-cost disagreements — F2L cost and move count identical on all 60.
-
-<sub>@moishy/steps · [packages/steps/src/f2l.ts:257](../packages/steps/src/f2l.ts#L257)</sub>
+<sub>@moishy/steps ·
+[packages/steps/src/last-slot.ts:259](../packages/steps/src/last-slot.ts#L259)</sub>
 
 #### `lastSlotSignature`
 
@@ -2527,7 +2486,7 @@ whether it runs before or after the alignment rotation. The alignment's job is t
 rotation for execution, not to make recognition work.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:104](../packages/steps/src/last-slot.ts#L104)</sub>
+[packages/steps/src/last-slot.ts:109](../packages/steps/src/last-slot.ts#L109)</sub>
 
 #### `llOriented`
 
@@ -2538,7 +2497,7 @@ function llOriented(s: CubeState): boolean;
 The whole last layer oriented — OLL's goal.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:50](../packages/steps/src/last-layer.ts#L50)</sub>
+[packages/steps/src/last-layer.ts:51](../packages/steps/src/last-layer.ts#L51)</sub>
 
 #### `ocllLookup`
 
@@ -2549,7 +2508,7 @@ function ocllLookup(oll: AlgSet): CaseLookup;
 OCLL — the seven all-edges-oriented OLL cases, reused rather than re-authored.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:95](../packages/steps/src/last-layer.ts#L95)</sub>
+[packages/steps/src/last-layer.ts:96](../packages/steps/src/last-layer.ts#L96)</sub>
 
 #### `ocllPllStrategy`
 
@@ -2561,7 +2520,7 @@ OCLL + PLL as one strategy — the two-look last layer for someone who does not 
 Lookahead across `ocll -> pll` picks the OCLL variant that sets up the cheaper PLL.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:185](../packages/steps/src/last-layer.ts#L185)</sub>
+[packages/steps/src/last-layer.ts:191](../packages/steps/src/last-layer.ts#L191)</sub>
 
 #### `ollLookup`
 
@@ -2572,7 +2531,7 @@ function ollLookup(oll: AlgSet): CaseLookup;
 Full OLL, keyed on last-layer orientation.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:74](../packages/steps/src/last-layer.ts#L74)</sub>
+[packages/steps/src/last-layer.ts:75](../packages/steps/src/last-layer.ts#L75)</sub>
 
 #### `ollPllStrategy`
 
@@ -2583,7 +2542,7 @@ function ollPllStrategy(oll: AlgSet, pll: AlgSet, id?: string): Strategy;
 OLL + PLL as one strategy — for a method wanting both in a single unit.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:246](../packages/steps/src/last-layer.ts#L246)</sub>
+[packages/steps/src/last-layer.ts:252](../packages/steps/src/last-layer.ts#L252)</sub>
 
 #### `ollStep`
 
@@ -2594,7 +2553,7 @@ function ollStep(oll: AlgSet, opts?: { id?: string; label?: string }): Step;
 Full OLL as a step: orient the last layer in one alg.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:155](../packages/steps/src/last-layer.ts#L155)</sub>
+[packages/steps/src/last-layer.ts:156](../packages/steps/src/last-layer.ts#L156)</sub>
 
 #### `openSlots`
 
@@ -2615,7 +2574,18 @@ function pllLookup(pll: AlgSet): CaseLookup;
 PLL, keyed on the set's own signature. Terminal, so both-AUF.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:79](../packages/steps/src/last-layer.ts#L79)</sub>
+[packages/steps/src/last-layer.ts:80](../packages/steps/src/last-layer.ts#L80)</sub>
+
+#### `pllPhase`
+
+```ts
+function pllPhase(pll: AlgSet, id?: string): AlgorithmicPhase;
+```
+
+The PLL phase: permute the last layer, finishing the solve.
+
+<sub>@moishy/steps ·
+[packages/steps/src/last-layer.ts:169](../packages/steps/src/last-layer.ts#L169)</sub>
 
 #### `pllStep`
 
@@ -2626,7 +2596,7 @@ function pllStep(pll: AlgSet, opts?: { id?: string; label?: string }): Step;
 PLL as a step: permute the last layer, finishing the solve.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:168](../packages/steps/src/last-layer.ts#L168)</sub>
+[packages/steps/src/last-layer.ts:174](../packages/steps/src/last-layer.ts#L174)</sub>
 
 #### `rouxFbDfdb`
 
@@ -2671,7 +2641,7 @@ common here, since mirrored algs cost exactly the same. Pass slots in `F2L_OFFER
 equal-cost orders resolve back-slots-first, which is the same preference the greedy path expresses.
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:210](../packages/steps/src/f2l-order.ts#L210)</sub>
+[packages/steps/src/f2l-order.ts:188](../packages/steps/src/f2l-order.ts#L188)</sub>
 
 #### `slotSignature`
 
@@ -2733,7 +2703,7 @@ reaches the last layer with the edges unoriented. A skip of either look is free:
 already holds costs no moves.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:210](../packages/steps/src/last-layer.ts#L210)</sub>
+[packages/steps/src/last-layer.ts:216](../packages/steps/src/last-layer.ts#L216)</sub>
 
 #### `variantSlot`
 
@@ -2751,7 +2721,7 @@ The slot and case id a chosen variant came from (see `anySlotLookup`).
 function wvSvExtra(
   wv: AlgSet,
   sv: AlgSet,
-  opts?: { id?: string; region?: [string, string] },
+  opts?: { id?: string; region?: [string, string]; pll?: AlgSet },
 ): Extra;
 ```
 
@@ -2772,8 +2742,11 @@ is already right and drops the extra when a `y2` would be needed.
 Unlike ZBLS its payoff lands _inside_ OLL rather than merely reshaping it: the last layer comes out
 fully oriented, so the region covers the OLL step outright.
 
+A method with no PLL step of its own to land on — one whose last layer is a single ZBLL step —
+passes `pll`, and the splice finishes the solve: `region: ["zbls", "zbll"]`.
+
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:283](../packages/steps/src/last-slot.ts#L283)</sub>
+[packages/steps/src/last-slot.ts:373](../packages/steps/src/last-slot.ts#L373)</sub>
 
 #### `wvSvSignature`
 
@@ -2795,7 +2768,7 @@ only when the FR pair itself was the last one in: with FL or BR last, 0 of the 2
 solved, even after the alignment `y`.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:255](../packages/steps/src/last-slot.ts#L255)</sub>
+[packages/steps/src/last-slot.ts:342](../packages/steps/src/last-slot.ts#L342)</sub>
 
 #### `xcrossSearch`
 
@@ -2831,7 +2804,7 @@ trade that only shows up when both halves are wired. Falls through to PLL for th
 corners-already-solved states the 472-case set omits.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-layer.ts:266](../packages/steps/src/last-layer.ts#L266)</sub>
+[packages/steps/src/last-layer.ts:272](../packages/steps/src/last-layer.ts#L272)</sub>
 
 #### `zblsPhase`
 
@@ -2842,7 +2815,7 @@ function zblsPhase(set: AlgSet, id?: string): AlgorithmicPhase;
 The ZBLS phase itself: last slot in, every edge oriented.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:160](../packages/steps/src/last-slot.ts#L160)</sub>
+[packages/steps/src/last-slot.ts:165](../packages/steps/src/last-slot.ts#L165)</sub>
 
 #### `zblsReplacement`
 
@@ -2879,11 +2852,6 @@ insert's own alg contained a net `y`, leaving the open slot correct but no longe
 front-right (measured: 32 of 166 completed orders hand over a drifted frame). Nothing strips or
 rewrites a rotation.
 
-Each order carries the same short setup fallback the plain F2L step does, and it is not optional
-here: fixing which three pairs go in means a state some slot could have handled may have nothing
-left for the slots this order allows. Without it the three-insert route failed on 39 of 60 crosses,
-while recognition, once reached, was already 100%.
-
 `compete` rather than `force`: ZBLS costs more moves than a plain insert and pays for itself only in
 the last layer, so whether it is worth it is a genuine cost question — and the runner judges a
 compete unit on the _whole_ solve, which is exactly that comparison. Opt-in and off by default like
@@ -2894,6 +2862,21 @@ open is decided by the three inserts, not by the last one.
 
 <sub>@moishy/steps ·
 [packages/steps/src/last-slot.ts:210](../packages/steps/src/last-slot.ts#L210)</sub>
+
+#### `zblsStep`
+
+```ts
+function zblsStep(zbls: AlgSet, eoll: AlgSet, opts?: { id?: string; label?: string }): Step;
+```
+
+ZBLS as a core Step: the last slot in and every edge oriented, after `f2lThreePairStep`.
+
+Two strategies, of which exactly one applies. `zbls` aligns the open slot and inserts the pair.
+`eoll` is for the fourth pair having gone in by itself: there is no slot to insert into and so no
+ZBLS case, and the edges are oriented with one of EOLL's three algs.
+
+<sub>@moishy/steps ·
+[packages/steps/src/last-slot.ts:301](../packages/steps/src/last-slot.ts#L301)</sub>
 
 ### Constants
 
@@ -3171,12 +3154,12 @@ Roux's first block, the left 1x2x3: corners DLF, DBL, edges DL, FL, BL (no DF/DB
 #### `VERSION`
 
 ```ts
-const VERSION: "1.0.0";
+const VERSION: "2.0.0";
 ```
 
 This package's version; kept equal to `deno.json` by a test.
 
-<sub>@moishy/steps · [packages/steps/mod.ts:31](../packages/steps/mod.ts#L31)</sub>
+<sub>@moishy/steps · [packages/steps/mod.ts:32](../packages/steps/mod.ts#L32)</sub>
 
 #### `XCROSS_MOVES`
 
@@ -3218,14 +3201,13 @@ interface InsertSequenceOptions
 How an insert sequence is built.
 
 - `auf`
-- `setupAuf`
-- `setupDepth`
 - `idPrefix`
 - `branchVariants`
 - `strategyPrefix`
+- `endCondition`
 
 <sub>@moishy/steps ·
-[packages/steps/src/f2l-order.ts:62](../packages/steps/src/f2l-order.ts#L62)</sub>
+[packages/steps/src/f2l-order.ts:70](../packages/steps/src/f2l-order.ts#L70)</sub>
 
 ### Types
 
@@ -3241,7 +3223,7 @@ The four F2L slots, named by their home position in the fixed frame.
 
 ## `@moishy/apb`
 
-Version 1.0.0.
+Version 1.0.1.
 
 ### Constants
 
@@ -3319,7 +3301,7 @@ Last slot (LXS): DFR corner + FR edge + DR edge.
 #### `VERSION`
 
 ```ts
-const VERSION: "1.0.0";
+const VERSION: "1.0.1";
 ```
 
 This package's version; kept equal to `deno.json` by a test.
@@ -3328,7 +3310,7 @@ This package's version; kept equal to `deno.json` by a test.
 
 ## `@moishy/cfop`
 
-Version 1.0.0.
+Version 2.0.0.
 
 ### Constants
 
@@ -3340,7 +3322,7 @@ const cfop: Method;
 
 The CFOP method, ready to `.solve()`.
 
-<sub>@moishy/cfop · [packages/cfop/mod.ts:34](../packages/cfop/mod.ts#L34)</sub>
+<sub>@moishy/cfop · [packages/cfop/mod.ts:32](../packages/cfop/mod.ts#L32)</sub>
 
 #### `cfopDefinition`
 
@@ -3354,7 +3336,23 @@ Lookahead defaults to depth 1 across every adjacent pair of core steps. Across `
 the order race minimises F2L plus the OLL it leaves, and will knowingly take a dearer F2L for a
 cheaper OLL.
 
-<sub>@moishy/cfop · [packages/cfop/src/cfop.ts:331](../packages/cfop/src/cfop.ts#L331)</sub>
+<sub>@moishy/cfop · [packages/cfop/src/cfop.ts:306](../packages/cfop/src/cfop.ts#L306)</sub>
+
+#### `VERSION`
+
+```ts
+const VERSION: "2.0.0";
+```
+
+This package's version; kept equal to `deno.json` by a test.
+
+<sub>@moishy/cfop · [packages/cfop/mod.ts:27](../packages/cfop/mod.ts#L27)</sub>
+
+## `@moishy/zb`
+
+Version 1.0.0.
+
+### Constants
 
 #### `VERSION`
 
@@ -3364,4 +3362,28 @@ const VERSION: "1.0.0";
 
 This package's version; kept equal to `deno.json` by a test.
 
-<sub>@moishy/cfop · [packages/cfop/mod.ts:29](../packages/cfop/mod.ts#L29)</sub>
+<sub>@moishy/zb · [packages/zb/mod.ts:26](../packages/zb/mod.ts#L26)</sub>
+
+#### `zb`
+
+```ts
+const zb: Method;
+```
+
+The ZB method, ready to `.solve()`.
+
+<sub>@moishy/zb · [packages/zb/mod.ts:31](../packages/zb/mod.ts#L31)</sub>
+
+#### `zbDefinition`
+
+```ts
+const zbDefinition: MethodDefinition;
+```
+
+The ZB method: cross, three F2L pairs, ZBLS, ZBLL.
+
+Lookahead defaults to depth 1, as in every method here, so each step weighs the one after it. How
+far ahead to look is the caller's choice, and it matters more in ZB than in CFOP; see the README for
+what each depth, and none, measures at.
+
+<sub>@moishy/zb · [packages/zb/src/zb.ts:141](../packages/zb/src/zb.ts#L141)</sub>

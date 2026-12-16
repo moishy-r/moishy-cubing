@@ -5,7 +5,8 @@ Conventions and traps that aren't obvious from the code. For what the project _i
 
 ## Packages and What Belongs Where
 
-Dependency order is **`cubing-core` → `algsets` → `steps` → `apb`**; nothing may point back up.
+Dependency order is **`cubing-core` → `algsets` → `steps` → `apb`, `cfop`, `zb`**; nothing may point
+back up.
 
 - **`@moishy/cubing-core`** — cube state, notation, MCC cost models, the search engines, the
   Step/Strategy/Phase runner, plus the generic geometry every method needs: piece regions, goal
@@ -20,7 +21,8 @@ Dependency order is **`cubing-core` → `algsets` → `steps` → `apb`**; nothi
   solving side. Note `CROSS` is the four D-layer edges; APB's 2x2x3 uses the three-edge `CROSS3`.
   Depends on algsets for the `AlgSet` type and its lookup adapters: every alg-solved step takes its
   case data as an argument, so steps itself imports no set.
-- **`@moishy/apb`** — the APB method. Pure configuration on top of the other three.
+- **`@moishy/apb`**, **`@moishy/cfop`**, **`@moishy/zb`** — the methods. Pure configuration on top
+  of the other three, and independent of each other.
 
 Before writing a search in a method package, check whether `steps` already has it — a first block, a
 2x2x2, a cross are the same search whoever is calling them. A method package should be _wiring_:
@@ -131,8 +133,14 @@ the range's floor before suspecting the age guard.
 not. `peekCost` returns the **minimum** achievable cost over the next few steps, which the greedy
 walk that follows then routinely fails to achieve — its candidate pool is re-derived, re-capped at
 `BRANCH_CAP = 12` and re-chosen under a different window — so the adjustment misleads. Measured on
-F2L: depth 2 costs ~13x depth 1 for a slightly _worse_ result, depth 3 does not finish. Depth stays
-at 1.
+F2L: depth 2 costs ~13x depth 1 for a slightly _worse_ result, depth 3 does not finish. So every
+method's default stays at 1.
+
+That was CFOP's F2L, not a law. In ZB, where three pairs, ZBLS and ZBLL each come from one lookup,
+depths 2 and 3 cost little and keep helping (120 scrambles: 44.5 → 43.0 → 41.0 moves). The default
+is 1 there too, by decision: depth is the caller's to set, **including 0**. So a step must never
+rely on lookahead to avoid a dead end; put the requirement in its own goal, as `f2lThreePairStep`
+does with `lastSlotReachable`, and test at depth 0.
 
 When something genuinely has to be searched rather than estimated, make it a **Strategy** (or a
 Replacement offering one strategy per alternative) so the runner's ordinary race compares real
@@ -161,8 +169,14 @@ a greedy any-order strategy, no estimate anywhere. Three things shape any such f
 
 A cost-optimal search whose **goal is expensive** wants `useAStar: true`, not the IDA\* default.
 IDA\* re-expands its whole tree per cost threshold, and with real-valued MCC costs there are many
-thresholds, so the same states get their goal re-evaluated over and over. The F2L setup fallback
-went 88x fewer nodes with byte-identical results.
+thresholds, so the same states get their goal re-evaluated over and over. One such search (F2L's
+setup fallback, since removed) went 88x fewer nodes with byte-identical results.
+
+**F2L has no search, and should not get one back.** `f2l` + `advanced-f2l` + `generated-f2l` hold an
+alg for all 384 placements of a pair in every slot (`f2l_test.ts` proves it), so an insert that
+finds nothing is a data or goal bug, not a state needing a setup. The old setup search hid exactly
+that: it never recognized a pair that was already in, so it ran to exhaustion, and CFOP's X-cross
+took 11 s a solve instead of 0.25.
 
 ## Wall-Clock Budgets Make Tests Machine-Dependent
 

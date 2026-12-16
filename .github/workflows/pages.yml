@@ -13,8 +13,8 @@ name: Deploy site
 #
 # Building here removes the failure mode instead of policing it: the deployed
 # bundle is compiled from whatever is on `main` at deploy time, so it cannot
-# disagree with the source. Both `docs/apb-demo/apb.bundle.js` and
-# `docs/cfop-demo/cfop.bundle.js` are gitignored.
+# disagree with the source. All of them
+# (`docs/<method>-demo/<method>.bundle.js`) are gitignored.
 
 on:
   push:
@@ -50,9 +50,9 @@ jobs:
       - name: Fail if a demo bundle is missing or implausibly small
         run: |
           set -euo pipefail
-          # Real bundles are ~440KB (apb) and ~320KB (cfop). Anything tiny means the
+          # Real bundles are ~400-480KB. Anything tiny means the
           # build silently produced a stub, which would deploy a broken page.
-          for f in docs/apb-demo/apb.bundle.js docs/cfop-demo/cfop.bundle.js; do
+          for f in docs/apb-demo/apb.bundle.js docs/cfop-demo/cfop.bundle.js docs/zb-demo/zb.bundle.js; do
             test -f "$f" || { echo "::error::$f was not produced"; exit 1; }
             size=$(wc -c < "$f")
             echo "$f: $size bytes"

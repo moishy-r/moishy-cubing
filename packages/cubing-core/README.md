@@ -61,7 +61,8 @@ Any object with `cost(move, context)` works, so you can model your own hands.
 Some costs only make sense for a whole sequence. `createAlgSpeedCostModel()` prices every finished
 segment with `algSpeed` — a port of trangium's BatchSolver finger simulation, plus a 1.0 premium per
 `u` turn — through the model's optional `sequenceCost`; searches still expand on per-move MCC and
-have their results re-priced. Both shipped methods (`@moishy/apb`, `@moishy/cfop`) recommend it.
+have their results re-priced. All shipped methods (`@moishy/apb`, `@moishy/cfop`, `@moishy/zb`)
+recommend it.
 
 ````ts
 import { algSpeed, createAlgSpeedCostModel } from "@moishy/cubing-core";

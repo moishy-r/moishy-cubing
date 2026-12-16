@@ -261,28 +261,6 @@ export interface Step {
   /** Human-facing display label (e.g. `"2x2x3"`). */
   label?: string;
   strategies: Strategy[];
-  /**
-   * Other ways to solve this same Step, one of which a solve may pick with
-   * `StepOptions.variant` in place of {@link strategies}. The step's region, goal and
-   * position in the method are unchanged; only the strategies differ.
-   *
-   * For what the solver is allowed to know rather than how it searches: CFOP's F2L
-   * offers a basic variant that knows only the classic 41 cases. A variant is a
-   * setting, not a route the cost race weighs — racing the basic variant against the
-   * full one would always pick the full one.
-   */
-  variants?: StepVariant[];
-  /** Display label for the default variant (the step's own strategies), e.g. `"Full"`. */
-  defaultVariantLabel?: string;
-}
-
-/** A named alternative set of strategies for a Step. See {@link Step.variants}. */
-export interface StepVariant {
-  /** Identifier-safe key, used as `StepOptions.variant`. */
-  id: string;
-  /** Human-facing display label. */
-  label?: string;
-  strategies: Strategy[];
 }
 
 /** Solve-time context threaded through phases by the pipeline runner. */

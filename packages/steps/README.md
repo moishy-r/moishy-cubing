@@ -29,12 +29,13 @@ import {
 import { dfdb } from "@moishy/algsets/dfdb";
 import { f2lBySlot } from "@moishy/algsets/f2l";
 import { advancedF2lBySlot } from "@moishy/algsets/advanced-f2l";
+import { generatedF2lBySlot } from "@moishy/algsets/generated-f2l";
 
 // CFOP's cross: the four D-layer cross edges, pruning-guided A*.
 const cross = blockSearch("cross", CROSS, { maxDepth: 8 });
 
 // ...and its F2L, raced over every pair order.
-const sets = [f2lBySlot, advancedF2lBySlot];
+const sets = [f2lBySlot, advancedF2lBySlot, generatedF2lBySlot];
 const f2l = f2lOrderedStep(f2lSlotLookups(sets), f2lLookup(sets)); // one Step, 24 pair orders
 
 // Roux's first block, on its own.
@@ -75,15 +76,18 @@ its inserts find the placed pairs and skip them.
 
 **F2L** — `f2lOrderedStep` is the whole of F2L as one Step, racing 24 strategies (one per pair
 _order_, every one fully executed and compared on real cost) plus a greedy any-order strategy as a
-safety net. Worth about a tenth of F2L over deciding a pair at a time. The pieces it is built from —
-`insertOrderStrategies`, `greedyInsertStrategy`, `f2lLookup`, `insertSetupPhase` — are exported for
-a method that wants the search in another shape; note a Step and a Replacement want opposite
-`branchVariants` settings, since a Step gets lookahead into the next one and a Replacement does not
-(see `InsertSequenceOptions.branchVariants`).
+safety net. Each pair is one alg and there is no search behind it, so pass sets that cover every
+case: `f2l`, `advanced-f2l` and `generated-f2l` together do. Worth about a tenth of F2L over
+deciding a pair at a time. The pieces it is built from — `insertOrderStrategies`,
+`greedyInsertStrategy`, `f2lLookup` — are exported for a method that wants the search in another
+shape; note a Step and a Replacement want opposite `branchVariants` settings, since a Step gets
+lookahead into the next one and a Replacement does not (see `InsertSequenceOptions.branchVariants`).
 
 **Last-slot and mid-insert variants** — `zblsReplacement` (three pairs in a searched order, then an
 alg that inserts the fourth and orients the last-layer edges) and `wvSvExtra` (Winter/Summer
-Variation, spliced part-way through the last insert).
+Variation, spliced part-way through the last insert). For a method where ZBLS is a step rather than
+an option, `f2lThreePairStep` and `zblsStep` are the same route cut in two: the first guarantees the
+slot it leaves open is one ZBLS can reach, so the pair works with lookahead on or off.
 
 **Last layer** — `ollStep`, `pllStep`, and the multi-look strategies: `twoLookOllStrategy` (EOLL
 then OCLL, for a method that reaches the last layer with edges unoriented), `ocllPllStrategy` and

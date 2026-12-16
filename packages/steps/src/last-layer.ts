@@ -19,6 +19,7 @@
 
 import { type AlgSet, aufInvariantLookup } from "@moishy/algsets";
 import {
+  type AlgorithmicPhase,
   applyMoves,
   type CaseLookup,
   cornerSignature,
@@ -165,6 +166,11 @@ export function ollStep(oll: AlgSet, opts: { id?: string; label?: string } = {})
   };
 }
 
+/** The PLL phase: permute the last layer, finishing the solve. */
+export function pllPhase(pll: AlgSet, id = "pll"): AlgorithmicPhase {
+  return { kind: "algorithmic", id, goal: isSolved, cases: pllLookup(pll), auf: ["U"] };
+}
+
 /** PLL as a step: permute the last layer, finishing the solve. */
 export function pllStep(pll: AlgSet, opts: { id?: string; label?: string } = {}): Step {
   const id = opts.id ?? "pll";
@@ -173,7 +179,7 @@ export function pllStep(pll: AlgSet, opts: { id?: string; label?: string } = {})
     label: opts.label ?? "PLL",
     strategies: [{
       id,
-      phases: [{ kind: "algorithmic", id, goal: isSolved, cases: pllLookup(pll), auf: ["U"] }],
+      phases: [pllPhase(pll, id)],
     }],
   };
 }
@@ -195,7 +201,7 @@ export function ocllPllStrategy(oll: AlgSet, pll: AlgSet, id = "ocllPll"): Strat
         cases: ocllLookup(oll),
         auf: ["U"],
       },
-      { kind: "algorithmic", id: "pll", goal: isSolved, cases: pllLookup(pll), auf: ["U"] },
+      pllPhase(pll),
     ],
   };
 }
@@ -250,7 +256,7 @@ export function ollPllStrategy(oll: AlgSet, pll: AlgSet, id = "ollPll"): Strateg
     label: "OLL + PLL",
     phases: [
       { kind: "algorithmic", id: "oll", goal: llOriented, cases: ollLookup(oll), auf: ["U"] },
-      { kind: "algorithmic", id: "pll", goal: isSolved, cases: pllLookup(pll), auf: ["U"] },
+      pllPhase(pll),
     ],
   };
 }

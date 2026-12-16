@@ -40,10 +40,15 @@ import {
   regionSolvedAndEO,
   type Replacement,
   solvedCube,
+  type Step,
   type Strategy,
 } from "@moishy/cubing-core";
-import { llOriented } from "./last-layer.ts";
-import { insertOrderStrategies } from "./f2l-order.ts";
+import { eollLookup, llOriented, pllPhase } from "./last-layer.ts";
+import {
+  greedyInsertStrategy,
+  insertOrderStrategies,
+  type InsertSequenceOptions,
+} from "./f2l-order.ts";
 import { F2L, F2L_OFFER_ORDER, F2L_SLOT, type F2lSlot, openSlots, slotAt } from "./f2l.ts";
 
 // Each y-power paired with its inverse, as states. Conjugating by one of these turns the
@@ -195,11 +200,6 @@ function zblsPhase(set: AlgSet, id = "zbls"): AlgorithmicPhase {
  * physically at front-right (measured: 32 of 166 completed orders hand over a drifted frame).
  * Nothing strips or rewrites a rotation.
  *
- * Each order carries the same short setup fallback the plain F2L step does, and it is not
- * optional here: fixing which three pairs go in means a state some slot could have handled
- * may have nothing left for the slots this order allows. Without it the three-insert route
- * failed on 39 of 60 crosses, while recognition, once reached, was already 100%.
- *
  * `compete` rather than `force`: ZBLS costs more moves than a plain insert and pays for
  * itself only in the last layer, so whether it is worth it is a genuine cost question —
  * and the runner judges a compete unit on the *whole* solve, which is exactly that
@@ -236,6 +236,93 @@ export function zblsReplacement(
 
 /** Exported for a method that wants to assemble its own last-slot strategy. */
 export { zblsPhase };
+
+// --- ZBLS as a core step -------------------------------------------------------
+//
+// The same route as `zblsReplacement`, cut in two: a method built on ZBLS has "three pairs"
+// and "ZBLS" as steps of its own, each with its own settings and its own place in the
+// lookahead scope.
+//
+// What the cut must not lose is the guarantee that the second step can always run. Inside one
+// strategy, an order that leaves the open slot a `y2` away fails its alignment and drops out
+// of the race. Across a step boundary it would already have been committed. Lookahead steers
+// around that dead end, but lookahead is the caller's to turn off, so the first step carries
+// the condition in its own goal instead.
+
+/**
+ * Whether a last-slot alg can take over from here: the cube held upright, at most one slot
+ * open, and that slot physically no further than a single `y` from the front-right. No slot
+ * open counts — see {@link zblsStep}.
+ *
+ * Upright, because a few inserts end with the cube tipped over, where no `y` brings a slot
+ * to the front. One of 120 solves with lookahead off stopped there before this asked.
+ */
+export function lastSlotReachable(s: CubeState): boolean {
+  if (s.cn[0] !== 0) return false;
+  const open = openSlots(s);
+  return open.length === 0 || (open.length === 1 && slotAt(s, open[0]) !== "bl");
+}
+
+/**
+ * The cross's three-pair continuation ("F2L-1") as a core Step, for a method whose next step
+ * is a last-slot set: every order of every three pairs, plus a greedy any-order walk, each
+ * required to leave a slot {@link lastSlotReachable}.
+ *
+ * All 24 orders stay in, including those that leave the BL pair: an insert containing a `y`
+ * can leave it held somewhere reachable.
+ */
+export function f2lThreePairStep(
+  cases: Readonly<Record<F2lSlot, CaseLookup>>,
+  greedyCases: CaseLookup,
+  opts: InsertSequenceOptions & { id?: string; label?: string } = {},
+): Step {
+  return {
+    id: opts.id ?? "f2l",
+    label: opts.label ?? "F2L-1 (three pairs)",
+    strategies: [
+      ...insertOrderStrategies(cases, {
+        branchVariants: false,
+        endCondition: lastSlotReachable,
+        ...opts,
+        take: 3,
+      }),
+      greedyInsertStrategy(greedyCases, "greedy", { pairs: 3, endCondition: lastSlotReachable }),
+    ],
+  };
+}
+
+/**
+ * ZBLS as a core Step: the last slot in and every edge oriented, after
+ * {@link f2lThreePairStep}.
+ *
+ * Two strategies, of which exactly one applies. `zbls` aligns the open slot and inserts the
+ * pair. `eoll` is for the fourth pair having gone in by itself: there is no slot to insert
+ * into and so no ZBLS case, and the edges are oriented with one of EOLL's three algs.
+ */
+export function zblsStep(
+  zbls: AlgSet,
+  eoll: AlgSet,
+  opts: { id?: string; label?: string } = {},
+): Step {
+  return {
+    id: opts.id ?? "zbls",
+    label: opts.label ?? "ZBLS",
+    strategies: [
+      { id: "zbls", label: "ZBLS", phases: [alignOpenSlotToFront(), zblsPhase(zbls)] },
+      {
+        id: "eoll",
+        label: "EOLL (last pair already in)",
+        phases: [{
+          kind: "algorithmic",
+          id: "eoll",
+          goal: regionSolvedAndEO(F2L),
+          cases: eollLookup(eoll),
+          auf: ["U"],
+        }],
+      },
+    ],
+  };
+}
 
 // --- Winter / Summer Variation ------------------------------------------------
 
@@ -280,11 +367,14 @@ export function wvSvSignature(): (s: CubeState) => string {
  *
  * Unlike ZBLS its payoff lands *inside* OLL rather than merely reshaping it: the last
  * layer comes out fully oriented, so the region covers the OLL step outright.
+ *
+ * A method with no PLL step of its own to land on — one whose last layer is a single ZBLL
+ * step — passes `pll`, and the splice finishes the solve: `region: ["zbls", "zbll"]`.
  */
 export function wvSvExtra(
   wv: AlgSet,
   sv: AlgSet,
-  opts: { id?: string; region?: [string, string] } = {},
+  opts: { id?: string; region?: [string, string]; pll?: AlgSet } = {},
 ): Extra {
   const sig = wvSvSignature();
   return {
@@ -313,6 +403,7 @@ export function wvSvExtra(
           ),
           auf: ["U"],
         },
+        ...(opts.pll ? [pllPhase(opts.pll)] : []),
       ],
     }],
   };

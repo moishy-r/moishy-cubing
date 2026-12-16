@@ -1,11 +1,54 @@
 # Changelog
 
-All five packages version independently but are released together when a change spans them, so this
-is one file. Each entry lists the versions it shipped as.
+The packages version independently but are released together when a change spans them, so this is
+one file. Each entry lists the versions it shipped as.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are
 [semver](https://semver.org/). From 1.0 a **major** bump is the breaking one; on the `0.x` lines
 below, a minor bump was.
+
+## Unreleased — `cubing-core@2.0.0` · `algsets@1.0.1` · `steps@2.0.0` · `apb@1.0.1` · `cfop@2.0.0` · `zb@1.0.0`
+
+### Removed (breaking)
+
+- **F2L setups.** `f2l`, `advanced-f2l` and `generated-f2l` together have an alg for all 384
+  placements of a pair in each of the four slots, proved by a new test, so the setup search before
+  each insert was never needed. CFOP's F2L segment now has four phases, one per pair, where it had
+  eight. Gone from `@moishy/steps`: `insertSetupPhase`, `insertReachable`, and `setupAuf` /
+  `setupDepth` on `InsertSequenceOptions`. A step given sets with gaps now fails on a pair they miss
+  instead of searching. `replacements.zbls` in CFOP loses its setups the same way.
+- **Step variants and basic F2L.** `Step.variants`, `Step.defaultVariantLabel`, `StepVariant` and
+  `StepOptions.variant` (`@moishy/cubing-core`), and CFOP's `f2l: { variant: "basic" }`. Drop the
+  setting; there is no replacement.
+
+### Changed
+
+- **Faster F2L.** The setup search did not recognize a pair that was already in and ran to
+  exhaustion on it. 120 random scrambles on CFOP: 0.22 → 0.13 s a solve, moves 48.21 → 48.33, cost
+  62.60 → 62.56. The X-crosses gain most: ZB's goes from 7.9 to 0.22 s on the same 40 scrambles, its
+  XXcross from 29 to 4.7 s on 12.
+- `@moishy/apb` only moves to the new dependency ranges.
+
+### Added
+
+- **`@moishy/zb`, the ZB method**: cross, three F2L pairs, ZBLS, ZBLL, with a demo at `/zb-demo/`.
+  ZBLS and ZBLL are core steps, where in CFOP they are opt-ins. OCLL + PLL and COLL + EPLL replace
+  ZBLL (`force`); X-cross, XXcross and Winter/Summer Variation are opt-in too. Lookahead defaults to
+  1 and every depth solves, 0 included. 120 random scrambles, all solved, against CFOP's 48.33 moves
+  / 62.56 cost: 44.50 / 60.87. The README has each depth and option.
+- **`f2lThreePairStep`, `zblsStep`, `lastSlotReachable`** (`@moishy/steps`): the `zblsReplacement`
+  route as two core Steps. The first will not end on a slot ZBLS cannot reach; the second falls back
+  to EOLL when the fourth pair is already in.
+- `endCondition` on `InsertSequenceOptions`; `pairs` and `endCondition` for `greedyInsertStrategy`;
+  `pll` for `wvSvExtra`, so a splice can finish the solve; `pllPhase`.
+
+### Fixed
+
+- **ZBLS case f2l-34-2 had no alg** (`@moishy/algsets`). The community sheet's only alg for it
+  solves f2l-33-2, so a state needing 34-2 was recognized by nothing: CFOP's `zbls` lost the route
+  and APB's, being `force`, threw. The alg is filed under 33-2 and 34-2 has three of its own. A new
+  test in `steps` solves all 1200 last-slot states, where the old ones only checked that each listed
+  case solves itself.
 
 ## 2026-12-15 — 1.0.0: `cubing-core` · `algsets` · `steps` · `apb` · `cfop`
 

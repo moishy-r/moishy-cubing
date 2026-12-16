@@ -18,8 +18,6 @@
  * Unlike APB, this method uses rotations: its F2L data contains them and they are
  * executed as written, with the frame an alg leaves carried into the next step.
  *
- * Pre-1.0: the API is not frozen.
- *
  * @module
  */
 
@@ -27,7 +25,7 @@ import { Method } from "@moishy/cubing-core";
 import { cfopDefinition } from "./src/cfop.ts";
 
 /** This package's version; kept equal to `deno.json` by a test. */
-export const VERSION = "1.0.0";
+export const VERSION = "2.0.0";
 
 export { cfopDefinition } from "./src/cfop.ts";
 

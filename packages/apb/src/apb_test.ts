@@ -1083,7 +1083,7 @@ Deno.test("zbls: every case targets the FR slot, and is recognized and solved", 
   }
   // Both empty, and it took replacing the data to get there. The set now comes wholly
   // from the community ZBLS spreadsheet (algs by Chad Batten and Tao Yu) rather than
-  // being stitched together from several sources, and every one of its 301 cases derives
+  // being stitched together from several sources, and every one of its 302 cases derives
   // a genuine FR-slot state. The previous mixed-source set had ten cases that were
   // really FL or BR — invisible until `defineAlgSet` started accounting for an alg's own
   // rotation, because the old derivation applied a second, compensating error to exactly

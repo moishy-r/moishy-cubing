@@ -29,7 +29,7 @@ for (const seg of res.segments) {
   `brPair` → `eo` → `lxs` → `zbll`), each solved by a _strategy_ — either a search or a lookup into
   a real algorithm set. The output is a solve you could learn from, with every step labeled.
 - **Ergonomics are the objective.** Solutions are ranked by a pluggable move-cost model, not by move
-  count, so a longer smooth solution can legitimately beat a shorter awkward one. Both shipped
+  count, so a longer smooth solution can legitimately beat a shorter awkward one. All shipped
   methods rank by trangium's algSpeed finger simulation; a per-move model (MCC, two-handed and
   one-handed) drives the searches and can be used on its own.
 - **Every step races alternatives.** Multiple strategies per step, multiple algs per case, and
@@ -46,6 +46,7 @@ for (const seg of res.segments) {
 | [`@moishy/steps`](./packages/steps)<br>[jsr](https://jsr.io/@moishy/steps) · [npm](https://www.npmjs.com/package/@moishy/steps)                         | `deno add jsr:@moishy/steps`<br>`npm install @moishy/steps`             | Reusable solver steps — block-building searches (Roux FB, 2x2x2, 2x2x3, cross) ready to compose                           |
 | [`@moishy/apb`](./packages/apb)<br>[jsr](https://jsr.io/@moishy/apb) · [npm](https://www.npmjs.com/package/@moishy/apb)                                 | `deno add jsr:@moishy/apb`<br>`npm install @moishy/apb`                 | The APB method — and the reference implementation for adding your own                                                     |
 | [`@moishy/cfop`](./packages/cfop)<br>[jsr](https://jsr.io/@moishy/cfop) · [npm](https://www.npmjs.com/package/@moishy/cfop)                             | `deno add jsr:@moishy/cfop`<br>`npm install @moishy/cfop`               | The CFOP method — cross, F2L as an exhaustive pair-order search, OLL, PLL                                                 |
+| [`@moishy/zb`](./packages/zb)<br>[jsr](https://jsr.io/@moishy/zb) · [npm](https://www.npmjs.com/package/@moishy/zb)                                     | `deno add jsr:@moishy/zb`<br>`npm install @moishy/zb`                   | The ZB method — cross, three pairs, ZBLS, ZBLL                                                                            |
 
 Every package ships to both registries; the npm build is dual ESM/CJS, so `import` and `require`
 both work. To pull the JSR build on Node instead, `npx jsr add @moishy/apb` (see
@@ -58,7 +59,7 @@ both work. To pull the JSR build on Node instead, `npx jsr add @moishy/apb` (see
 - [Getting Started](./guides/getting-started.md) — install, first solve, reading a `SolveResult`
 - [Solver Settings](./guides/solver-settings.md) — color neutrality, strategy selection, lookahead,
   replacements and extras
-- [Adding a Method](./guides/adding-a-method.md) — build your own CFOP/Roux/ZZ plugin
+- [Adding a Method](./guides/adding-a-method.md) — build your own Roux/ZZ/… plugin
 
 **Internals** — design notes for people working _on_ the library, not with it:
 
@@ -90,7 +91,7 @@ deno task bundle
 Publishing is automated. Two GitHub Actions workflows:
 
 - **CI** (`.github/workflows/ci.yml`) — on every push and PR: `deno task ok`, a `deno publish` dry
-  run for all five packages, and an npm build that packs the tarballs, installs them into a clean
+  run for all six packages, and an npm build that packs the tarballs, installs them into a clean
   project and runs a real solve through both ESM and CJS.
 - **Release** (`.github/workflows/release.yml`) — publishes to JSR and npm.
 

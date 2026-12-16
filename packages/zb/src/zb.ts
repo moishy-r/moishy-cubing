@@ -1,0 +1,163 @@
+// The ZB method, wired on @moishy/cubing-core mechanisms, @moishy/steps steps and
+// @moishy/algsets data.
+//
+// Cross -> F2L-1 -> ZBLS -> ZBLL. CFOP with the last two steps changed: the fourth pair goes
+// in with an alg that also orients the last-layer edges, and that is what lets one ZBLL alg
+// solve everything left. Configuration only; every step is assembled in `@moishy/steps`.
+//
+// CFOP offers the same two algsets as opt-ins that race against OLL and PLL. Here they are the
+// method, and the multi-look last layers are what a solver opts into.
+
+import {
+  createAlgSpeedCostModel,
+  type Extra,
+  type MethodDefinition,
+  type Move,
+  parseAlg,
+  type Replacement,
+  type Step,
+} from "@moishy/cubing-core";
+import { advancedF2lBySlot } from "@moishy/algsets/advanced-f2l";
+import { collEpll as collSet } from "@moishy/algsets/coll-epll";
+import { eoll as eollSet } from "@moishy/algsets/eoll";
+import { f2lBySlot } from "@moishy/algsets/f2l";
+import { generatedF2lBySlot } from "@moishy/algsets/generated-f2l";
+import { oll as ollSet } from "@moishy/algsets/oll";
+import { pll as pllSet } from "@moishy/algsets/pll";
+import { sv as svSet } from "@moishy/algsets/sv";
+import { wv as wvSet } from "@moishy/algsets/wv";
+import { zbll as zbllSet } from "@moishy/algsets/zbll";
+import { zbls as zblsSet } from "@moishy/algsets/zbls";
+import {
+  blockSearch,
+  collEpllStrategy,
+  CROSS,
+  crossPairsStrategies,
+  f2lLookup,
+  f2lSlotLookups,
+  f2lThreePairStep,
+  ocllPllStrategy,
+  wvSvExtra,
+  zbllStrategy,
+  zblsStep,
+} from "@moishy/steps";
+
+// One cost unit for the whole solve: trangium's algSpeed. Searches expand on its per-move
+// `searchModel` (MCC) and are re-priced whole, so every segment is in the same unit.
+const SPEED = createAlgSpeedCostModel();
+
+// --- Core steps ----------------------------------------------------------------
+
+/** The four D-layer edges by search, exactly CFOP's. */
+const cross: Step = {
+  id: "cross",
+  label: "Cross",
+  strategies: [{
+    id: "cross",
+    phases: [blockSearch("cross", CROSS, { maxDepth: 8, costModel: SPEED })],
+  }],
+};
+
+// Three pairs, raced over every choice and order of them. The step guarantees the slot it
+// leaves open is at most one `y` from the front-right, where ZBLS is authored, so ZBLS always
+// has an alg — including with lookahead off, when nothing here can see ZBLS coming.
+const F2L_SETS = [f2lBySlot, advancedF2lBySlot, generatedF2lBySlot];
+const f2l = f2lThreePairStep(f2lSlotLookups(F2L_SETS), f2lLookup(F2L_SETS));
+
+const zbls = zblsStep(zblsSet, eollSet);
+
+const zbll: Step = {
+  id: "zbll",
+  label: "ZBLL",
+  strategies: [zbllStrategy(zbllSet, pllSet)],
+};
+
+// --- Replacements --------------------------------------------------------------
+//
+// The two last-layer ones are `force`: they say what the solver knows. Someone still learning
+// the 472 ZBLLs cannot use one because it happened to be cheaper. They need the edges already
+// oriented, which ZBLS guarantees, so they always apply. Enable one at a time.
+
+const ocllPll: Replacement = {
+  id: "ocllPll",
+  label: "OCLL + PLL",
+  region: ["zbll", "zbll"],
+  mode: "force",
+  strategies: [ocllPllStrategy(ollSet, pllSet)],
+};
+
+const collEpll: Replacement = {
+  id: "collEpll",
+  label: "COLL + EPLL",
+  region: ["zbll", "zbll"],
+  mode: "force",
+  strategies: [collEpllStrategy(collSet, pllSet)],
+};
+
+/**
+ * X-cross and XXcross: the cross and one or two pairs in a single search, as in CFOP. `prefer`,
+ * falling back through the smaller size to a plain cross.
+ *
+ * No XXXcross. It solves all three pairs this method's F2L step would, with nothing left to
+ * choose which slot stays open, and one that leaves the slot ZBLS cannot reach would have to
+ * be taken apart again.
+ */
+const crossPairs = (pairs: 1 | 2, id: string, label: string): Replacement => ({
+  id,
+  label,
+  region: ["cross", "cross"],
+  mode: "prefer",
+  strategies: crossPairsStrategies(pairs, { costModel: SPEED, fallback: true }),
+});
+const xcross = crossPairs(1, "xcross", "X-cross");
+const xxcross = crossPairs(2, "xxcross", "XXcross");
+
+// --- Extras --------------------------------------------------------------------
+
+/**
+ * Winter/Summer Variation: part-way through the ZBLS alg, finish the pair and orient the
+ * last-layer corners instead, leaving a PLL. It needs the edges already oriented before the
+ * insert, so it applies to a minority of solves, and races ZBLS + ZBLL when it does.
+ */
+const winterSummerVariation: Extra = wvSvExtra(wvSet, svSet, {
+  region: ["zbls", "zbll"],
+  pll: pllSet,
+});
+
+// --- Colour neutrality ----------------------------------------------------------
+
+/** Either bottom colour times the four front faces, the same default as APB and CFOP. */
+const DUAL_CN_BOTTOM: Move[][] = ["", "y", "y2", "y'", "z2", "z2 y", "z2 y2", "z2 y'"]
+  .map((a) => a ? parseAlg(a) : []);
+
+// --- The Method definition ------------------------------------------------------
+
+/**
+ * The ZB method: cross, three F2L pairs, ZBLS, ZBLL.
+ *
+ * Lookahead defaults to depth 1, as in every method here, so each step weighs the one after
+ * it. How far ahead to look is the caller's choice, and it matters more in ZB than in CFOP;
+ * see the README for what each depth, and none, measures at.
+ */
+export const zbDefinition: MethodDefinition = {
+  id: "zb",
+  label: "ZB",
+  steps: [cross, f2l, zbls, zbll],
+  replacements: [xcross, xxcross, ocllPll, collEpll],
+  extras: [winterSummerVariation],
+  recommendedSettings: {
+    moveCostModel: SPEED,
+    colorNeutrality: DUAL_CN_BOTTOM,
+    lookahead: {
+      depth: 1,
+      scope: [
+        ["cross", "f2l"],
+        ["f2l", "zbls"],
+        ["zbls", "zbll"],
+        // The two-look last layers' own phases.
+        ["ocll", "pll"],
+        ["coll", "epll"],
+      ],
+    },
+  },
+};

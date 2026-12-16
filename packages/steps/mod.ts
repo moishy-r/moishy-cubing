@@ -14,9 +14,10 @@
  * import { dfdb } from "@moishy/algsets/dfdb";
  * import { f2lBySlot } from "@moishy/algsets/f2l";
  * import { advancedF2lBySlot } from "@moishy/algsets/advanced-f2l";
+ * import { generatedF2lBySlot } from "@moishy/algsets/generated-f2l";
  *
  * const cross = blockSearch("cross", CROSS, { maxDepth: 8 }); // CFOP's cross
- * const sets = [f2lBySlot, advancedF2lBySlot];
+ * const sets = [f2lBySlot, advancedF2lBySlot, generatedF2lBySlot];
  * const f2l = f2lOrderedStep(f2lSlotLookups(sets), f2lLookup(sets)); // one Step, 24 pair orders
  * const block = block223Step(dfdb); // the whole 2x2x3 step, six strategies raced
  * ```
@@ -29,7 +30,7 @@
  */
 
 /** This package's version; kept equal to `deno.json` by a test. */
-export const VERSION = "1.0.0";
+export const VERSION = "2.0.0";
 
 export {
   BACK_222,
@@ -71,11 +72,14 @@ export {
 export {
   alignOpenSlotToFront,
   alignSlotToFront,
+  f2lThreePairStep,
+  lastSlotReachable,
   lastSlotSignature,
   wvSvExtra,
   wvSvSignature,
   zblsPhase,
   zblsReplacement,
+  zblsStep,
 } from "./src/last-slot.ts";
 
 export {
@@ -94,6 +98,7 @@ export {
   ollPllStrategy,
   ollStep,
   pllLookup,
+  pllPhase,
   pllStep,
   twoLookOllStrategy,
   zbllStrategy,
@@ -109,8 +114,6 @@ export {
   f2lLookup,
   type F2lSlot,
   f2lSlotLookups,
-  insertReachable,
-  insertSetupPhase,
   openSlots,
   slotAt,
   slotSignature,

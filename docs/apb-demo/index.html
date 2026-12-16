@@ -411,17 +411,6 @@
         ),
       );
 
-      // variant (only for steps that offer one)
-      let variant = null;
-      if (step.variants?.length) {
-        variant = el(
-          "select",
-          { class: "st-variant", "data-step": step.id },
-          el("option", { value: "" }, step.defaultVariantLabel ?? "Default"),
-        );
-        for (const v of step.variants) variant.append(el("option", { value: v.id }, v.label ?? v.id));
-      }
-
       // forceStrategy
       const force = el(
         "select",
@@ -473,9 +462,6 @@
       });
 
       unit.append(
-        variant
-          ? el("div", { class: "field inline" }, el("label", {}, "Variant"), variant)
-          : el("span"),
         el("div", { class: "field inline" }, el("label", {}, "Strategy"), force),
         step.strategies.length > 1
           ? el(
@@ -585,7 +571,6 @@
       document.querySelectorAll(".la-pair").forEach((c) => (c.checked = true));
       // Steps: auto everywhere, default-enabled strategies, phase-chaining on.
       document.querySelectorAll(".st-force").forEach((s) => (s.value = ""));
-      document.querySelectorAll(".st-variant").forEach((s) => (s.value = ""));
       document.querySelectorAll(".st-enabled").forEach((c) => {
         const step = DEF.steps.find((x) => x.id === c.dataset.step);
         const strat = step.strategies.find((x) => x.id === c.dataset.strat);
@@ -640,8 +625,6 @@
         const o = {};
         const force = document.querySelector(`.st-force[data-step="${step.id}"]`).value;
         if (force) o.forceStrategy = force;
-        const variant = document.querySelector(`.st-variant[data-step="${step.id}"]`)?.value;
-        if (variant) o.variant = variant;
         const enabled = [...document.querySelectorAll(`.st-enabled[data-step="${step.id}"]`)]
           .filter((c) => c.checked).map((c) => c.dataset.strat);
         if (enabled.length && enabled.length !== step.strategies.length) o.enabledStrategies = enabled;

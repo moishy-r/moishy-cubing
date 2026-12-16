@@ -33,7 +33,7 @@ import type {
 } from "@moishy/cubing-core";
 import { regionSolved } from "@moishy/cubing-core";
 import { CROSS } from "./blocks.ts";
-import { F2L_OFFER_ORDER, F2L_SLOT, f2lGoal, type F2lSlot, insertSetupPhase } from "./f2l.ts";
+import { F2L_OFFER_ORDER, F2L_SLOT, f2lGoal, type F2lSlot } from "./f2l.ts";
 
 /**
  * "The cross plus exactly these slots are in place": the cross solved, and each named
@@ -59,27 +59,18 @@ export function crossPlus(slots: readonly F2lSlot[]): PieceRegion {
   };
 }
 
+/** `goal`, and `end` too when there is one. */
+function withEndCondition(
+  goal: (s: CubeState) => boolean,
+  end: ((s: CubeState) => boolean) | undefined,
+): (s: CubeState) => boolean {
+  return end ? (s) => goal(s) && end(s) : goal;
+}
+
 /** How an insert sequence is built. */
 export interface InsertSequenceOptions {
   /** Alignment families each insert may use before and after its alg. Default `["U"]`. */
   auf?: MoveFamily[];
-  /**
-   * Alignment families the *setup search's* goal assumes the following insert has.
-   * Default `["U"]` — deliberately **not** `auf`.
-   *
-   * `aufOptions` is a product, so `["U", "D"]` is 16 alignments and the setup's goal, which
-   * runs a whole trial insert per state, becomes 16x16 per candidate. Multiplied by a
-   * few thousand search states that is the difference between a solve and a hang.
-   *
-   * Assuming *fewer* alignments than the insert really has is the safe direction: the setup
-   * then only stops where a U-only insert already works, and an insert with more alignments
-   * available can still do at least that. What it costs is coverage, not correctness — a
-   * tangle that only a D-using insert could resolve is not found. Assuming *more* would be
-   * the unsafe direction, aiming the search at a goal the insert cannot reach.
-   */
-  setupAuf?: MoveFamily[];
-  /** Depth of the setup fallback search, in moves. Default 3; `0` omits it entirely. */
-  setupDepth?: number;
   /** Prefix for the generated phase ids, so two sequences in one method don't collide. */
   idPrefix?: string;
   /**
@@ -117,6 +108,12 @@ export interface InsertSequenceOptions {
    * phases sets this so the winning strategy still says which route *and* which order won.
    */
   strategyPrefix?: string;
+  /**
+   * An extra condition on the state the *last* insert leaves, on top of its pairs being in.
+   * For a step that stops short of the whole F2L and must hand over something particular —
+   * `f2lThreePairStep` requires the slot it leaves open to be one ZBLS can reach.
+   */
+  endCondition?: (s: CubeState) => boolean;
 }
 
 /** A pair order as an id fragment: `["bl", "fr"]` -> `"BLFR"`. */
@@ -125,21 +122,12 @@ function orderTag(order: readonly F2lSlot[]): string {
 }
 
 /**
- * The phases that insert `order`'s pairs, in that order: for each, a short setup search
- * and then the insert itself.
- *
- * The setup is not optional padding. The case data covers a pair in the U layer or its
- * own slot and (via `advanced-f2l`) many trapped configurations, but not every way three
- * unsolved slots can hold each other's pieces — and *targeting a named slot* hits that
- * gap far more often than "advance any slot" does, because naming the slot removes the
- * three alternatives that would otherwise have rescued the step. Omitting it is why the
- * first probe of this idea completed only 4 of 24 orders on some scrambles and then lost
- * to the greedy runner on a scramble it should have beaten.
+ * The phases that insert `order`'s pairs, in that order: one alg each, nothing between.
  *
  * Each insert's goal names every slot targeted *so far*, so the sequence is monotone: the
  * last one's goal is the whole F2L. That also keeps multi-slotting free — an alg that
  * fills two slots satisfies this level and leaves the next a zero-move skip, with no
- * mechanism required beyond the data.
+ * mechanism required beyond the data. A pair already in is the same skip.
  */
 export function insertSequencePhases(
   order: readonly F2lSlot[],
@@ -147,26 +135,22 @@ export function insertSequencePhases(
   opts: InsertSequenceOptions = {},
 ): Phase[] {
   const auf = opts.auf ?? ["U"];
-  const setupAuf = opts.setupAuf ?? ["U"];
-  const setupDepth = opts.setupDepth ?? 3;
   const prefix = opts.idPrefix ?? "insert";
   const phases: Phase[] = [];
   for (let k = 0; k < order.length; k++) {
-    const goal = exactProgress(order.slice(0, k + 1));
-    const id = `${prefix}${k + 1}`;
+    const goal = withEndCondition(
+      exactProgress(order.slice(0, k + 1)),
+      k === order.length - 1 ? opts.endCondition : undefined,
+    );
     // Only the target slot's own cases. The merged all-slot lookup would offer four
     // times the algs for no gain: this level has *named* the slot it is filling, and an
     // alg is here to fill it. Multi-slotting is unaffected — an alg from this slot's set
     // that happens to fill a second slot still leaves the next level a zero-move skip.
-    const slotCases = cases[order[k]];
-    if (setupDepth > 0) {
-      phases.push(insertSetupPhase(`${id}Setup`, goal, slotCases, setupAuf, setupDepth));
-    }
     phases.push({
       kind: "algorithmic",
-      id,
+      id: `${prefix}${k + 1}`,
       goal,
-      cases: slotCases,
+      cases: cases[order[k]],
       auf,
       // See InsertSequenceOptions.branchVariants for what this buys and what it costs.
       // Set on every insert including the sequence's last: `strategyCands` ignores it on a
@@ -189,12 +173,6 @@ export function insertSequenceStrategy(
     id: `${opts.strategyPrefix ?? "order"}${orderTag(order)}`,
     label: opts.label ?? `F2L order ${order.map((s) => s.toUpperCase()).join("-")}`,
     phases: insertSequencePhases(order, cases, opts),
-    // Every setup here is a non-final search phase, so phase-chaining would pool each
-    // one within its move slack and multiply the pools level over level — 12^4 chains
-    // per order, times the orders. The pool buys nothing anyway: a setup is a trigger to
-    // make *some* insert work, and the insert that follows is a lookup, not a search
-    // whose difficulty varies with which trigger preceded it.
-    phaseChaining: false,
   };
 }
 
@@ -280,19 +258,27 @@ export function f2lOrderedStep(
 }
 
 /**
- * Insert four pairs by the count-based goals — "any slot, cheapest first" — as a single
- * strategy.
+ * Insert the pairs by the count-based goals — "any slot, cheapest first" — as a single
+ * strategy. All four by default; `pairs` stops sooner, and `endCondition` constrains what the
+ * last insert may leave (see {@link InsertSequenceOptions.endCondition}).
  *
  * This is a pair-at-a-time greedy walk, folded into one strategy so it can race the
  * fixed orders inside one Step. It is a safety net: a named order forbids un-solving a slot it
  * has already targeted, and a count goal does not, so there are states the orders cannot
  * finish and this can.
  */
-export function greedyInsertStrategy(cases: CaseLookup, idPrefix = "greedy"): Strategy {
+export function greedyInsertStrategy(
+  cases: CaseLookup,
+  idPrefix = "greedy",
+  opts: {
+    pairs?: number;
+    endCondition?: (s: CubeState) => boolean;
+  } = {},
+): Strategy {
+  const pairs = opts.pairs ?? 4;
   const phases: Phase[] = [];
-  for (let n = 1; n <= 4; n++) {
-    const goal = f2lGoal(n);
-    phases.push(insertSetupPhase(`${idPrefix}${n}Setup`, goal, cases));
+  for (let n = 1; n <= pairs; n++) {
+    const goal = withEndCondition(f2lGoal(n), n === pairs ? opts.endCondition : undefined);
     phases.push({
       kind: "algorithmic",
       id: `${idPrefix}${n}`,
@@ -302,5 +288,5 @@ export function greedyInsertStrategy(cases: CaseLookup, idPrefix = "greedy"): St
       branchVariants: true,
     });
   }
-  return { id: "greedy", label: "F2L (greedy, any order)", phases, phaseChaining: false };
+  return { id: "greedy", label: "F2L (greedy, any order)", phases };
 }

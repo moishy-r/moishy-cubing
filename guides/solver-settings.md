@@ -32,7 +32,8 @@ const res = await apb.solve(scramble, {
 
 The objective function. `MethodSettings` falls back to the built-in two-handed MCC model, but both
 shipped methods recommend `createAlgSpeedCostModel()` — trangium's algSpeed finger simulation plus
-1.0 per `u` turn — and that is what `apb.solve()` and `cfop.solve()` use unless you pass another.
+1.0 per `u` turn — and that is what `apb.solve()`, `cfop.solve()` and `zb.solve()` use unless you
+pass another.
 
 algSpeed scores a whole sequence at once, so searches can't expand on it: they run on the model's
 per-move `searchModel` (MCC by default) and their results are re-priced by algSpeed.
@@ -113,16 +114,6 @@ only `fbDfdb`:
 **`forceStrategy`** pins one, skipping racing entirely — useful for demos and for comparing
 strategies head to head.
 
-**`variant`** solves the step with one of its declared `variants` instead of its own strategies —
-for what the solver may know, not how it searches. CFOP's `f2l` offers `"basic"`: only the classic
-41 cases, anything else reached with a short setup and a basic insert. Over 40 random scrambles it
-cost 65.93 against the full set's 63.79, at 2.8 s a solve against 0.94. `enabledStrategies` and
-`forceStrategy` then pick within the variant. An id the step does not offer is a `SettingsError`.
-
-```ts
-await cfop.solve(scramble, { stepOptions: { f2l: { variant: "basic" } } });
-```
-
 **`phaseChaining`** applies to multi-phase strategies. Instead of committing the cheapest output of
 phase 1 and then solving phase 2, it keeps a pool of phase-1 candidates within `slack` of optimum
 and picks the pair with the best _combined_ cost. `slack` defaults to 2.
@@ -169,6 +160,11 @@ await apb.solve(scramble, {
 This is what makes multiple algs per case pay off: when a case has several interchangeable
 solutions, the runner tries each and keeps the one whose _successor_ is cheapest. APB recommends
 `depth: 1` scoped to its adjacent step pairs.
+
+Every method defaults to depth 1, and every depth from 0 up solves. What more depth buys depends on
+the method: in ZB each step sets up the next so directly that depths 2 and 3 keep paying (44.5 →
+43.0 → 41.0 moves), while in CFOP depth 2 was measured to cost a lot of time for nothing. Deeper
+also means planning further ahead than most people do, so judge the solves, not just the count.
 
 Scope pairs name **steps**, and a pair holds whatever covers those steps. With a replacement over
 `[cross, cross]`, `["cross", "f2l"]` makes the X-cross weigh the F2L it leaves; with a forced

@@ -12,8 +12,13 @@
 //     Advanced F2L alg that frees a trapped piece without netting a slot is rejected;
 //   * the per-slot lookups ({@link f2lSlotLookups}) and their merge ({@link f2lLookup}),
 //     whose case offers every slot's algs at once, so `runPhase`'s "try every alg, keep
-//     the cheapest that reaches the goal" is the pair race;
-//   * the short-setup fallback ({@link insertSetupPhase}) for a pair no case covers.
+//     the cheapest that reaches the goal" is the pair race.
+//
+// Every insert is one alg. There is no search to fall back on and none is needed: the `f2l`,
+// `advanced-f2l` and `generated-f2l` sets together hold an alg for every place a pair's two
+// pieces can be, in every slot, up to AUF, and it leaves every other finished pair alone
+// (proved exhaustively in ./f2l_test.ts). Pass a method's F2L all three, or a set that covers
+// as much: a pair with no case is a step with no answer.
 //
 // A slot that is already solved costs nothing: `runPhase` treats a phase whose goal is met
 // as a zero-move skip.
@@ -23,18 +28,13 @@ import {
   type AlgCase,
   type AlgVariant,
   applyMoves,
-  aufOptions,
-  axisCanonical,
   type CaseLookup,
   type CubeState,
   homingRotation,
   invert,
-  type Move,
-  type MoveFamily,
   type PieceRegion,
   pieceSignature,
   regionSolved,
-  type SearchPhase,
   solvedCube,
 } from "@moishy/cubing-core";
 import { CROSS } from "./blocks.ts";
@@ -188,89 +188,6 @@ export function variantSlot(v: AlgVariant): { slot: F2lSlot; caseId: string } | 
 export function f2lGoal(n: number): (s: CubeState) => boolean {
   const crossSolved = regionSolved(CROSS);
   return (s) => crossSolved(s) && solvedSlotCount(s) >= n;
-}
-
-// Outer faces only. An F2L insertion is an outer-move manipulation; a slice or wide
-// move would drag the cross out of place and have to be undone.
-const F2L_MOVES: MoveFamily[] = ["U", "D", "L", "R", "F", "B"];
-
-/**
- * "An insert from here will actually finish the step" — the goal a setup search aims
- * at, given the goal the insert itself has to reach.
- *
- * Merely *recognizable* is too weak: a case can match a state and still be unable to
- * net a slot, and a search aimed at recognition would happily stop at the cheapest
- * such dead end and hand the next phase something it cannot solve. So this asks the
- * real question — is there some case, some variant, some pre/post alignment that
- * reaches `goal` — by trying exactly what `runPhase` will try.
- *
- * The alignment set is built with cubing-core's {@link aufOptions} rather than a
- * hand-written list, so the two cannot drift apart in *form*. `auf` must be a subset of
- * the insert phase's own families — never a superset. A subset only under-promises: the
- * search stops where a narrower insert already works, and an insert with more alignments
- * available can still do at least that, so what it costs is coverage (and possibly a
- * dearer setup than necessary), not correctness. A superset is the unsafe direction — it
- * aims the search at a goal the insert cannot reach, so the search succeeds and the insert
- * then fails.
- */
-export function insertReachable(
-  goal: (s: CubeState) => boolean,
-  cases: CaseLookup,
-  auf: MoveFamily[] = ["U"],
-): (s: CubeState) => boolean {
-  const alignments: Move[][] = aufOptions(auf);
-  return (s) => {
-    for (const pre of alignments) {
-      const aligned = pre.length === 0 ? s : applyMoves(s, pre);
-      const hit = cases.find(aligned);
-      if (!hit) continue;
-      for (const v of hit.algs) {
-        const after = applyMoves(aligned, v.moves);
-        for (const post of alignments) {
-          if (goal(post.length === 0 ? after : applyMoves(after, post))) return true;
-        }
-      }
-    }
-    return false;
-  };
-}
-
-/**
- * The short-setup search phase shared by every insert that has a fallback: pull a
- * stuck pair out with a trigger, then let an ordinary case read off what it became.
- *
- * Three moves, outer faces only. Searching for the whole insertion instead is a
- * 6-face search to depth 12 that does not terminate — the first shape of this
- * fallback, and a dead end worth recording. `runPhase` reaches the goal check on the
- * start state before expanding anything, so this costs one goal evaluation and no
- * moves whenever an insert already works.
- *
- * `useAStar` with no heuristic — i.e. uniform-cost search — rather than the IDA* default,
- * and the reason is the *goal*, not the state space. This goal is expensive (it runs a
- * whole trial insert per state), and IDA* re-expands its entire tree once per cost
- * threshold; with real-valued MCC costs there are many thresholds between zero and three
- * moves, so the same states get their goal re-evaluated over and over. A* visits each
- * once. Both are cost-optimal, so this changes only the clock. Measured over the 240
- * setups a 60-scramble CFOP run actually reaches: **88x fewer nodes**, 4.8x less time in
- * the setups themselves, 2.2x faster whole solves (1732 -> 775 ms), and **zero** cost
- * disagreements — F2L cost and move count identical on all 60.
- */
-export function insertSetupPhase(
-  id: string,
-  goal: (s: CubeState) => boolean,
-  cases: CaseLookup,
-  auf: MoveFamily[] = ["U"],
-  maxDepth = 3,
-): SearchPhase {
-  return {
-    kind: "search",
-    id,
-    goal: insertReachable(goal, cases, auf),
-    moves: F2L_MOVES,
-    canFollow: axisCanonical,
-    maxDepth,
-    useAStar: true,
-  };
 }
 
 /**

@@ -1,0 +1,156 @@
+import { assert, assertEquals } from "@std/assert";
+import {
+  applyMoves,
+  isSolved,
+  parseAlg,
+  regionSolved,
+  regionSolvedAndEO,
+  solvedCube,
+  type SolveResult,
+  type SolverSettings,
+} from "@moishy/cubing-core";
+import { CROSS, F2L, lastSlotReachable, llOriented, solvedSlotCount } from "@moishy/steps";
+import { zb, zbDefinition } from "../mod.ts";
+
+// CFOP's twenty, fixed so a failure is reproducible and the two methods are comparable.
+const SCRAMBLES = [
+  "D2 F2 U2 R2 B2 D B2 U' L2 D' L2 F' R' U2 B U2 F' L' B2 R2",
+  "B2 L2 D' B2 D2 R2 U B2 U2 R2 F2 L' U' F' L2 B U2 R' D' F2",
+  "F' L2 U2 F2 D2 F R2 F' U2 B' R2 U' L' B2 D2 R' F2 D2 L U'",
+  "U2 R2 B2 U' F2 D' F2 U2 R2 U' B' L' D2 B2 R U' L2 F' R2 D",
+  "R2 F2 U R2 D' B2 D F2 U' R2 B2 L' B' D2 F U' L2 B' R U2 L",
+  "L2 D2 B2 R2 D' L2 U B2 U2 F2 D' R' F' U B2 L D' B' R2 U2 F",
+  "B2 D2 L2 F2 U' B2 U2 F2 U' R2 U L D B' L2 F' R' U2 B D' L'",
+  "F2 U2 R2 D B2 D' F2 R2 U' L2 F2 R' D' B U2 L F' U B2 R' D2",
+  "U' R2 D2 F2 L2 U' B2 U2 L2 D R2 F' L D' R B2 U' F2 L' B' U2",
+  "D B2 U2 F2 R2 U' L2 D' B2 U2 R2 F' D L' B D2 R U2 F' L2 D'",
+  "R U2 F' L D B2 R' U F2 D' L2 B R2 U' F D2 B' L U2 R'",
+  "U F2 D2 L2 B2 U' F2 D' R2 U2 B2 L' F' D B2 R' U L2 D2 F' R",
+  "B2 R2 F2 D' L2 D B2 U' F2 L2 U2 R' B U2 L' D F2 R' B2 D' L",
+  "D2 L2 F2 U B2 U' R2 D' F2 U2 L2 B' R D2 F' L U' B2 R2 F D",
+  "F2 D2 B2 L' U2 L' B2 R B2 R2 U2 B U' F' D2 R B' U L2 F2 D",
+  "U2 B2 L2 D R2 U' B2 D2 F2 L2 D' R' U F' R2 B D2 L' F U B2",
+  "L2 U2 F2 R' D2 R' F2 L B2 L2 D2 F' U B' D2 L U2 R' F2 D L'",
+  "R2 D2 F2 L2 U' F2 D B2 U2 R2 D' L' B U2 F R' D' B2 L F2 U",
+  "B2 U' L2 D' F2 U2 B2 R2 U B2 L2 F' D R' B2 U2 L' D2 F U' R",
+  "F2 R2 D B2 U' L2 U2 F2 D' R2 B2 L' D' F R2 U B' L2 D2 R U2",
+];
+
+// A scramble where Winter/Summer Variation fires and wins.
+const WV_SCRAMBLE = "B2 U2 D' B U B' R D U2 R L B L B2 D F U' B2 R U'";
+
+const crossSolved = regionSolved(CROSS);
+const zblsDone = regionSolvedAndEO(F2L);
+
+const LOOKAHEAD = zbDefinition.recommendedSettings!.lookahead!;
+const depth = (n: number): SolverSettings => ({ lookahead: { ...LOOKAHEAD, depth: n } });
+
+function assertSolves(scramble: string, res: SolveResult, what: string) {
+  assert(res.solved, `unsolved (${what}): "${scramble}"`);
+  const framed = applyMoves(applyMoves(solvedCube(), parseAlg(scramble)), res.orientation);
+  assert(isSolved(applyMoves(framed, res.solution)), `wrong solution (${what}): "${scramble}"`);
+}
+
+const segment = (res: SolveResult, id: string) => res.segments.find((s) => s.unitId === id);
+
+Deno.test("the method definition is the shape ZB describes", () => {
+  assertEquals(zbDefinition.id, "zb");
+  // ZBLS and ZBLL are core steps here, and separate ones. In CFOP they are opt-ins.
+  assertEquals(zbDefinition.steps.map((s) => s.id), ["cross", "f2l", "zbls", "zbll"]);
+  assertEquals(zbDefinition.replacements?.map((r) => [r.id, r.mode]), [
+    ["xcross", "prefer"],
+    ["xxcross", "prefer"],
+    ["ocllPll", "force"],
+    ["collEpll", "force"],
+  ]);
+  assertEquals(zbDefinition.extras?.map((e) => e.id), ["winterSummerVariation"]);
+  // How far to look ahead is the caller's decision; the default stays where every method's is.
+  assertEquals(LOOKAHEAD.depth, 1);
+});
+
+// Lookahead is a preference, so every depth has to solve, off included: with it off nothing
+// steers F2L-1 towards a slot ZBLS can reach, and only that step's own goal guarantees it.
+for (const n of [0, 1, 2, 3]) {
+  Deno.test(`ZB solves with lookahead ${n}, and every step does the job it claims`, async () => {
+    for (const scramble of SCRAMBLES) {
+      const res = await zb.solve(scramble, depth(n));
+      assertSolves(scramble, res, `lookahead ${n}`);
+      assertEquals(res.segments.map((s) => s.unitId), ["cross", "f2l", "zbls", "zbll"]);
+      const after = (id: string) => segment(res, id)!.phases.at(-1)!.endState;
+      assert(crossSolved(after("cross")), `cross not solved: "${scramble}"`);
+      assert(crossSolved(after("f2l")), `F2L-1 broke the cross: "${scramble}"`);
+      assertEquals(segment(res, "f2l")!.phases.length, 3, "three pairs, one alg each");
+      assert(solvedSlotCount(after("f2l")) >= 3, `F2L-1 left a pair out: "${scramble}"`);
+      assert(lastSlotReachable(after("f2l")), `F2L-1 left a slot out of reach: "${scramble}"`);
+      assert(zblsDone(after("zbls")), `ZBLS left the slot or an edge: "${scramble}"`);
+    }
+  });
+}
+
+// One of 120 random solves with lookahead off ended F2L-1 with the cube tipped on its side,
+// where no `y` reaches the slot, and stopped there.
+Deno.test("F2L-1 never hands ZBLS a tipped cube", async () => {
+  const scramble = "R D L' F L' U R F2 U' L2 D' R B' F2 U' F2 L B F' R'";
+  assertSolves(scramble, await zb.solve(scramble, depth(0)), "lookahead 0");
+});
+
+// Nothing to insert and edges still flipped: no ZBLS case exists for it, so EOLL answers.
+Deno.test("inputs with the first two layers already done solve", async () => {
+  const fixed: SolverSettings = { colorNeutrality: "fixed" };
+  for (const scramble of ["", "U", "F R U R' U' F'", "R U R' U R U2 R'", "R U R'", "L U L'"]) {
+    assertSolves(scramble, await zb.solve(scramble, fixed), "nearly solved");
+  }
+  const res = await zb.solve("F R U R' U' F'", fixed);
+  assertEquals(segment(res, "zbls")?.strategyId, "eoll");
+});
+
+Deno.test("ocllPll and collEpll replace ZBLL on every solve, in two looks", async () => {
+  const looks = { ocllPll: ["ocll", "pll"], collEpll: ["coll", "epll"] };
+  for (const [id, phases] of Object.entries(looks)) {
+    for (const scramble of SCRAMBLES) {
+      const res = await zb.solve(scramble, { replacements: { [id]: { enabled: true } } });
+      assertSolves(scramble, res, id);
+      assertEquals(res.segments.map((s) => s.unitId), ["cross", "f2l", "zbls", id]);
+      assertEquals(segment(res, id)!.phases.map((p) => p.phaseId), phases);
+      assert(llOriented(segment(res, id)!.phases[0].endState), `${id}: "${scramble}"`);
+    }
+  }
+});
+
+Deno.test("X-cross and XXcross build their pairs, and F2L-1 fills in the rest", async () => {
+  // These check what the units build, so drop the expensive peek from the cross into F2L-1.
+  const lookahead = {
+    ...LOOKAHEAD,
+    scope: LOOKAHEAD.scope!.filter(([a]) => a !== "cross"),
+  };
+  for (const [id, pairs, count] of [["xcross", 1, 4], ["xxcross", 2, 2]] as const) {
+    for (const scramble of SCRAMBLES.slice(0, count)) {
+      const res = await zb.solve(scramble, {
+        lookahead,
+        replacements: { [id]: { enabled: true } },
+      });
+      assertSolves(scramble, res, id);
+      const first = res.segments[0];
+      assertEquals(first.unitId, id);
+      const built = first.strategyId.startsWith("xxcross") ? 2 : 1;
+      assert(built <= pairs && solvedSlotCount(first.phases[0].endState) >= built);
+      assertEquals(res.segments.slice(1).map((s) => s.unitId), ["f2l", "zbls", "zbll"]);
+    }
+  }
+});
+
+// Needs the edges oriented before the last insert and then has to be cheaper: 2 solves of
+// 120. So one scramble where it is known to win, and "never dearer" over a few more.
+Deno.test("Winter/Summer Variation finishes the solve when it is cheaper, and only then", async () => {
+  const on: SolverSettings = { extras: { winterSummerVariation: { enabled: true } } };
+  const res = await zb.solve(WV_SCRAMBLE, on);
+  assertSolves(WV_SCRAMBLE, res, "WV/SV");
+  const seg = segment(res, "winterSummerVariation");
+  assert(seg, "WV/SV did not fire");
+  assertEquals(seg.phases.at(-1)?.phaseId, "pll");
+  for (const scramble of [WV_SCRAMBLE, ...SCRAMBLES.slice(0, 6)]) {
+    const [off, with_] = [await zb.solve(scramble), await zb.solve(scramble, on)];
+    assertSolves(scramble, with_, "WV/SV");
+    assert(with_.cost <= off.cost + 1e-9, `WV/SV made "${scramble}" dearer`);
+  }
+});

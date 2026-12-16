@@ -3,15 +3,15 @@ import {
   applyMoves,
   type CubeState,
   parseAlg,
-  type PhaseSegment,
   regionSolved,
   runPhase,
   solvedCube,
-  type Strategy,
 } from "@moishy/cubing-core";
 import { advancedF2lBySlot } from "@moishy/algsets/advanced-f2l";
 import { f2lBySlot } from "@moishy/algsets/f2l";
+import { generatedF2lBySlot } from "@moishy/algsets/generated-f2l";
 import { blockSearch, CROSS } from "./blocks.ts";
+import { exactProgress } from "./f2l-order.ts";
 import {
   anySlotLookup,
   F2L,
@@ -19,59 +19,68 @@ import {
   F2L_SLOTS,
   f2lGoal,
   f2lLookup,
-  insertSetupPhase,
+  f2lSlotLookups,
   openSlots,
   slotAt,
   slotSignature,
+  slotSolved,
   solvedSlotCount,
   variantSlot,
 } from "./f2l.ts";
 
-const SETS = [f2lBySlot, advancedF2lBySlot];
+const SETS = [f2lBySlot, advancedF2lBySlot, generatedF2lBySlot];
 const LOOKUP = f2lLookup(SETS);
 
-/**
- * The Nth pair inserted, pair at a time: an ordinary case, or a short setup and then a
- * case. These are the two halves of each step of `greedyInsertStrategy`'s walk, raced
- * here as alternatives so a test can see which one did the work.
- */
-function pairStrategies(n: number): Strategy[] {
-  const goal = f2lGoal(n);
-  const insert = {
-    kind: "algorithmic" as const,
-    id: `f2l${n}`,
-    goal,
-    cases: LOOKUP,
-    auf: ["U" as const],
-  };
-  return [
-    { id: `f2l${n}`, phases: [insert] },
-    { id: `f2l${n}Setup`, phases: [insertSetupPhase(`f2l${n}Setup`, goal, LOOKUP), insert] },
-  ];
-}
 const cross = blockSearch("cross", CROSS, { maxDepth: 8 });
 
-/** Race a step's strategies, running each one's phases in order. Cheapest wins. */
-function runStep(
-  n: number,
-  start: CubeState,
-): { end: CubeState; cost: number; via: string } | null {
-  let best: { end: CubeState; cost: number; via: string } | null = null;
-  for (const strategy of pairStrategies(n)) {
-    let cur = start, cost = 0, ok = true;
-    for (const phase of strategy.phases) {
-      const seg: PhaseSegment | null = runPhase(phase, cur);
-      if (!seg) {
-        ok = false;
-        break;
-      }
-      cur = seg.endState;
-      cost += seg.cost;
-    }
-    if (ok && (!best || cost < best.cost)) best = { end: cur, cost, via: strategy.id };
-  }
-  return best;
+/** Insert the Nth pair: whichever slot is cheapest, in one alg. */
+function insertPair(n: number, start: CubeState) {
+  return runPhase(
+    { kind: "algorithmic", id: `f2l${n}`, goal: f2lGoal(n), cases: LOOKUP, auf: ["U"] },
+    start,
+  );
 }
+
+// Why F2L has no fallback. A pair's corner can be in any of 8 places turned 3 ways and its
+// edge in any of 8 turned 2 ways: 384 placements a slot. From every one of them some case has
+// an alg that puts the pair in, after some AUF, and keeps the cross and every other slot that
+// was finished. An alg moves the pieces around it the same way whatever they are, so this
+// covers every state F2L can reach, not a sample.
+Deno.test("every pair has an alg wherever its pieces are, in every slot", () => {
+  const bySlot = f2lSlotLookups(SETS);
+  for (const slot of F2L_SLOTS) {
+    const home = { c: F2L_SLOT[slot].corners[0], e: F2L_SLOT[slot].edges[0] };
+    const missed: string[] = [];
+    let placements = 0;
+    for (let c = 0; c < 8; c++) {
+      for (let twist = 0; twist < 3; twist++) {
+        for (const e of [0, 1, 2, 3, 8, 9, 10, 11]) {
+          for (const flip of [0, 1]) {
+            const s = solvedCube();
+            const cp = [...s.cp], co = [...s.co], ep = [...s.ep], eo = [...s.eo];
+            [cp[c], cp[home.c]] = [cp[home.c], cp[c]];
+            [ep[e], ep[home.e]] = [ep[home.e], ep[e]];
+            co[c] = twist;
+            eo[e] = flip;
+            const state: CubeState = { ...s, cp, co, ep, eo };
+            const finished = F2L_SLOTS.filter((k) => k !== slot && slotSolved(k)(state));
+            placements++;
+            const seg = runPhase({
+              kind: "algorithmic",
+              id: "insert",
+              goal: exactProgress([slot, ...finished]),
+              cases: bySlot[slot],
+              auf: ["U"],
+            }, state);
+            if (!seg) missed.push(`corner ${c}.${twist} edge ${e}.${flip}`);
+          }
+        }
+      }
+    }
+    assertEquals(placements, 384);
+    assertEquals(missed, [], `${slot} pairs with no alg`);
+  }
+});
 
 Deno.test("the four slot regions are the pairs, and F2L is their union plus the cross", () => {
   assertEquals(F2L_SLOTS.length, 4);
@@ -116,11 +125,6 @@ Deno.test("anySlotLookup returns null when no slot has a case", () => {
 
 // The real test: from a real cross on real scrambles, four steps finish F2L — with
 // nothing anywhere naming a particular slot, and the order chosen by cost.
-//
-// This is also the test that sized the fallback. Case data alone finishes 8 of these
-// 10 and stalls on the third pair of the other two, because neither set covers every
-// way three unsolved slots can hold each other's pieces. With the setup strategy it
-// is 10 of 10.
 Deno.test("pair-at-a-time inserts finish F2L from a real cross, on real scrambles", () => {
   const scrambles = [
     "D2 F2 U2 R2 B2 D B2 U' L2 D' L2 F' R' U2 B U2 F' L' B2 R2",
@@ -134,24 +138,19 @@ Deno.test("pair-at-a-time inserts finish F2L from a real cross, on real scramble
     "U' R2 D2 F2 L2 U' B2 U2 L2 D R2 F' L D' R B2 U' F2 L' B' U2",
     "D B2 U2 F2 R2 U' L2 D' B2 U2 R2 F' D L' B D2 R U2 F' L2 D'",
   ];
-  let viaSetup = 0;
   for (const scramble of scrambles) {
     const crossed = runPhase(cross, applyMoves(solvedCube(), parseAlg(scramble)));
     assert(crossed, `no cross for "${scramble}"`);
     let state = crossed.endState;
     for (let n = 1; n <= 4; n++) {
-      const r = runStep(n, state);
+      const r = insertPair(n, state);
       assert(r, `f2l${n} found nothing for "${scramble}"`);
-      assert(solvedSlotCount(r.end) >= n, `f2l${n} did not net a slot for "${scramble}"`);
-      assert(regionSolved(CROSS)(r.end), `f2l${n} broke the cross for "${scramble}"`);
-      if (r.via.endsWith("Setup")) viaSetup++;
-      state = r.end;
+      assert(solvedSlotCount(r.endState) >= n, `f2l${n} did not net a slot for "${scramble}"`);
+      assert(regionSolved(CROSS)(r.endState), `f2l${n} broke the cross for "${scramble}"`);
+      state = r.endState;
     }
     assert(regionSolved(F2L)(state), `F2L not solved for "${scramble}"`);
   }
-  // Recorded, not aspirational: the fallback is load-bearing but rare.
-  assert(viaSetup > 0, "the setup fallback never fired — has coverage changed?");
-  assert(viaSetup < 10, `the setup fallback fired ${viaSetup} times, expected a minority`);
 });
 
 // An already-solved slot must cost nothing — this is what lets an X-cross hand a
@@ -159,13 +158,13 @@ Deno.test("pair-at-a-time inserts finish F2L from a real cross, on real scramble
 Deno.test("a pre-solved slot is a free skip", () => {
   const state = applyMoves(solvedCube(), parseAlg("R U R' U' L' U L U F U' F'"));
   const before = solvedSlotCount(state);
-  assert(before >= 1, "expected at least one slot to survive the setup");
+  assert(before >= 1, "expected at least one slot to survive the scramble");
   let s = state, free = 0;
   for (let n = 1; n <= 4; n++) {
-    const r = runStep(n, s);
+    const r = insertPair(n, s);
     assert(r, `f2l${n} found nothing`);
     if (r.cost === 0) free++;
-    s = r.end;
+    s = r.endState;
   }
   assertEquals(solvedSlotCount(s), 4);
   assertEquals(free, before, "every already-solved slot should have cost nothing");

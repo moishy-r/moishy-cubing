@@ -38,7 +38,7 @@ on:
         required: true
         type: choice
         default: all
-        options: [all, cubing-core, algsets, steps, apb, cfop]
+        options: [all, cubing-core, algsets, steps, apb, cfop, zb]
 
 permissions:
   contents: read
@@ -49,7 +49,7 @@ concurrency:
 
 jobs:
   # Dependency order matters in both registries: each package declares the ones
-  # below it (cubing-core <- algsets <- steps <- {apb, cfop}), and a registry will reject a
+  # below it (cubing-core <- algsets <- steps <- {apb, cfop, zb}), and a registry will reject a
   # package whose dependencies do not resolve. Keep `all` in that order.
   targets:
     runs-on: ubuntu-latest
@@ -67,7 +67,7 @@ jobs:
           set -euo pipefail
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             case "${{ inputs.package }}" in
-              all) PACKAGES="cubing-core algsets steps apb cfop" ;;
+              all) PACKAGES="cubing-core algsets steps apb cfop zb" ;;
               *)   PACKAGES="${{ inputs.package }}" ;;
             esac
           else

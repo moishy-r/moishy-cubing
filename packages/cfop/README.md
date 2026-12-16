@@ -24,7 +24,8 @@ assembled in [`@moishy/steps`](../steps), because none of them is CFOP's alone.
 **F2L is one step whose strategies are the pair orders** — all 24, plus a greedy any-order walk as a
 safety net — and the runner's ordinary race picks the cheapest. Four separate pair steps would
 commit to each pair before looking at the next; searching the order is worth about 3 moves of F2L.
-No step names a slot, so an already-solved pair simply costs nothing.
+No step names a slot, so an already-solved pair simply costs nothing. What comes back is four
+inserts, one alg each: every pair has an alg wherever its pieces are, so there is never a setup.
 
 **Ranked by algSpeed.** `recommendedSettings.moveCostModel` is trangium's algSpeed finger
 simulation, so alg choice and pair order are priced as a person would execute them. The cross is a
@@ -42,8 +43,8 @@ All off by default; enable them through `settings.replacements` / `settings.extr
 - **`xcross`**, **`xxcross`**, **`xxxcross`** — the cross and one, two or three F2L pairs in a
   single search, every choice of slots raced, outer-face moves only. `prefer`: used when found,
   falling back through the smaller sizes to a plain cross. Enable one at a time. Measured (40
-  scrambles; XXXcross 6), cost against plain CFOP's 62.19: X-cross 59.68 at 2 s a solve, XXcross
-  55.02 at 10 s, XXXcross 52.93 at ~90 s. The bigger the block, the less it looks like something
+  scrambles; XXXcross 6), cost against plain CFOP's 62.45: X-cross 57.39 at 0.3 s a solve, XXcross
+  54.09 at 6 s, XXXcross 53.75 at ~80 s. The bigger the block, the less it looks like something
   planned in inspection — see `src/cfop.ts`.
 - **`zbls`** — insert three pairs, then the last with an alg that orients the last-layer edges.
   `compete`; measured under MCC it never paid for itself alone, since full OLL was already cheap.
@@ -52,9 +53,6 @@ All off by default; enable them through `settings.replacements` / `settings.extr
 - **`collEpll`** — corners in one alg, then an edge permutation; same condition as `zbll`.
 - **`winterSummerVariation`** — Winter/Summer Variation: finish the last pair and orient the corners
   together.
-- **Basic F2L** — not a unit but a step option, `stepOptions: { f2l: { variant: "basic" } }`: F2L
-  from the classic 41 cases alone, with a short setup for anything they miss. Over 40 random
-  scrambles: cost 63.79 → 65.93, F2L 23.1 → 25.2 moves, 0.94 → 2.8 s a solve.
 - **`twoLookOll`** — two-look OLL: orient the edges (3 cases), then the corners (7), instead of one
   of 57. `force`, since it describes what you know rather than a route to race. Measured over 40
   random scrambles: OLL 7.8 → 14.6 moves, the whole solve 50.3 → 58.4.

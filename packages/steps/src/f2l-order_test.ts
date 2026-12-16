@@ -11,6 +11,7 @@ import {
 } from "@moishy/cubing-core";
 import { advancedF2lBySlot } from "@moishy/algsets/advanced-f2l";
 import { f2lBySlot } from "@moishy/algsets/f2l";
+import { generatedF2lBySlot } from "@moishy/algsets/generated-f2l";
 import { blockSearch, CROSS } from "./blocks.ts";
 import { F2L, F2L_OFFER_ORDER, type F2lSlot, f2lSlotLookups, slotSolved } from "./f2l.ts";
 import {
@@ -22,7 +23,7 @@ import {
   slotOrders,
 } from "./f2l-order.ts";
 
-const CASES = f2lSlotLookups([f2lBySlot, advancedF2lBySlot]);
+const CASES = f2lSlotLookups([f2lBySlot, advancedF2lBySlot, generatedF2lBySlot]);
 const cross = blockSearch("cross", CROSS, { maxDepth: 8 });
 const f2lSolved = regionSolved(F2L);
 
@@ -94,9 +95,7 @@ Deno.test("crossPlus is the cross, plus exactly the named slots", () => {
 // slot it targeted early and later broke.
 Deno.test("an insert sequence's goals are monotone and end at the whole F2L", () => {
   const order: F2lSlot[] = ["bl", "fr", "br", "fl"];
-  const phases = insertSequencePhases(order, CASES);
-  assertEquals(phases.length, 8, "a setup and an insert per pair");
-  const inserts = phases.filter((p) => p.kind === "algorithmic");
+  const inserts = insertSequencePhases(order, CASES);
   assertEquals(inserts.map((p) => p.id), ["insert1", "insert2", "insert3", "insert4"]);
 
   // A state with the first two of this order's slots filled and the rest scrambled meets
@@ -152,11 +151,11 @@ Deno.test("an insert-order strategy solves F2L in the order it names", () => {
   let ran = 0;
   for (const scramble of SCRAMBLES) {
     const result = runStrategy(strategy, afterCross(scramble));
-    if (!result) continue; // this particular order may not be completable; another will be
+    assert(result, `the order could not be completed for "${scramble}"`);
     ran++;
     assert(f2lSolved(result.end), `F2L incomplete for "${scramble}"`);
     // Each insert must leave its own target filled, and every earlier target still filled.
-    const inserts = result.phases.filter((p) => p.kind === "algorithmic");
+    const inserts = result.phases;
     assertEquals(inserts.length, 4);
     for (let k = 0; k < 4; k++) {
       for (const slot of order.slice(0, k + 1)) {
@@ -167,7 +166,8 @@ Deno.test("an insert-order strategy solves F2L in the order it names", () => {
       }
     }
   }
-  assert(ran > 0, "no scramble completed under a fixed order — is the setup fallback gone?");
+  // Every pair has an alg from everywhere, so every order can always be completed.
+  assertEquals(ran, SCRAMBLES.length);
 });
 
 Deno.test("the order strategies are one per order", () => {
@@ -175,17 +175,12 @@ Deno.test("the order strategies are one per order", () => {
   assertEquals(strategies.length, 24);
   assertEquals(new Set(strategies.map((s) => s.id)).size, 24, "ids distinct");
   for (const strategy of strategies) {
-    // Phase-chaining off: every setup is a non-final search phase, so pooling each within
-    // its slack would multiply level over level for no gain.
-    assertEquals(strategy.phaseChaining, false, `${strategy.id} must opt out of chaining`);
-    // Four pairs, each a setup search then an insert.
-    assertEquals(strategy.phases.length, 8);
+    // Four pairs, one alg each: nothing between them in what a solve returns.
+    assertEquals(strategy.phases.map((p) => p.kind), Array(4).fill("algorithmic"));
   }
 });
 
-// At least one order must complete for every scramble, or the 24 orders would silently
-// produce no candidate and the greedy strategy would quietly do all the work.
-Deno.test("some order completes F2L on every scramble", () => {
+Deno.test("every order completes F2L on every scramble", () => {
   const strategies = insertOrderStrategies(CASES);
   for (const scramble of SCRAMBLES) {
     const start = afterCross(scramble);
@@ -194,6 +189,6 @@ Deno.test("some order completes F2L on every scramble", () => {
       const result = runStrategy(strategy, start);
       if (result && f2lSolved(result.end)) completed++;
     }
-    assert(completed > 0, `no order completed F2L for "${scramble}"`);
+    assertEquals(completed, 24, `an order failed for "${scramble}"`);
   }
 });

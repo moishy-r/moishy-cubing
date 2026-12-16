@@ -67,8 +67,8 @@ import { wv as wvSet } from "@moishy/algsets/wv";
 // `moveCostModel`) — a finger simulation that knows an `F'` straight after `R'` is an index
 // flick and an F-heavy insert is worse than a `y` and R moves, which MCC got backwards.
 //
-// algSpeed only scores whole sequences, so a search cannot expand on it. Searches (the cross,
-// the stuck-pair setups) expand on the model's per-move `searchModel`, MCC, and `runPhase`
+// algSpeed only scores whole sequences, so a search cannot expand on it. Searches (the cross
+// and the X-crosses) expand on the model's per-move `searchModel`, MCC, and `runPhase`
 // re-prices what they find with algSpeed — so every segment's cost, the cross's included, is
 // in the same unit and can be traded against the others.
 const SPEED = createAlgSpeedCostModel();
@@ -101,37 +101,12 @@ const cross: Step = {
 // All three sets merge per pair position and compete on cost: `advanced-f2l` covers pairs
 // with a piece trapped in another slot, which the classic 41 do not, and `generated-f2l`
 // covers every placement neither SpeedCubeDB set solves — and only those, so it never
-// displaces a SpeedCubeDB alg. Each step still carries a setup fallback, which with the
-// generated set loaded is rarely needed (10 setups in 20 solves before it, 1 after).
+// displaces a SpeedCubeDB alg. Between them every pair has an alg wherever its pieces are, so
+// F2L is four inserts and never a setup.
 const F2L_SETS = [f2lBySlot, advancedF2lBySlot, generatedF2lBySlot];
 const F2L_CASES = f2lSlotLookups(F2L_SETS);
 // 24 order strategies plus the greedy any-order one as a safety net; the race picks.
-//
-// `stepOptions: { f2l: { variant: "basic" } }` solves it knowing only the classic 41 cases,
-// reaching anything else with a short setup and a basic insert. The orders' setups go only
-// two moves deep there: at three, every order the 41 cannot reach searches its whole setup
-// tree for nothing. Measured over 40 random scrambles (s/solve, whole-solve cost):
-//
-// | F2L                            | cost  | F2L moves | setups/solve | s/solve |
-// | ------------------------------ | ----- | --------- | ------------ | ------- |
-// | full (default)                 | 63.79 | 23.1      | 0.07         | 0.94    |
-// | basic, order setups to depth 3 | 65.41 | 25.0      | 0.40         | 11.2    |
-// | basic, order setups to depth 2 | 65.93 | 25.2      | 0.23         | 2.8     |
-// | basic, greedy only             | 66.25 | 25.3      | 0.23         | 1.1     |
-const BASIC_F2L_SETS = [f2lBySlot];
-const f2l: Step = {
-  ...f2lOrderedStep(F2L_CASES, f2lLookup(F2L_SETS)),
-  defaultVariantLabel: "Full (classic, advanced and generated cases)",
-  variants: [{
-    id: "basic",
-    label: "Basic (the classic 41 cases + setups)",
-    strategies: f2lOrderedStep(
-      f2lSlotLookups(BASIC_F2L_SETS),
-      f2lLookup(BASIC_F2L_SETS),
-      { setupDepth: 2 },
-    ).strategies,
-  }],
-};
+const f2l = f2lOrderedStep(F2L_CASES, f2lLookup(F2L_SETS));
 
 // --- Steps: oll, pll ---------------------------------------------------------
 const oll = ollStep(ollSet);
@@ -177,22 +152,22 @@ const zbls = zblsReplacement(zblsSet, F2L_CASES);
  * with `replacements: { xxcross: { enabled: true, searchMaxDepth: { … } } }`, keyed by
  * search id (`xxcross-fr-fl`, …). They share a region, so enable one at a time.
  *
- * Measured on 40 random scrambles (XXXcross: 6), all solved, against plain CFOP at 48.88
- * moves / 62.19 cost / 0.25 s a solve:
+ * Measured on 40 random scrambles (XXXcross: 6), all solved, against plain CFOP at 48.05
+ * moves / 62.45 cost / 0.14 s a solve:
  *
- * | option     | moves | cost  | first block | F2L   | s/solve |
- * | ---------- | ----- | ----- | ----------- | ----- | ------- |
- * | `xcross`   | 46.27 | 59.68 | 7.90        | 18.20 | 2.1     |
- * | `xxcross`  | 42.65 | 55.02 | 10.20       | 11.45 | 10      |
- * | `xxxcross` | 40.67 | 52.93 | 11.00       | 10.17 | 93      |
+ * | option     | moves | cost  | s/solve |
+ * | ---------- | ----- | ----- | ------- |
+ * | `xcross`   | 44.05 | 57.39 | 0.26    |
+ * | `xxcross`  | 41.05 | 54.09 | 5.8     |
+ * | `xxxcross` | 40.67 | 53.75 | 78      |
  *
- * An XXcross was found on all 40; an XXXcross on 2 of 6 within its cap
- * ({@link XXX_MAX_NODES}), the other 4 falling back to an XXcross. Two cautions:
+ * On an earlier sample of the same size an XXcross was found on all 40, and an XXXcross on
+ * 2 of 6 within its cap ({@link XXX_MAX_NODES}), the rest falling back. Two cautions:
  *
  * - **Time.** XXXcross searches up to four slot triples in eight orientations, several
  *   seconds each; it is here for analysis, not for an interactive page.
  * - **Human-likeness.** These are optimal searches in outer-face moves, not plans a person
- *   makes in inspection — `B L F R U B' R F L F` is a real XXcross from the run above. The
+ *   makes in inspection — `B L F R U B' R F L F` is a real XXcross from a measured run. The
  *   further up the sizes, the further the first block is from what a solver would find.
  *
  * `prefer` rather than `compete`: a compete race needs a whole second solve with the unit

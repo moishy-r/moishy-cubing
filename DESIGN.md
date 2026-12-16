@@ -22,6 +22,7 @@ it's the source of truth for "why does it work this way," not the chat history t
 - `@moishy/apb` - the APB method plugin. Reference implementation for "how to add a new method" -
   copy this package's shape for `@moishy/cfop`, `@moishy/roux`, etc. A method package should be
   mostly wiring: which algset backs each step, what its recognition keys on, how steps sequence.
+- `@moishy/cfop`, `@moishy/zb` - the CFOP and ZB methods, built the same way.
 
 Deno workspace, one repo. Each package publishes independently to JSR (native) and npm (via `dnt`,
 see `scripts/build_npm.ts`), triggered by pushing a tag `<package-dir>-v<version>`, or by running
@@ -384,8 +385,8 @@ each flick, regrip search), where a move's cost depends on the whole sequence be
 model implements `sequenceCost`, and every place that prices a _finished_ segment - an alg with its
 AUFs, a search result - uses it instead of summing `cost`. Searches still expand on `cost` (the
 per-move proxy, MCC by default) and their results are re-priced whole, so a search is optimal for
-the proxy, not for algSpeed. Each segment is scored from a fresh grip. Both shipped methods
-recommend this model; CFOP's cross and APB's blocks keep their own phase-level models.
+the proxy, not for algSpeed. Each segment is scored from a fresh grip. All shipped methods recommend
+this model; CFOP's cross and APB's blocks keep their own phase-level models.
 
 **Default model**: port of `reference/mcc.ts` (kept in the repo verbatim as the source of truth for
 the port - do not treat it as scratch/throwaway). That file already decomposes cleanly into this
@@ -465,7 +466,6 @@ supplies only configuration on top.
 
 ```ts
 interface StepOptions {
-  variant?: string; // one of the Step's declared variants, in place of its own strategies
   forceStrategy?: string; // pin to one Strategy id, e.g. "fbDfdb" - skips racing entirely
   enabledStrategies?: string[]; // omit to enable all registered Strategies for this Step
 }
@@ -474,12 +474,6 @@ interface StepOptions {
 Solve mode (default): all enabled Strategies race, cheapest (lookahead- adjusted, see #3) MCC wins.
 Pinned/demo mode: `forceStrategy` set, used for teaching tools that want "show me FB->DFDB
 specifically." No soft bias mode - force/compete is the whole story, decided as sufficient for now.
-
-A Step can also declare `variants`: other strategy sets for the same Step, picked by
-`StepOptions.variant`. A variant is a setting, not a raced route: it describes what the solver knows
-(CFOP's basic F2L knows only the classic 41 cases), and racing it against the full set would always
-lose. That is also why it is not a Replacement - a Replacement is a different route over a region,
-offered because it may be cheaper.
 
 **2. Phase-chaining** (per Step, e.g. `stepOptions.block223.phaseChaining`): governs Strategies
 whose Phases are chained such that an upstream Phase (typically `SearchPhase`) can yield multiple
