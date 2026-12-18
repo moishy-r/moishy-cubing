@@ -7,7 +7,48 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 [semver](https://semver.org/). From 1.0 a **major** bump is the breaking one; on the `0.x` lines
 below, a minor bump was.
 
-## Unreleased — `cubing-core@2.0.0` · `algsets@1.0.1` · `steps@2.0.0` · `apb@1.0.1` · `cfop@2.0.0` · `zb@1.0.0`
+## Unreleased — `cubing-core@3.0.0` · `algsets@1.0.2` · `steps@3.0.0` · `apb@2.0.0` · `cfop@3.0.0` · `zb@2.0.0`
+
+### Changed (breaking)
+
+- **Replacements and Extras are made of Steps.** `Replacement.strategies` and `Extra.strategies` are
+  now `steps: Step[]`: any number of steps standing in for any number of core steps. A unit's steps
+  are Steps in every respect — each races its own strategies, takes its own options under
+  `UnitOptions.stepOptions`, looks ahead into the next by the ordinary scope pairs, and comes back
+  as a `SolveSegment` of its own. To port a unit, wrap its strategies in one step:
+  `steps: [{ id, strategies }]`.
+- **`SolveSegment.stepId`**, new: the step a segment solved. For a core step it equals `unitId`; for
+  a unit's step it is that step's own id (`unitId: "ocllPll"`, `stepId: "ocll"`). A unit now returns
+  one segment per step, so code that found a unit's one segment by `unitId` should filter instead. A
+  checkpoint extra's first segment is the core step it cut off, with that step's id.
+- **The multi-look units are split into their looks**, with scope pairs joining them: `ocllPll`
+  (`ocll`, `pll`), `collEpll` (`coll`, `epll`), CFOP's `twoLookOll` (`eoll`, `ocll`), APB's `eodrLs`
+  (`eodr`, `ls`), `backSlotEoLxs` (`frPair`, `eoBackSlot`, `lxsBackSlot`) and its `oll` extra
+  (`oll`, `pll`), and both methods' WV/SV (`wvSv`, `pll`). CFOP's `zbls` is now ZB's own two steps,
+  `f2l` (three pairs) and `zbls`. EOPair and the X-crosses stay one step each.
+- `@moishy/steps`: the last-layer strategy builders `ocllPllStrategy`, `collEpllStrategy`,
+  `twoLookOllStrategy`, `ollPllStrategy` and `zbllStrategy` are replaced by one step per look:
+  `eollStep`, `ocllStep`, `collStep`, `epllStep`, `zbllStep` (beside `ollStep` and `pllStep`).
+  `zblsReplacement(zbls, eoll, slotCases, greedyCases)` takes the arguments of `f2lThreePairStep`
+  and `zblsStep`, which it is built from.
+
+### Changed
+
+- **Lookahead sees a unit whole.** A peek from the step in front of a forced or preferred unit runs
+  all of the unit's steps as one level of depth, as it did when a unit was one strategy, rather than
+  spending a level per step. Measured against the previous release, same scrambles, default depth:
+  APB's `ocllPll` and `collEpll` and ZB's `ocllPll` and `collEpll` are unchanged to the hundredth.
+  CFOP's `collEpll` extra improves (62.28 → 61.97), and so do ZBLS + ZBLL in CFOP (60.59 → 60.16 on
+  the test suite's 20 scrambles, ZBLL firing on 18 rather than 13).
+- **Where it costs something.** CFOP's forced `zbls` alone is dearer (65.54 → 67.37 on those 20) and
+  three times faster: its three pairs no longer pool alg variants, the trade ZB's own F2L-1 step
+  already makes. APB's `eodrLs` (forced: 44.44 → 45.14 over 30 solves) and `backSlotEoLxs` lose a
+  little, because each step now looks one step ahead where the old single strategy weighed the whole
+  chain. At depth 2 both are level with the previous release (40.74 and 40.74; 42.05 and 42.01).
+- Demos show a unit's steps (`unitId · stepId`) and offer each multi-strategy unit step its own
+  strategy choice.
+
+## 2026-12-16 — `cubing-core@2.0.0` · `algsets@1.0.1` · `steps@2.0.0` · `apb@1.0.1` · `cfop@2.0.0` · `zb@1.0.0`
 
 ### Removed (breaking)
 

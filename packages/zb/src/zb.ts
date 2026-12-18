@@ -30,15 +30,17 @@ import { zbll as zbllSet } from "@moishy/algsets/zbll";
 import { zbls as zblsSet } from "@moishy/algsets/zbls";
 import {
   blockSearch,
-  collEpllStrategy,
+  collStep,
   CROSS,
   crossPairsStrategies,
+  epllStep,
   f2lLookup,
   f2lSlotLookups,
   f2lThreePairStep,
-  ocllPllStrategy,
+  ocllStep,
+  pllStep,
   wvSvExtra,
-  zbllStrategy,
+  zbllStep,
   zblsStep,
 } from "@moishy/steps";
 
@@ -66,11 +68,7 @@ const f2l = f2lThreePairStep(f2lSlotLookups(F2L_SETS), f2lLookup(F2L_SETS));
 
 const zbls = zblsStep(zblsSet, eollSet);
 
-const zbll: Step = {
-  id: "zbll",
-  label: "ZBLL",
-  strategies: [zbllStrategy(zbllSet, pllSet)],
-};
+const zbll: Step = zbllStep(zbllSet, pllSet);
 
 // --- Replacements --------------------------------------------------------------
 //
@@ -83,7 +81,7 @@ const ocllPll: Replacement = {
   label: "OCLL + PLL",
   region: ["zbll", "zbll"],
   mode: "force",
-  strategies: [ocllPllStrategy(ollSet, pllSet)],
+  steps: [ocllStep(ollSet), pllStep(pllSet)],
 };
 
 const collEpll: Replacement = {
@@ -91,7 +89,7 @@ const collEpll: Replacement = {
   label: "COLL + EPLL",
   region: ["zbll", "zbll"],
   mode: "force",
-  strategies: [collEpllStrategy(collSet, pllSet)],
+  steps: [collStep(collSet, pllSet), epllStep(pllSet)],
 };
 
 /**
@@ -107,7 +105,11 @@ const crossPairs = (pairs: 1 | 2, id: string, label: string): Replacement => ({
   label,
   region: ["cross", "cross"],
   mode: "prefer",
-  strategies: crossPairsStrategies(pairs, { costModel: SPEED, fallback: true }),
+  steps: [{
+    id,
+    label,
+    strategies: crossPairsStrategies(pairs, { costModel: SPEED, fallback: true }),
+  }],
 });
 const xcross = crossPairs(1, "xcross", "X-cross");
 const xxcross = crossPairs(2, "xxcross", "XXcross");
@@ -154,7 +156,7 @@ export const zbDefinition: MethodDefinition = {
         ["cross", "f2l"],
         ["f2l", "zbls"],
         ["zbls", "zbll"],
-        // The two-look last layers' own phases.
+        // The two-look last layers' own steps, each first look weighing the second.
         ["ocll", "pll"],
         ["coll", "epll"],
       ],

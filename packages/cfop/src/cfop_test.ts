@@ -11,7 +11,7 @@ import {
 import { CROSS, edgesOriented, F2L, llOriented, solvedSlotCount } from "@moishy/steps";
 import { normalizeOrientation } from "@moishy/cubing-core";
 import { formatAlg, Method, type MethodDefinition } from "@moishy/cubing-core";
-import { ocllPllStrategy } from "@moishy/steps";
+import { ocllStep, pllStep } from "@moishy/steps";
 import { oll as ollSet } from "@moishy/algsets/oll";
 import { pll as pllSet } from "@moishy/algsets/pll";
 import { eoll as eollSet } from "@moishy/algsets/eoll";
@@ -211,7 +211,7 @@ Deno.test("APB's two-look last layer is correctly not applicable to CFOP", async
       label: "OCLL + PLL",
       region: ["oll", "pll"],
       mode: "force",
-      strategies: [ocllPllStrategy(ollSet, pllSet)],
+      steps: [ocllStep(ollSet), pllStep(pllSet)],
     }],
   };
   const method = new Method(withOcll);
@@ -239,10 +239,10 @@ Deno.test("two-look OLL, enabled, solves every scramble in two looks", async () 
   const shapes = new Set<string>();
   for (const scramble of SCRAMBLES) {
     const res = await cfop.solve(scramble, { replacements: { twoLookOll: { enabled: true } } });
-    const seg = res.segments.find((s) => s.unitId === "twoLookOll");
-    assert(seg, `two-look OLL did not run on "${scramble}"`);
-    assertEquals(seg.phases.map((p) => p.phaseId), ["eoll", "ocll"]);
-    const [eoll, ocll] = seg.phases;
+    // Two steps of the unit's own, one segment each.
+    const segs = res.segments.filter((s) => s.unitId === "twoLookOll");
+    assertEquals(segs.map((s) => s.stepId), ["eoll", "ocll"], `on "${scramble}"`);
+    const [eoll, ocll] = segs.map((s) => s.phases[0]);
     assert(edgesOriented(eoll.endState), `EOLL left an edge flipped on "${scramble}"`);
     assert(regionSolved(F2L)(eoll.endState), `EOLL broke F2L on "${scramble}"`);
     assert(llOriented(ocll.endState), `OCLL left the last layer unoriented on "${scramble}"`);
@@ -255,7 +255,7 @@ Deno.test("two-look OLL, enabled, solves every scramble in two looks", async () 
   // waiting for twenty solves to meet all three: F2L looks ahead into two-look OLL, and
   // steers away from the dot, the dearest shape, often enough that it may not turn up.
   const eollPhase = cfopDefinition.replacements!.find((r) => r.id === "twoLookOll")!
-    .strategies[0].phases[0];
+    .steps[0].strategies[0].phases[0];
   for (const c of eollSet.cases) {
     assert(runPhase(eollPhase, eollSet.recognitionState(c.id)), `EOLL ${c.id} did not solve`);
   }
@@ -274,7 +274,8 @@ Deno.test("X-cross, XXcross and XXXcross are opt-in, prefer, and fall back throu
     // Tier t holds the blocks of sizes[t] pairs: 4, 6 and 4 ways to choose 1, 2 and 3 slots.
     const ways = { 1: 4, 2: 6, 3: 4 };
     sizes.forEach((n, tier) => {
-      const inTier = r.strategies.filter((s) => (s.tier ?? 0) === tier);
+      assertEquals(r.steps.length, 1, `${id} is one step`);
+      const inTier = r.steps[0].strategies.filter((s) => (s.tier ?? 0) === tier);
       assertEquals(inTier.length, ways[n], `${id} tier ${tier}`);
       for (const s of inTier) assert(s.id.startsWith(`${"x".repeat(n)}cross-`), s.id);
     });
@@ -313,7 +314,9 @@ Deno.test("XXcross, enabled, builds the cross and two pairs, or falls back", asy
 
 Deno.test("XXcross with its searches capped to nothing falls back to a plain cross", async () => {
   const none = Object.fromEntries(
-    cfopDefinition.replacements!.find((r) => r.id === "xxcross")!.strategies.map((s) => [s.id, 1]),
+    cfopDefinition.replacements!.find((r) => r.id === "xxcross")!.steps[0].strategies.map((
+      s,
+    ) => [s.id, 1]),
   );
   const res = await cfop.solve(SCRAMBLES[0], {
     replacements: { xxcross: { enabled: true, searchMaxDepth: none } },
@@ -384,13 +387,15 @@ Deno.test("ZBLS, forced, solves and lands every edge oriented", async () => {
     ]);
     assert(isSolved(applyMoves(framed, res.solution)), `wrong solution for "${scramble}"`);
 
-    const seg = res.segments.find((s) => s.unitId === "zbls")!;
-    assert(seg, `zbls forced but produced no segment on "${scramble}"`);
-    // Each strategy names the three pairs it inserts, in order — which is also how a slot
+    // The unit's two steps: three pairs, then the ZBLS alg.
+    const segs = res.segments.filter((s) => s.unitId === "zbls");
+    assertEquals(segs.map((s) => s.stepId), ["f2l", "zbls"], `on "${scramble}"`);
+    const [pairs, seg] = segs;
+    // The pairs name the order they went in (or the greedy walk), which is also how a slot
     // gets left open for the ZBLS alg. There is no separate "reserve a slot" route.
     assert(
-      /^zbls(FR|FL|BL|BR){3}$/.test(seg.strategyId),
-      `unexpected zbls strategy id ${seg.strategyId}`,
+      /^order(FR|FL|BL|BR){3}$/.test(pairs.strategyId) || pairs.strategyId === "greedy",
+      `unexpected pair strategy id ${pairs.strategyId}`,
     );
     named++;
 
@@ -511,7 +516,7 @@ Deno.test("ZBLS, forced, applies to every solve", async () => {
       ...res.orientation,
     ]);
     assert(isSolved(applyMoves(framed, res.solution)), `wrong solution for "${scramble}"`);
-    const seg = res.segments.find((s) => s.unitId === "zbls");
+    const seg = res.segments.find((s) => s.unitId === "zbls" && s.stepId === "zbls");
     assert(seg, `zbls was forced but did not fire on "${scramble}"`);
     applied++;
     // It must land the whole F2L with every edge oriented — that is what makes the last
@@ -526,6 +531,8 @@ Deno.test("ZBLS, forced, applies to every solve", async () => {
     // the whole segment. Counting rotations across the segment also catches the ones the
     // insert algs legitimately contain (CFOP's F2L data is full of them, and they are
     // executed as written), which is a different thing and not a defect.
+    // The fourth pair already in is the `eoll` strategy, with nothing to align.
+    if (seg.strategyId === "eoll") continue;
     const align = seg.phases.find((p) => p.phaseId === "align");
     assert(align, `no align phase in the zbls segment for "${scramble}"`);
     assert(align.moves.length <= 1, `align emitted ${align.moves.length} moves on "${scramble}"`);
@@ -538,9 +545,9 @@ Deno.test("ZBLS, forced, applies to every solve", async () => {
 });
 
 // ZBLS + ZBLL is what ZBLS is for, and together they now beat plain CFOP outright.
-// Measured over 20 random scrambles: cost 59.12 -> 58.09, moves 54.5 -> 54.1, with ZBLS
-// applying to 20/20. ZBLS alone is dearer (66.61) — its cost only repays when ZBLL is
-// there to collect the oriented edges.
+// Measured over these 20 scrambles: cost 63.52 -> 60.16, moves 49.25 -> 45.10, with ZBLL
+// firing on 18. ZBLS alone is dearer (67.37) — its cost only repays when ZBLL is there to
+// collect the oriented edges.
 Deno.test("ZBLS + ZBLL beats plain CFOP", async () => {
   let plainCost = 0, zbCost = 0, n = 0, withZbll = 0;
   for (const scramble of SCRAMBLES) {

@@ -80,20 +80,22 @@ safety net. Each pair is one alg and there is no search behind it, so pass sets 
 case: `f2l`, `advanced-f2l` and `generated-f2l` together do. Worth about a tenth of F2L over
 deciding a pair at a time. The pieces it is built from — `insertOrderStrategies`,
 `greedyInsertStrategy`, `f2lLookup` — are exported for a method that wants the search in another
-shape; note a Step and a Replacement want opposite `branchVariants` settings, since a Step gets
-lookahead into the next one and a Replacement does not (see `InsertSequenceOptions.branchVariants`).
+shape; with lookahead into the next step, leave `branchVariants` off (see
+`InsertSequenceOptions.branchVariants`).
 
-**Last-slot and mid-insert variants** — `zblsReplacement` (three pairs in a searched order, then an
-alg that inserts the fourth and orients the last-layer edges) and `wvSvExtra` (Winter/Summer
-Variation, spliced part-way through the last insert). For a method where ZBLS is a step rather than
-an option, `f2lThreePairStep` and `zblsStep` are the same route cut in two: the first guarantees the
-slot it leaves open is one ZBLS can reach, so the pair works with lookahead on or off.
+**Last-slot and mid-insert variants** — `zblsReplacement` (two steps: three pairs in a searched
+order, then an alg that inserts the fourth and orients the last-layer edges) and `wvSvExtra`
+(Winter/Summer Variation, spliced part-way through the last insert). For a method where ZBLS is a
+step rather than an option, `f2lThreePairStep` and `zblsStep` are the same route cut in two: the
+first guarantees the slot it leaves open is one ZBLS can reach, so the pair works with lookahead on
+or off.
 
-**Last layer** — `ollStep`, `pllStep`, and the multi-look strategies: `twoLookOllStrategy` (EOLL
-then OCLL, for a method that reaches the last layer with edges unoriented), `ocllPllStrategy` and
-`collEpllStrategy` (both need the edges already oriented), `ollPllStrategy` and `zbllStrategy`. Each
-lookup keys on only what its step reads — orientation for OLL, the U-layer edges for EOLL, the
-corners for COLL — and recognizes up to both pre- and post-AUF.
+**Last layer** — one step per look: `ollStep`, `pllStep`, `eollStep` and `ocllStep` (two-look OLL,
+for a method that reaches the last layer with edges unoriented), `collStep` and `epllStep` (COLL
+needs the edges already oriented), and `zbllStep`. A multi-look last layer is these in a row, as a
+method's core steps or as a replacement's. Each lookup keys on only what its step reads —
+orientation for OLL, the U-layer edges for EOLL, the corners for COLL — and recognizes up to both
+pre- and post-AUF.
 
 ## Why it depends on @moishy/algsets
 

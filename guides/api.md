@@ -92,7 +92,8 @@ interface SolveResult {
 }
 
 interface SolveSegment {
-  unitId: string; // step, replacement or extra id: "cross", "xxcross", "zbll", …
+  unitId: string; // step, replacement or extra id: "cross", "xxcross", "ocllPll", …
+  stepId: string; // the step solved: the unit's own step ("ocll", "pll"); for a core step, unitId
   kind: "step" | "replacement" | "extra";
   strategyId: string; // which strategy won: "orderBRFRFLBL", "xxcross-fr-fl", …
   moves: Move[];
@@ -167,6 +168,7 @@ interface UnitOptions {
   mode?: "compete" | "force" | "prefer"; // overrides the unit's own default
   searchMaxDepth?: Record<phaseId, number>; // caps for the unit's own searches
   searchTimeBudgetMs?: Record<phaseId, number>;
+  stepOptions?: Record<stepId, StepOptions>; // the unit's own steps, like stepOptions above
 }
 ```
 
@@ -323,14 +325,15 @@ interface AlgorithmicPhase {
 }
 ```
 
-**Replacements and Extras** cover a range of core steps with different strategies:
+**Replacements and Extras** cover a range of core steps with steps of their own — any number in
+place of any number:
 
 ```ts
 interface Replacement {
   id: string;
   label?: string;
   region: [fromStepId, toStepId]; // inclusive
-  strategies: Strategy[]; // each solves the whole region
+  steps: Step[]; // run in order; together they solve the whole region
   mode: UnitMode; // the author's default; callers can override
 }
 
@@ -479,10 +482,11 @@ fallback?, caps?, costModel?, maxDepth?, maxNodes?, timeBudgetMs? })`;
 **Last slot** — `f2lThreePairStep`, `zblsStep`, `zblsReplacement`, `zblsPhase`, `lastSlotReachable`,
 `wvSvExtra`, `lastSlotSignature`, `alignSlotToFront`, `alignOpenSlotToFront`.
 
-**Last layer** — steps `ollStep(oll)`, `pllStep(pll)`; strategies `twoLookOllStrategy`,
-`ocllPllStrategy`, `collEpllStrategy`, `ollPllStrategy`, `zbllStrategy`; lookups `ollLookup`,
-`pllLookup`, `ocllLookup`, `eollLookup`, `collLookup`, `epllLookup`; goals `edgesOriented`,
-`cornersOriented`, `llOriented`, `cornersSolved`, `cornersSolvedUpToAUF`.
+**Last layer** — steps `ollStep(oll)`, `pllStep(pll)`, `eollStep(eoll)`, `ocllStep(oll)`,
+`collStep(coll, pll)`, `epllStep(pll)`, `zbllStep(zbll, pll)` — a multi-look last layer is several
+of these in a row, as core steps or as a unit's steps; lookups `ollLookup`, `pllLookup`,
+`ocllLookup`, `eollLookup`, `collLookup`, `epllLookup`; goals `edgesOriented`, `cornersOriented`,
+`llOriented`, `cornersSolved`, `cornersSolvedUpToAUF`.
 
 ---
 

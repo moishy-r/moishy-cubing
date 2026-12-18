@@ -43,18 +43,20 @@ import { oll as ollSet } from "@moishy/algsets/oll";
 import { pll as pllSet } from "@moishy/algsets/pll";
 import {
   blockSearch,
-  collEpllStrategy,
+  collStep,
   CROSS,
   crossPairsStrategies,
   edgesOriented,
+  eollStep,
+  epllStep,
   f2lLookup,
   f2lOrderedStep,
   f2lSlotLookups,
+  ocllStep,
   ollStep,
   pllStep,
-  twoLookOllStrategy,
   wvSvExtra,
-  zbllStrategy,
+  zbllStep,
   zblsReplacement,
 } from "@moishy/steps";
 import { zbls as zblsSet } from "@moishy/algsets/zbls";
@@ -115,15 +117,14 @@ const pll = pllStep(pllSet);
 // --- Replacements ------------------------------------------------------------
 
 /**
- * ZBLS over the whole F2L span: insert three pairs, then finish the fourth with an alg
- * that orients the last-layer edges on the way, so OLL is guaranteed to be one of the
- * seven OCLL shapes.
+ * ZBLS over the whole F2L span, as two steps of its own — exactly ZB's: `f2l` inserts three
+ * pairs, then `zbls` finishes the fourth with an alg that orients the last-layer edges on
+ * the way, so OLL is guaranteed to be one of the seven OCLL shapes.
  *
  * The span is the whole `f2l` step, not just the last insert, because the constraint is
- * on the pair *order*: the data is authored for the front-right slot, so the earlier steps are the
- * ones that have to leave a usable slot open. `@moishy/steps` registers two strategies
- * for that — reserve FR deliberately, or insert greedily and align whatever is left with
- * a single `y` — and the cost race picks. Never a `y2`.
+ * on the pair *order*: the data is authored for the front-right slot, so the three pairs
+ * have to leave a slot open that a single `y` brings there. The `["f2l", "zbls"]` scope
+ * pair has the three pairs weigh the ZBLS case they leave. Never a `y2`.
  *
  * `compete`, so the runner solves the span both ways and keeps the cheaper whole solve.
  * ZBLS spends moves in F2L to save them in the last layer, so whether it wins is a real
@@ -139,7 +140,7 @@ const pll = pllStep(pllSet);
  * `replacements: { zbls: { enabled: true, mode: "force" } }` to see it regardless; it is
  * correct, just not cheaper.
  */
-const zbls = zblsReplacement(zblsSet, F2L_CASES);
+const zbls = zblsReplacement(zblsSet, eollSet, F2L_CASES, f2lLookup(F2L_SETS));
 
 /**
  * X-cross, XXcross and XXXcross over `[cross, cross]`: the cross and one, two or three F2L
@@ -179,11 +180,15 @@ const crossPairs = (pairs: 1 | 2 | 3, id: string, label: string): Replacement =>
   label,
   region: ["cross", "cross"],
   mode: "prefer",
-  strategies: crossPairsStrategies(pairs, {
-    costModel: SPEED,
-    fallback: true,
-    caps: { 3: { maxNodes: XXX_MAX_NODES } },
-  }),
+  steps: [{
+    id,
+    label,
+    strategies: crossPairsStrategies(pairs, {
+      costModel: SPEED,
+      fallback: true,
+      caps: { 3: { maxNodes: XXX_MAX_NODES } },
+    }),
+  }],
 });
 /** XXXcross gives up after this many retained states (≈ several seconds a search). */
 const XXX_MAX_NODES = 2_000_000;
@@ -230,7 +235,7 @@ const zbll: Extra = {
   region: ["oll", "pll"],
   mode: "compete",
   trigger: llEdgesOriented,
-  strategies: [zbllStrategy(zbllSet, pllSet)],
+  steps: [zbllStep(zbllSet, pllSet)],
 };
 
 /**
@@ -244,7 +249,7 @@ const collEpll: Extra = {
   region: ["oll", "pll"],
   mode: "compete",
   trigger: llEdgesOriented,
-  strategies: [collEpllStrategy(collSet, pllSet)],
+  steps: [collStep(collSet, pllSet), epllStep(pllSet)],
 };
 
 /**
@@ -275,7 +280,7 @@ const twoLookOll: Replacement = {
   label: "Two-look OLL (EOLL + OCLL)",
   region: ["oll", "oll"],
   mode: "force",
-  strategies: [twoLookOllStrategy(eollSet, ollSet)],
+  steps: [eollStep(eollSet), ocllStep(ollSet)],
 };
 
 // --- Colour neutrality --------------------------------------------------------
@@ -319,10 +324,11 @@ export const cfopDefinition: MethodDefinition = {
         ["cross", "f2l"],
         ["f2l", "oll"],
         ["oll", "pll"],
-        // Two-look OLL's own phases: pick the EOLL alg that leaves the cheaper OCLL, and
-        // the OCLL alg that leaves the cheaper PLL.
+        // The units' own steps: two-look OLL's EOLL weighs the OCLL it leaves, COLL the EPLL,
+        // and ZBLS's three pairs the ZBLS alg.
         ["eoll", "ocll"],
-        ["ocll", "pll"],
+        ["coll", "epll"],
+        ["f2l", "zbls"],
       ],
     },
   },

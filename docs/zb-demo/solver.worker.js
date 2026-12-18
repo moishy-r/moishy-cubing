@@ -68,6 +68,7 @@ self.addEventListener("message", async (ev) => {
       solutionString: result.solutionString,
       segments: result.segments.map((seg) => ({
         unitId: seg.unitId,
+        stepId: seg.stepId,
         kind: seg.kind,
         strategyId: seg.strategyId,
         cost: seg.cost,

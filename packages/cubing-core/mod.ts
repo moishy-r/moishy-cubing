@@ -28,7 +28,7 @@
  */
 
 /** This package's version; kept equal to `deno.json` by a test. */
-export const VERSION = "2.0.0";
+export const VERSION = "3.0.0";
 
 export {
   formatAlg,

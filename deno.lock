@@ -142,34 +142,34 @@
     "members": {
       "packages/algsets": {
         "dependencies": [
-          "jsr:@moishy/cubing-core@2"
+          "jsr:@moishy/cubing-core@3"
         ]
       },
       "packages/apb": {
         "dependencies": [
-          "jsr:@moishy/algsets@^1.0.1",
-          "jsr:@moishy/cubing-core@2",
-          "jsr:@moishy/steps@2"
+          "jsr:@moishy/algsets@^1.0.2",
+          "jsr:@moishy/cubing-core@3",
+          "jsr:@moishy/steps@3"
         ]
       },
       "packages/cfop": {
         "dependencies": [
-          "jsr:@moishy/algsets@^1.0.1",
-          "jsr:@moishy/cubing-core@2",
-          "jsr:@moishy/steps@2"
+          "jsr:@moishy/algsets@^1.0.2",
+          "jsr:@moishy/cubing-core@3",
+          "jsr:@moishy/steps@3"
         ]
       },
       "packages/steps": {
         "dependencies": [
-          "jsr:@moishy/algsets@^1.0.1",
-          "jsr:@moishy/cubing-core@2"
+          "jsr:@moishy/algsets@^1.0.2",
+          "jsr:@moishy/cubing-core@3"
         ]
       },
       "packages/zb": {
         "dependencies": [
-          "jsr:@moishy/algsets@^1.0.1",
-          "jsr:@moishy/cubing-core@2",
-          "jsr:@moishy/steps@2"
+          "jsr:@moishy/algsets@^1.0.2",
+          "jsr:@moishy/cubing-core@3",
+          "jsr:@moishy/steps@3"
         ]
       }
     }

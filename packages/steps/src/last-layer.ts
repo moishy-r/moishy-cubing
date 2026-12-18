@@ -32,7 +32,6 @@ import {
   orientationSignature,
   parseAlg,
   type Step,
-  type Strategy,
 } from "@moishy/cubing-core";
 
 /** The four AUF alignments, as move lists. */
@@ -151,19 +150,32 @@ export function collLookup(coll: AlgSet, pll: AlgSet): CaseLookup {
   );
 }
 
-// --- Steps and strategies -----------------------------------------------------
+// --- Steps --------------------------------------------------------------------
+//
+// One alg each. A two-look last layer is two of these in a row — as core Steps, or as the
+// Steps of a Replacement standing in for one (`replacement: { steps: [ocllStep(oll),
+// pllStep(pll)] }`) — and the lookahead between them picks the first alg that leaves the
+// cheaper second one, when the lookahead scope pairs their ids.
 
-/** Full OLL as a step: orient the last layer in one alg. */
-export function ollStep(oll: AlgSet, opts: { id?: string; label?: string } = {}): Step {
-  const id = opts.id ?? "oll";
+type StepOpts = { id?: string; label?: string };
+
+/** A Step of one strategy holding one algorithmic phase, all three sharing an id. */
+function algStep(
+  id: string,
+  label: string,
+  goal: (s: CubeState) => boolean,
+  cases: CaseLookup,
+): Step {
   return {
     id,
-    label: opts.label ?? "OLL",
-    strategies: [{
-      id,
-      phases: [{ kind: "algorithmic", id, goal: llOriented, cases: ollLookup(oll), auf: ["U"] }],
-    }],
+    label,
+    strategies: [{ id, phases: [{ kind: "algorithmic", id, goal, cases, auf: ["U"] }] }],
   };
+}
+
+/** Full OLL as a step: orient the last layer in one alg. */
+export function ollStep(oll: AlgSet, opts: StepOpts = {}): Step {
+  return algStep(opts.id ?? "oll", opts.label ?? "OLL", llOriented, ollLookup(oll));
 }
 
 /** The PLL phase: permute the last layer, finishing the solve. */
@@ -172,117 +184,53 @@ export function pllPhase(pll: AlgSet, id = "pll"): AlgorithmicPhase {
 }
 
 /** PLL as a step: permute the last layer, finishing the solve. */
-export function pllStep(pll: AlgSet, opts: { id?: string; label?: string } = {}): Step {
+export function pllStep(pll: AlgSet, opts: StepOpts = {}): Step {
   const id = opts.id ?? "pll";
-  return {
-    id,
-    label: opts.label ?? "PLL",
-    strategies: [{
-      id,
-      phases: [pllPhase(pll, id)],
-    }],
-  };
+  return { id, label: opts.label ?? "PLL", strategies: [{ id, phases: [pllPhase(pll, id)] }] };
 }
 
 /**
- * OCLL + PLL as one strategy — the two-look last layer for someone who does not know
- * full OLL. Lookahead across `ocll -> pll` picks the OCLL variant that sets up the
- * cheaper PLL.
+ * EOLL as a step: orient the last-layer edges — two-look OLL's first look, three cases
+ * instead of OLL's 57. Needs nothing from earlier steps, so it works in a method that, like
+ * CFOP, reaches the last layer with the edges unoriented. A skip is free: a step whose goal
+ * already holds costs no moves.
  */
-export function ocllPllStrategy(oll: AlgSet, pll: AlgSet, id = "ocllPll"): Strategy {
-  return {
-    id,
-    label: "OCLL + PLL",
-    phases: [
-      {
-        kind: "algorithmic",
-        id: "ocll",
-        goal: cornersOriented,
-        cases: ocllLookup(oll),
-        auf: ["U"],
-      },
-      pllPhase(pll),
-    ],
-  };
+export function eollStep(eoll: AlgSet, opts: StepOpts = {}): Step {
+  return algStep(opts.id ?? "eoll", opts.label ?? "EOLL", edgesOriented, eollLookup(eoll));
 }
 
 /**
- * Two-look OLL as one strategy: orient the edges (EOLL), then the corners (OCLL).
- *
- * What most people learn before full OLL — 3 edge cases and 7 corner cases instead of 57.
- * Unlike {@link ocllPllStrategy} it needs nothing from earlier steps, so it works in a
- * method that, like CFOP, reaches the last layer with the edges unoriented. A skip of
- * either look is free: a phase whose goal already holds costs no moves.
+ * OCLL as a step: orient the last-layer corners, given the edges already are — two-look
+ * OLL's second look, or the first half of OCLL + PLL. Seven cases, taken from OLL.
  */
-export function twoLookOllStrategy(eoll: AlgSet, oll: AlgSet, id = "twoLookOll"): Strategy {
-  return {
-    id,
-    label: "EOLL + OCLL",
-    phases: [
-      {
-        kind: "algorithmic",
-        id: "eoll",
-        goal: edgesOriented,
-        cases: eollLookup(eoll),
-        auf: ["U"],
-      },
-      { kind: "algorithmic", id: "ocll", goal: llOriented, cases: ocllLookup(oll), auf: ["U"] },
-    ],
-  };
+export function ocllStep(oll: AlgSet, opts: StepOpts = {}): Step {
+  return algStep(opts.id ?? "ocll", opts.label ?? "OCLL", llOriented, ocllLookup(oll));
 }
 
-/** COLL + EPLL as one strategy: solve the corners outright, then permute the edges. */
-export function collEpllStrategy(coll: AlgSet, pll: AlgSet, id = "collEpll"): Strategy {
-  return {
-    id,
-    label: "COLL + EPLL",
-    phases: [
-      {
-        kind: "algorithmic",
-        id: "coll",
-        goal: cornersSolved,
-        cases: collLookup(coll, pll),
-        auf: ["U"],
-      },
-      { kind: "algorithmic", id: "epll", goal: isSolved, cases: epllLookup(pll), auf: ["U"] },
-    ],
-  };
+/** COLL as a step: solve the last-layer corners outright, given the edges are oriented. */
+export function collStep(coll: AlgSet, pll: AlgSet, opts: StepOpts = {}): Step {
+  return algStep(opts.id ?? "coll", opts.label ?? "COLL", cornersSolved, collLookup(coll, pll));
 }
 
-/** OLL + PLL as one strategy — for a method wanting both in a single unit. */
-export function ollPllStrategy(oll: AlgSet, pll: AlgSet, id = "ollPll"): Strategy {
-  return {
-    id,
-    label: "OLL + PLL",
-    phases: [
-      { kind: "algorithmic", id: "oll", goal: llOriented, cases: ollLookup(oll), auf: ["U"] },
-      pllPhase(pll),
-    ],
-  };
+/** EPLL as a step: permute the last-layer edges, the corners being solved. Four cases. */
+export function epllStep(pll: AlgSet, opts: StepOpts = {}): Step {
+  return algStep(opts.id ?? "epll", opts.label ?? "EPLL", isSolved, epllLookup(pll));
 }
 
 /**
- * ZBLL as one strategy: the whole last layer in a single alg, given the edges are
- * already oriented.
+ * ZBLL as a step: the whole last layer in a single alg, given the edges are already
+ * oriented.
  *
  * That precondition is the point — ZBLL is what a last-slot set like ZBLS is *for*.
  * Orienting the edges during the last insert costs a few moves and buys the entire last
  * layer in one alg, which is a trade that only shows up when both halves are wired.
  * Falls through to PLL for the corners-already-solved states the 472-case set omits.
  */
-export function zbllStrategy(zbll: AlgSet, pll: AlgSet, id = "zbll"): Strategy {
-  return {
-    id,
-    label: "ZBLL",
-    phases: [{
-      kind: "algorithmic",
-      id: "zbll",
-      goal: isSolved,
-      cases: fallThrough(
-        aufInvariantLookup(zbll, zbll.signature),
-        aufInvariantLookup(pll, pll.signature),
-      ),
-      auf: ["U"],
-    }],
-  };
+export function zbllStep(zbll: AlgSet, pll: AlgSet, opts: StepOpts = {}): Step {
+  return algStep(
+    opts.id ?? "zbll",
+    opts.label ?? "ZBLL",
+    isSolved,
+    fallThrough(aufInvariantLookup(zbll, zbll.signature), aufInvariantLookup(pll, pll.signature)),
+  );
 }

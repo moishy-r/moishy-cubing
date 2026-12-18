@@ -10,16 +10,14 @@
 // steps did not take, so the data only applies once the open slot is *physically* at FR.
 //
 // So the three inserts before it are run as a pair-*order* search (see ./f2l-order.ts):
-// one strategy per choice of which three pairs go in and in what order, each ending with
-// {@link alignOpenSlotToFront}. Which slot is left open is then something the strategy
-// named rather than something the walk happened to leave, and there is nothing left for a
-// separate "reserve a slot" mechanism to do — reserving one is leaving it out of the
-// order. The cost race picks among all 24.
+// one strategy per choice of which three pairs go in and in what order, each required to
+// leave the open slot where the last-slot step can reach it ({@link lastSlotReachable}).
+// Which slot is left open is then something the order named rather than something the walk
+// happened to leave. The cost race picks among all 24.
 //
-// Alignment is at most a single `y`. A slot two quarter turns away (the one diagonally
-// opposite) is deliberately unreachable: `y2` to set up a last slot is not something a
-// solver does, so the phase offers only `y` and `y'` and the strategy simply drops out
-// of the race when neither suffices. That is also why the back-slot tie-break in
+// Alignment is at most a single `y` ({@link alignOpenSlotToFront}). A slot two quarter
+// turns away (the one diagonally opposite) is deliberately unreachable: `y2` to set up a
+// last slot is not something a solver does, so the phase offers only `y` and `y'`. That is also why the back-slot tie-break in
 // ./f2l.ts matters here — it makes an equal-cost order leave a FRONT slot last, and both
 // front slots are within one `y` of FR.
 
@@ -41,15 +39,14 @@ import {
   type Replacement,
   solvedCube,
   type Step,
-  type Strategy,
 } from "@moishy/cubing-core";
-import { eollLookup, llOriented, pllPhase } from "./last-layer.ts";
+import { eollLookup, llOriented, pllStep } from "./last-layer.ts";
 import {
   greedyInsertStrategy,
   insertOrderStrategies,
   type InsertSequenceOptions,
 } from "./f2l-order.ts";
-import { F2L, F2L_OFFER_ORDER, F2L_SLOT, type F2lSlot, openSlots, slotAt } from "./f2l.ts";
+import { F2L, F2L_SLOT, type F2lSlot, openSlots, slotAt } from "./f2l.ts";
 
 // Each y-power paired with its inverse, as states. Conjugating by one of these turns the
 // whole case round the U-D axis: positions, cubie identities and edge orientations together.
@@ -174,20 +171,16 @@ function zblsPhase(set: AlgSet, id = "zbls"): AlgorithmicPhase {
 }
 
 /**
- * ZBLS as a `compete` Replacement over a method's F2L step: insert three pairs, then
- * finish the fourth with an alg that orients the last-layer edges on the way.
+ * ZBLS as a `compete` Replacement over a method's F2L step: the two Steps a ZB solve has
+ * there, {@link f2lThreePairStep} and then {@link zblsStep} — three pairs, then the fourth
+ * with an alg that orients the last-layer edges on the way.
  *
- * One strategy per choice of which three pairs go in and in what order — 24 of them — each
- * followed by the alignment and the ZBLS alg. That is the pair-order search of ./f2l-order.ts,
- * and it needs no reservation at all: the predecessor had a dedicated goal that refused to
- * fill one particular slot, plus a second strategy that inserted greedily and aligned
- * whatever was left, and both are gone.
- *
- * **Twenty-four and not six, which an earlier pass here got wrong.** A last-slot set
- * constrains the slot's *physical* position, not which cubie pair sits in it, so an FL- or
- * BR-open state is an ordinary FR case after one `y'`/`y` — see {@link lastSlotSignature},
- * which reads the pair in the frame where its slot is at the front. Only BL, needing a `y2`,
- * is out of reach, and its orders simply fail the alignment and drop out of the race.
+ * The first Step races every order of every three pairs, each required to leave a slot
+ * ZBLS can reach: within one `y` of the front. **That is all of them but the diagonal.** A
+ * last-slot set constrains the slot's *physical* position, not which cubie pair sits in it,
+ * so an FL- or BR-open state is an ordinary FR case after one `y'`/`y` — see
+ * {@link lastSlotSignature}, which reads the pair in the frame where its slot is at the
+ * front. Only BL, needing a `y2`, is out of reach.
  *
  * That is worth stating because the opposite was concluded here first, from a recognition
  * failure: the old cubie-keyed signature matched none of those states, which was read as "no
@@ -195,42 +188,28 @@ function zblsPhase(set: AlgSet, id = "zbls"): AlgorithmicPhase {
  * solvable within a single `y` against the 22 the cubie-keyed signature could see. A
  * recognition miss is not evidence that no alg applies.
  *
- * What the alignment is for is emitting that rotation for execution — including the case
- * where an insert's own alg contained a net `y`, leaving the open slot correct but no longer
- * physically at front-right (measured: 32 of 166 completed orders hand over a drifted frame).
- * Nothing strips or rewrites a rotation.
- *
  * `compete` rather than `force`: ZBLS costs more moves than a plain insert and pays for
  * itself only in the last layer, so whether it is worth it is a genuine cost question —
  * and the runner judges a compete unit on the *whole* solve, which is exactly that
  * comparison. Opt-in and off by default like every replacement.
  *
  * `region` is the whole F2L step, because the constraint is on the pair *order*: which slot
- * is left open is decided by the three inserts, not by the last one.
+ * is left open is decided by the three inserts, not by the last one. Its Steps are `f2l` and
+ * `zbls`; pair them in the lookahead scope for the first to weigh the second.
  */
 export function zblsReplacement(
-  set: AlgSet,
+  zbls: AlgSet,
+  eoll: AlgSet,
   f2lCases: Readonly<Record<F2lSlot, CaseLookup>>,
+  greedyCases: CaseLookup,
   opts: { id?: string; region?: [string, string] } = {},
 ): Replacement {
   return {
     id: opts.id ?? "zbls",
     label: "ZBLS",
-    // The single F2L step (`f2lOrderedStep`). A method still using the four-step shape
-    // passes `region: ["f2l1", "f2l4"]`.
     region: opts.region ?? ["f2l", "f2l"],
     mode: "compete",
-    // Any three pairs, in any order. Whichever slot is left over is fine as long as it is
-    // within one `y` of the front — no reservation, see above.
-    strategies: insertOrderStrategies(f2lCases, {
-      slots: F2L_OFFER_ORDER,
-      take: 3,
-      strategyPrefix: "zbls",
-    }).map((s): Strategy => ({
-      ...s,
-      label: `ZBLS (${s.label})`,
-      phases: [...s.phases, alignOpenSlotToFront(), zblsPhase(set)],
-    })),
+    steps: [f2lThreePairStep(f2lCases, greedyCases), zblsStep(zbls, eoll)],
   };
 }
 
@@ -239,9 +218,9 @@ export { zblsPhase };
 
 // --- ZBLS as a core step -------------------------------------------------------
 //
-// The same route as `zblsReplacement`, cut in two: a method built on ZBLS has "three pairs"
-// and "ZBLS" as steps of its own, each with its own settings and its own place in the
-// lookahead scope.
+// A method built on ZBLS has "three pairs" and "ZBLS" as steps of its own, each with its own
+// settings and its own place in the lookahead scope. `zblsReplacement` is the same two Steps
+// standing in for a method's whole F2L step.
 //
 // What the cut must not lose is the guarantee that the second step can always run. Inside one
 // strategy, an order that leaves the open slot a `y2` away fails its alignment and drops out
@@ -369,7 +348,8 @@ export function wvSvSignature(): (s: CubeState) => string {
  * layer comes out fully oriented, so the region covers the OLL step outright.
  *
  * A method with no PLL step of its own to land on — one whose last layer is a single ZBLL
- * step — passes `pll`, and the splice finishes the solve: `region: ["zbls", "zbll"]`.
+ * step — passes `pll`, and the splice finishes the solve with a PLL step of its own:
+ * `region: ["zbls", "zbll"]`.
  */
 export function wvSvExtra(
   wv: AlgSet,
@@ -387,24 +367,30 @@ export function wvSvExtra(
     // repay. Forced, it fired and made a measured solve worse (55.75 -> 58.58).
     mode: "compete",
     trigger: { kind: "checkpoint" },
-    strategies: [{
-      id: "wvSv",
-      phases: [
-        alignOpenSlotToFront("wvSvAlign"),
-        {
-          kind: "algorithmic",
+    steps: [
+      {
+        id: "wvSv",
+        label: "WV/SV",
+        strategies: [{
           id: "wvSv",
-          // Covers both steps of the region: the pair goes in AND the last layer ends
-          // fully oriented, so the next thing is PLL.
-          goal: (s) => regionSolved(F2L)(s) && llOriented(s),
-          cases: fallThrough(
-            aufInvariantLookup(wv, sig),
-            aufInvariantLookup(sv, sig),
-          ),
-          auf: ["U"],
-        },
-        ...(opts.pll ? [pllPhase(opts.pll)] : []),
-      ],
-    }],
+          phases: [
+            alignOpenSlotToFront("wvSvAlign"),
+            {
+              kind: "algorithmic",
+              id: "wvSv",
+              // The pair goes in AND the last layer ends fully oriented, so the next
+              // thing is PLL.
+              goal: (s) => regionSolved(F2L)(s) && llOriented(s),
+              cases: fallThrough(
+                aufInvariantLookup(wv, sig),
+                aufInvariantLookup(sv, sig),
+              ),
+              auf: ["U"],
+            },
+          ],
+        }],
+      },
+      ...(opts.pll ? [pllStep(opts.pll)] : []),
+    ],
   };
 }

@@ -30,7 +30,7 @@
  */
 
 /** This package's version; kept equal to `deno.json` by a test. */
-export const VERSION = "2.0.0";
+export const VERSION = "3.0.0";
 
 export {
   BACK_222,
@@ -83,25 +83,25 @@ export {
 } from "./src/last-slot.ts";
 
 export {
-  collEpllStrategy,
   collLookup,
+  collStep,
   cornersOriented,
   cornersSolved,
   cornersSolvedUpToAUF,
   edgesOriented,
   eollLookup,
+  eollStep,
   epllLookup,
+  epllStep,
   llOriented,
   ocllLookup,
-  ocllPllStrategy,
+  ocllStep,
   ollLookup,
-  ollPllStrategy,
   ollStep,
   pllLookup,
   pllPhase,
   pllStep,
-  twoLookOllStrategy,
-  zbllStrategy,
+  zbllStep,
 } from "./src/last-layer.ts";
 
 export {

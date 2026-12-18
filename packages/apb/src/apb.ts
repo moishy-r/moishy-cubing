@@ -119,11 +119,13 @@ import { aufInvariantLookup, regionLookup } from "@moishy/algsets";
 import {
   block223Step,
   BLOCK_MOVES,
-  collEpllStrategy,
+  collStep,
   cornersOriented,
-  ocllPllStrategy,
-  ollPllStrategy,
+  epllStep,
+  ocllStep,
+  ollStep,
   pllLookup as pllLookupFor,
+  pllStep,
 } from "@moishy/steps";
 import {
   AFTER_BR,
@@ -249,7 +251,7 @@ const ocllPll: Replacement = {
   label: "OCLL + PLL",
   region: ["zbll", "zbll"],
   mode: "force",
-  strategies: [ocllPllStrategy(ollSet, pllSet)],
+  steps: [ocllStep(ollSet), pllStep(pllSet)],
 };
 
 // collEpll: COLL (orient + permute LL corners) then EPLL. EPLL is not its own
@@ -268,7 +270,7 @@ const collEpll: Replacement = {
   label: "COLL + EPLL",
   region: ["zbll", "zbll"],
   mode: "force",
-  strategies: [collEpllStrategy(collSet, pllSet)],
+  steps: [collStep(collSet, pllSet), epllStep(pllSet)],
 };
 
 // eoPair (region [brPair, eo]): form the BR pair by search, then the insert that
@@ -353,12 +355,17 @@ const eoPair: Replacement = {
   label: "EOPair",
   region: ["brPair", "eo"],
   mode: "compete",
-  strategies: [{
+  // One Step: forming the pair and inserting it is one step to a solver, as a pair is in F2L.
+  steps: [{
     id: "eoPair",
-    phases: [
-      formPairRU,
-      alg("eoPairInsert", regionSolvedAndEO(AFTER_BR), eoPairInsertLookup),
-    ],
+    label: "EOPair",
+    strategies: [{
+      id: "eoPair",
+      phases: [
+        formPairRU,
+        alg("eoPairInsert", regionSolvedAndEO(AFTER_BR), eoPairInsertLookup),
+      ],
+    }],
   }],
 };
 
@@ -414,13 +421,11 @@ const lsLookup = regionLookup(
   pieceSignature([4], [8]),
   (c) => drSolved(lxsSet.recognitionState(c.id)),
 );
-const eodrLs: Replacement = {
-  id: "eodrLs",
-  label: "EODR + LS",
-  region: ["eo", "lxs"],
-  mode: "compete",
+const eodrStep: Step = {
+  id: "eodr",
+  label: "EODR",
   strategies: [{
-    id: "eodrLs",
+    id: "eodr",
     // eodr recognizes on the orientation of the 6 EODR edges (by slot) + the DR
     // location it must route (geometry.ts `eodrSignature`). It does NOT fix the
     // U-edge / FR *permutation* (LXS/ZBLL do), so keying on their positions — as
@@ -432,9 +437,20 @@ const eodrLs: Replacement = {
         (s) => regionSolvedAndEO(AFTER_BR)(s) && drSolved(s),
         regionLookup(eodrSet, eodrSignature()),
       ),
-      alg("ls", regionSolvedAndEO(F2L), lsLookup),
     ],
   }],
+};
+const lsStep: Step = {
+  id: "ls",
+  label: "LS",
+  strategies: [{ id: "ls", phases: [alg("ls", regionSolvedAndEO(F2L), lsLookup)] }],
+};
+const eodrLs: Replacement = {
+  id: "eodrLs",
+  label: "EODR + LS",
+  region: ["eo", "lxs"],
+  mode: "compete",
+  steps: [eodrStep, lsStep],
 };
 
 // --- Extras ------------------------------------------------------------------
@@ -449,7 +465,7 @@ const ollExtra = {
   region: ["eo", "zbll"] as [string, string],
   mode: "force" as const,
   trigger: { kind: "boundary" as const, test: regionSolved(F2L) },
-  strategies: [ollPllStrategy(ollSet, pllSet)],
+  steps: [ollStep(ollSet), pllStep(pllSet)],
 };
 
 // zbls (region [eo, lxs], boundary trigger = DR already solved after brPair):
@@ -484,9 +500,13 @@ const zblsExtra = {
     kind: "boundary" as const,
     test: (s: CubeState) => regionSolved(AFTER_BR)(s) && drSolved(s),
   },
-  strategies: [{
+  steps: [{
     id: "zbls",
-    phases: [alg("zbls", regionSolvedAndEO(F2L), aufInvariantLookup(zblsSet, zblsSignature()))],
+    label: "ZBLS",
+    strategies: [{
+      id: "zbls",
+      phases: [alg("zbls", regionSolvedAndEO(F2L), aufInvariantLookup(zblsSet, zblsSignature()))],
+    }],
   }],
 };
 
@@ -511,10 +531,18 @@ const winterSummerVariation = {
   region: ["lxs", "zbll"] as [string, string],
   mode: "compete" as const, // checkpoint extras always race; other modes are a SettingsError
   trigger: { kind: "checkpoint" as const },
-  strategies: [{
-    id: "wvSv",
-    phases: [alg("wvSv", cornersOriented, wvSvLookup), alg("pll", isSolved, pllLookup)],
-  }],
+  steps: [
+    {
+      id: "wvSv",
+      label: "WV/SV",
+      strategies: [{ id: "wvSv", phases: [alg("wvSv", cornersOriented, wvSvLookup)] }],
+    },
+    {
+      id: "pll",
+      label: "PLL",
+      strategies: [{ id: "pll", phases: [alg("pll", isSolved, pllLookup)] }],
+    },
+  ],
 };
 
 // backSlotEoLxs (replacement, region [brPair..lxs]): the front-pair-first F2L+EO
@@ -537,22 +565,35 @@ const eoBackSlotLookup = regionLookup(
 // mirroring the EO step's `dbr` back-pair-solved subset — so its goal is this front
 // region + EO, NOT AFTER_BR, which would wrongly demand the back slot.)
 const AFTER_FRONT = { corners: [4, 5, 6], edges: [5, 6, 7, 8, 9, 10] } as const;
-const backSlotEoLxs: Replacement = {
-  id: "backSlotEoLxs",
-  label: "Back-slot EO + LXS",
-  region: ["brPair", "lxs"],
-  mode: "compete",
+// Insert the front-right pair (DFR 4 + FR 8) by alg — the mirror of brPair, recognized on
+// those two pieces. Every frPair alg keeps block223 intact (fixed-frame, verified), so this
+// leaves the block solved + front pair in.
+const frPairStep: Step = {
+  id: "frPair",
+  label: "FR pair",
   strategies: [{
-    id: "backSlotEoLxs",
+    id: "frPair",
     phases: [
-      // Insert the front-right pair (DFR 4 + FR 8) by alg — the mirror of brPair,
-      // recognized on those two pieces. Every frPair alg keeps block223 intact
-      // (fixed-frame, verified), so this leaves the block solved + front pair in.
       alg("frPair", regionSolved(AFTER_FRONT), regionLookup(frPairSet, pieceSignature([4], [8]))),
-      alg("eoBackSlot", regionSolvedAndEO(AFTER_FRONT), eoBackSlotLookup),
-      // Back slot = DBR corner (7) + BR edge (11) + DR edge (4): backSlotLxs
-      // solves the back-right slot, so it recognizes on those pieces (not the
-      // front DFR/FR slot that frPair handles).
+    ],
+  }],
+};
+const eoBackSlotStep: Step = {
+  id: "eoBackSlot",
+  label: "EO (back slot open)",
+  strategies: [{
+    id: "eoBackSlot",
+    phases: [alg("eoBackSlot", regionSolvedAndEO(AFTER_FRONT), eoBackSlotLookup)],
+  }],
+};
+// Back slot = DBR corner (7) + BR edge (11) + DR edge (4): lxsBackSlot solves the back-right
+// slot, so it recognizes on those pieces (not the front DFR/FR slot that frPair handles).
+const lxsBackSlotStep: Step = {
+  id: "lxsBackSlot",
+  label: "LXS (back slot)",
+  strategies: [{
+    id: "lxsBackSlot",
+    phases: [
       alg(
         "lxsBackSlot",
         regionSolvedAndEO(F2L),
@@ -560,6 +601,13 @@ const backSlotEoLxs: Replacement = {
       ),
     ],
   }],
+};
+const backSlotEoLxs: Replacement = {
+  id: "backSlotEoLxs",
+  label: "Back-slot EO + LXS",
+  region: ["brPair", "lxs"],
+  mode: "compete",
+  steps: [frPairStep, eoBackSlotStep, lxsBackSlotStep],
 };
 
 // --- The Method definition ---------------------------------------------------
@@ -570,8 +618,8 @@ const backSlotEoLxs: Replacement = {
  * `eodr`, `zbls`, `wv/sv`, `lxsBackSlot`) are wired against their (currently
  * empty) sets, so they light up the moment those algs land; they are opt-in
  * (disabled) and produce no candidate until then. Recommended defaults ship
- * Lookahead on (depth 1) across every adjacent core-Step pair plus the
- * intra-strategy `ocll->pll` / `eodr->ls` / `frPair->eoBackSlot->lxsBackSlot` pairs.
+ * Lookahead on (depth 1) across every adjacent core-Step pair plus the units' own
+ * `ocll->pll` / `coll->epll` / `eodr->ls` / `frPair->eoBackSlot->lxsBackSlot` pairs.
  *
  * **Costed by trangium's algSpeed** (`createAlgSpeedCostModel`), the same model CFOP uses:
  * every alg choice and every search *result* is priced as a whole sequence by a finger

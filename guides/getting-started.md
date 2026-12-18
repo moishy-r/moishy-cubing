@@ -55,8 +55,9 @@ recommended ones.
 
 ## Reading the Result
 
-The interesting part is `segments` — one entry per solved _unit_ (a step, or a replacement spanning
-several steps), in execution order:
+The interesting part is `segments` — one entry per solved step, in execution order. A replacement or
+extra contributes one per step of its own, each with the unit's id as `unitId` and its step's as
+`stepId`:
 
 ```ts
 for (const seg of res.segments) {

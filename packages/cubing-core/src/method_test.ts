@@ -113,14 +113,17 @@ function regionMethod() {
     id: "combined",
     region: ["half1", "half2"],
     mode: "compete",
-    strategies: [{
-      id: "combined-alg",
-      phases: [
-        algPhase("p", isSolved, [{
-          state: caseState,
-          case: { id: "sexy", algs: [{ moves: parseAlg("R U R' U'") }] },
-        }]),
-      ],
+    steps: [{
+      id: "combined",
+      strategies: [{
+        id: "combined-alg",
+        phases: [
+          algPhase("p", isSolved, [{
+            state: caseState,
+            case: { id: "sexy", algs: [{ moves: parseAlg("R U R' U'") }] },
+          }]),
+        ],
+      }],
     }],
   };
   return new Method({ id: "demo", steps, replacements: [combined] });
@@ -278,6 +281,129 @@ Deno.test("lookahead: picks the upstream variant with the cheaper continuation",
   assertEquals(on.segments[1].phases[0].caseId, "fromY");
 });
 
+// --- A unit's own Steps ------------------------------------------------------------
+// The same a -> b pair as above, as the two Steps of one forced Replacement standing in for
+// a single core step. They must behave exactly like core Steps: a segment each, settings of
+// their own, and lookahead from one to the next under the same scope rule.
+function unitOfSteps(extraA: Strategy[] = []) {
+  const [a, b] = lookaheadMethod().definition.steps;
+  return new Method({
+    id: "demo",
+    steps: [{ id: "ll", strategies: [{ id: "s", phases: [algPhase("p", isSolved, [])] }] }],
+    replacements: [{
+      id: "r",
+      region: ["ll", "ll"],
+      mode: "force",
+      steps: [{ ...a, strategies: [...a.strategies, ...extraA] }, b],
+    }],
+  });
+}
+const R_ON = { replacements: { r: { enabled: true } } };
+
+Deno.test("a unit's steps each come back as a segment of their own", async () => {
+  const res = await unitOfSteps().solve("", { ...R_ON, lookahead: { depth: 0 } });
+  assert(res.solved);
+  assertEquals(res.segments.map((s) => [s.unitId, s.stepId, s.kind]), [
+    ["r", "a", "replacement"],
+    ["r", "b", "replacement"],
+  ]);
+  // Without lookahead `a` takes its cheaper alg, R, and `b` then pays for it.
+  assertEquals(res.segments.map((s) => formatAlg(s.moves)), ["R", "R' D U D' U'"]);
+});
+
+Deno.test("lookahead runs between a unit's steps, under the same scope rule", async () => {
+  const m = unitOfSteps();
+  const off = await m.solve("", { ...R_ON, lookahead: { depth: 0 } });
+  const on = await m.solve("", { ...R_ON, lookahead: { depth: 1, scope: [["a", "b"]] } });
+  const unscoped = await m.solve("", { ...R_ON, lookahead: { depth: 1, scope: [["ll", "x"]] } });
+  assertEquals(off.segments[0].phases[0].variantIndex, 0);
+  assertEquals(on.segments[0].phases[0].variantIndex, 1, "a must weigh b");
+  assertEquals(unscoped.segments[0].phases[0].variantIndex, 0, "not without the pair");
+  assert(on.cost < off.cost);
+});
+
+Deno.test("a unit's steps take their own options, apart from core steps of the same id", async () => {
+  const onlyR2: Strategy = {
+    id: "alt",
+    phases: [algPhase("pa", isSolved, [])],
+    enabledByDefault: false,
+  };
+  const m = unitOfSteps([{
+    ...onlyR2,
+    phases: [
+      algPhase("pa", (s) => statesEqual(s, st("R2")), [{
+        state: solvedCube(),
+        case: { id: "ca", algs: [{ moves: parseAlg("R2") }] },
+      }]),
+    ],
+  }]);
+  const own = await m.solve("", {
+    lookahead: { depth: 0 },
+    replacements: { r: { enabled: true, stepOptions: { a: { forceStrategy: "alt" } } } },
+  });
+  assertEquals(own.segments[0].strategyId, "alt");
+  // `stepOptions` at the top level keys core steps only.
+  const core = await m.solve("", {
+    ...R_ON,
+    lookahead: { depth: 0 },
+    stepOptions: { a: { forceStrategy: "alt" } },
+  });
+  assertEquals(core.segments[0].strategyId, "sa");
+});
+
+Deno.test("a step peeks a forced unit whole, at depth 1: every one of its steps", async () => {
+  // The unit's first step costs the same from X and from Y; only its second tells them
+  // apart. Counting the unit's steps as levels, depth 1 saw only the first and could not.
+  const [a] = lookaheadMethod().definition.steps;
+  const b1: Step = {
+    id: "b1",
+    strategies: [{
+      id: "sb1",
+      phases: [
+        algPhase("pb1", oneOf(st("R U"), st("R2 U")), [
+          { state: st("R"), case: { id: "fromX", algs: [{ moves: parseAlg("U") }] } },
+          { state: st("R2"), case: { id: "fromY", algs: [{ moves: parseAlg("U") }] } },
+        ]),
+      ],
+    }],
+  };
+  const b2: Step = {
+    id: "b2",
+    strategies: [{
+      id: "sb2",
+      phases: [algPhase("pb2", isSolved, [
+        { state: st("R U"), case: { id: "fromX", algs: [{ moves: parseAlg("U' R' D U D' U'") }] } },
+        { state: st("R2 U"), case: { id: "fromY", algs: [{ moves: parseAlg("U' R2") }] } },
+      ])],
+    }],
+  };
+  const plainB: Step = { id: "b", strategies: [{ id: "sb", phases: [fromXY("R'", "R2")] }] };
+  const m = new Method({
+    id: "demo",
+    steps: [a, plainB],
+    replacements: [{ id: "r", region: ["b", "b"], mode: "force", steps: [b1, b2] }],
+  });
+  const res = await m.solve("", {
+    ...R_ON,
+    lookahead: { depth: 1, scope: [["a", "b"], ["b1", "b2"]] },
+  });
+  assert(res.solved);
+  assertEquals(res.segments[0].phases[0].variantIndex, 1, "a must leave Y, for b2's sake");
+  assertEquals(res.segments.map((s) => s.stepId), ["a", "b1", "b2"]);
+});
+
+Deno.test("a unit with no steps, or two of one id, is a settings error", async () => {
+  const [a] = lookaheadMethod().definition.steps;
+  const mk = (steps: Step[]) =>
+    new Method({
+      id: "demo",
+      steps: [{ id: "ll", strategies: [{ id: "s", phases: [algPhase("p", isSolved, [])] }] }],
+      replacements: [{ id: "r", region: ["ll", "ll"], mode: "force", steps }],
+    });
+  await assertRejects(() => mk([]).solve("", R_ON), SettingsError, "has no steps");
+  await assertRejects(() => mk([a, a]).solve("", R_ON), SettingsError, "two steps with id");
+});
+
 // --- Lookahead across a region's boundary --------------------------------------
 // The same a -> b shape, with one of the two Steps replaced by a forced unit. Scope pairs
 // name Steps, and a pair holds whatever covers them.
@@ -302,7 +428,7 @@ Deno.test("lookahead: a step peeks a forced region with the region's own strateg
       id: "rb",
       region: ["b", "b"],
       mode: "force",
-      strategies: [{ id: "srb", phases: [fromXY("R' D U D' U'", "R2")] }],
+      steps: [{ id: "rb", strategies: [{ id: "srb", phases: [fromXY("R' D U D' U'", "R2")] }] }],
     }],
   });
   const res = await m.solve("", {
@@ -329,11 +455,14 @@ Deno.test("lookahead: a dead end ranks last, not first", async () => {
       id: "rb",
       region: ["b", "b"],
       mode: "force",
-      strategies: [{
-        id: "srb",
-        phases: [algPhase("pr", isSolved, [
-          { state: st("R2"), case: { id: "fromY", algs: [{ moves: parseAlg("R2 D U D' U'") }] } },
-        ])],
+      steps: [{
+        id: "rb",
+        strategies: [{
+          id: "srb",
+          phases: [algPhase("pr", isSolved, [
+            { state: st("R2"), case: { id: "fromY", algs: [{ moves: parseAlg("R2 D U D' U'") }] } },
+          ])],
+        }],
       }],
     }],
   });
@@ -355,7 +484,10 @@ Deno.test("lookahead: a region's own choice weighs the step after it", async () 
       id: "ra",
       region: ["a", "a"],
       mode: "force",
-      strategies: [{ id: "sra", phases: [...base.steps[0].strategies[0].phases] }],
+      steps: [{
+        id: "ra",
+        strategies: [{ id: "sra", phases: [...base.steps[0].strategies[0].phases] }],
+      }],
     }],
   });
   const res = await m.solve("", {
@@ -406,28 +538,34 @@ Deno.test("overlapping compete replacements: the region DP picks the cheapest co
     id: "r1",
     region: ["a", "b"],
     mode: "compete",
-    strategies: [{
-      id: "r1s",
-      phases: [
-        algPhase("p", eq(s2), [{
-          state: s0,
-          case: { id: "r1", algs: [{ moves: parseAlg("U F") }] },
-        }]),
-      ],
+    steps: [{
+      id: "r1",
+      strategies: [{
+        id: "r1s",
+        phases: [
+          algPhase("p", eq(s2), [{
+            state: s0,
+            case: { id: "r1", algs: [{ moves: parseAlg("U F") }] },
+          }]),
+        ],
+      }],
     }],
   };
   const r2: Replacement = {
     id: "r2",
     region: ["b", "c"],
     mode: "compete",
-    strategies: [{
-      id: "r2s",
-      phases: [
-        algPhase("p", isSolved, [{
-          state: s1,
-          case: { id: "r2", algs: [{ moves: parseAlg("U' R' D U D' U'") }] },
-        }]),
-      ],
+    steps: [{
+      id: "r2",
+      strategies: [{
+        id: "r2s",
+        phases: [
+          algPhase("p", isSolved, [{
+            state: s1,
+            case: { id: "r2", algs: [{ moves: parseAlg("U' R' D U D' U'") }] },
+          }]),
+        ],
+      }],
     }],
   };
   const method = new Method({ id: "demo", steps, replacements: [r1, r2] });
@@ -446,14 +584,17 @@ Deno.test("two enabled force replacements with overlapping regions is a settings
     id,
     region,
     mode: "force",
-    strategies: [{
-      id: `${id}s`,
-      phases: [
-        algPhase("p", isSolved, [{
-          state: st("R"),
-          case: { id, algs: [{ moves: parseAlg("R'") }] },
-        }]),
-      ],
+    steps: [{
+      id,
+      strategies: [{
+        id: `${id}s`,
+        phases: [
+          algPhase("p", isSolved, [{
+            state: st("R"),
+            case: { id, algs: [{ moves: parseAlg("R'") }] },
+          }]),
+        ],
+      }],
     }],
   });
   const steps: Step[] = [
@@ -517,14 +658,17 @@ Deno.test("boundary extra (opt-in, force): a triggered extra replaces its region
       region: ["s", "s"],
       mode: "force",
       trigger: { kind: "boundary", test: (s) => !isSolved(s) },
-      strategies: [{
-        id: "short",
-        phases: [
-          algPhase("p", isSolved, [{
-            state: st("R"),
-            case: { id: "short", algs: [{ moves: parseAlg("R'") }] },
-          }]),
-        ],
+      steps: [{
+        id: "shortcut",
+        strategies: [{
+          id: "short",
+          phases: [
+            algPhase("p", isSolved, [{
+              state: st("R"),
+              case: { id: "short", algs: [{ moves: parseAlg("R'") }] },
+            }]),
+          ],
+        }],
       }],
     }],
   });
@@ -557,9 +701,12 @@ Deno.test("checkpoint extra (opt-in): splices its continuation mid-alg", async (
       region: ["ll", "ll"],
       mode: "compete",
       trigger: { kind: "checkpoint", label: "insert" },
-      strategies: [{
-        id: "cont",
-        phases: [{ kind: "search", id: "p", goal: isSolved, moves: [...FACES], maxDepth: 5 }],
+      steps: [{
+        id: "mid",
+        strategies: [{
+          id: "cont",
+          phases: [{ kind: "search", id: "p", goal: isSolved, moves: [...FACES], maxDepth: 5 }],
+        }],
       }],
     }],
   });
@@ -587,7 +734,7 @@ Deno.test("a checkpoint extra in force or prefer mode is a settings error", asyn
       region: ["ll", "ll"],
       mode: "compete",
       trigger: { kind: "checkpoint" },
-      strategies: [{ id: "cont", phases: [] }],
+      steps: [{ id: "mid", strategies: [{ id: "cont", phases: [] }] }],
     }],
   });
   for (const mode of ["force", "prefer"] as const) {
@@ -621,9 +768,12 @@ Deno.test("checkpoint extra with no label auto-scans alg prefixes for the splice
       region: ["ll", "ll"],
       mode: "compete",
       trigger: { kind: "checkpoint" }, // no label -> auto-scan
-      strategies: [{
-        id: "cont",
-        phases: [algPhase("c", isSolved, [{ state: midState, case: contCase }])],
+      steps: [{
+        id: "mid",
+        strategies: [{
+          id: "cont",
+          phases: [algPhase("c", isSolved, [{ state: midState, case: contCase }])],
+        }],
       }],
     }],
   });
@@ -633,8 +783,10 @@ Deno.test("checkpoint extra with no label auto-scans alg prefixes for the splice
   assertEquals(on.segments[0].kind, "extra");
   assertEquals(on.segments[0].unitId, "mid");
   assert(on.solved && isSolved(on.finalState));
-  // Found the mid-alg splice by scanning: kept the "R U" prefix, then continued.
-  assertEquals(formatAlg(on.segments[0].moves.slice(0, 2)), "R U");
+  // Found the mid-alg splice by scanning: kept the "R U" prefix, then continued. The cut
+  // step and the extra's own step are separate segments, both the extra's.
+  assert(on.segments.every((s) => s.unitId === "mid"));
+  assertEquals(formatAlg(on.segments.flatMap((s) => s.moves).slice(0, 2)), "R U");
 });
 
 Deno.test("recommendedSettings apply by default and are overridable by the caller", async () => {
@@ -674,12 +826,15 @@ Deno.test("a force replacement that cannot solve its region throws, never falls 
     id: "blind",
     region: ["s", "s"],
     mode: "force",
-    strategies: [{
-      id: "blindS",
-      phases: [algPhase("p", isSolved, [{
-        state: st("F"),
-        case: { id: "nope", algs: [{ moves: parseAlg("F'") }] },
-      }])],
+    steps: [{
+      id: "blind",
+      strategies: [{
+        id: "blindS",
+        phases: [algPhase("p", isSolved, [{
+          state: st("F"),
+          case: { id: "nope", algs: [{ moves: parseAlg("F'") }] },
+        }])],
+      }],
     }],
   };
   const method = new Method({ id: "demo", steps, replacements: [blind] });
@@ -752,12 +907,15 @@ Deno.test("a compete unit that wins its region but loses the solve is not used",
       id: "shortcut",
       region: ["a", "a"],
       mode: "compete",
-      strategies: [{
-        id: "shortcutS",
-        phases: [algPhase("p", eq(viaRepl), [{
-          state: st(SCRAMBLE),
-          case: { id: "shortcut", algs: [{ moves: parseAlg("R") }] },
-        }])],
+      steps: [{
+        id: "shortcut",
+        strategies: [{
+          id: "shortcutS",
+          phases: [algPhase("p", eq(viaRepl), [{
+            state: st(SCRAMBLE),
+            case: { id: "shortcut", algs: [{ moves: parseAlg("R") }] },
+          }])],
+        }],
       }],
     }],
   });
@@ -812,12 +970,15 @@ Deno.test("a compete unit that improves the solve is still used", async () => {
       id: "short",
       region: ["s", "s"],
       mode: "compete",
-      strategies: [{
-        id: "shortS",
-        phases: [algPhase("p", isSolved, [{
-          state: st(SCRAMBLE),
-          case: { id: "short", algs: [{ moves: parseAlg("U R U' R'") }] },
-        }])],
+      steps: [{
+        id: "short",
+        strategies: [{
+          id: "shortS",
+          phases: [algPhase("p", isSolved, [{
+            state: st(SCRAMBLE),
+            case: { id: "short", algs: [{ moves: parseAlg("U R U' R'") }] },
+          }])],
+        }],
       }],
     }],
   });
@@ -893,7 +1054,7 @@ Deno.test("prefer: used when it answers", async () => {
     id: "r",
     region: ["ll", "ll"],
     mode: "prefer",
-    strategies: [searchStrategy],
+    steps: [{ id: "r", strategies: [searchStrategy] }],
   });
   const r = await method.solve(SEXY, { replacements: { r: { enabled: true } } });
   assertEquals(r.segments[0].unitId, "r");
@@ -905,7 +1066,7 @@ Deno.test("prefer: falls back to the region's normal solving when nothing answer
     id: "r",
     region: ["ll", "ll"],
     mode: "prefer",
-    strategies: [neverAnswers],
+    steps: [{ id: "r", strategies: [neverAnswers] }],
   });
   const r = await method.solve(SEXY, { replacements: { r: { enabled: true } } });
   assertEquals(r.segments[0].unitId, "ll");
@@ -924,7 +1085,7 @@ Deno.test("tiers: a higher tier is used only when every lower one fails, whateve
       id: "r",
       region: ["ll", "ll"],
       mode: "force",
-      strategies: [first, { ...searchStrategy, tier: 1 }],
+      steps: [{ id: "r", strategies: [first, { ...searchStrategy, tier: 1 }] }],
     });
   const preferred = await tiered(algStrategy).solve(SEXY, {
     replacements: { r: { enabled: true } },
@@ -941,7 +1102,7 @@ Deno.test("a unit's searchMaxDepth override makes its search give up, and prefer
     id: "r",
     region: ["ll", "ll"],
     mode: "prefer",
-    strategies: [searchStrategy],
+    steps: [{ id: "r", strategies: [searchStrategy] }],
   });
   const capped = await method.solve(SEXY, {
     replacements: { r: { enabled: true, searchMaxDepth: { s: 2 } } }, // SEXY needs 4
@@ -955,8 +1116,18 @@ Deno.test("a prefer replacement overlapping a force one is a settings error", as
     id: "demo",
     steps: [{ id: "ll", strategies: [algStrategy] }],
     replacements: [
-      { id: "p", region: ["ll", "ll"], mode: "prefer", strategies: [searchStrategy] },
-      { id: "f", region: ["ll", "ll"], mode: "force", strategies: [searchStrategy] },
+      {
+        id: "p",
+        region: ["ll", "ll"],
+        mode: "prefer",
+        steps: [{ id: "p", strategies: [searchStrategy] }],
+      },
+      {
+        id: "f",
+        region: ["ll", "ll"],
+        mode: "force",
+        steps: [{ id: "f", strategies: [searchStrategy] }],
+      },
     ],
   });
   await assertRejects(

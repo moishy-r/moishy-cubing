@@ -110,9 +110,10 @@ Deno.test("ocllPll and collEpll replace ZBLL on every solve, in two looks", asyn
     for (const scramble of SCRAMBLES) {
       const res = await zb.solve(scramble, { replacements: { [id]: { enabled: true } } });
       assertSolves(scramble, res, id);
-      assertEquals(res.segments.map((s) => s.unitId), ["cross", "f2l", "zbls", id]);
-      assertEquals(segment(res, id)!.phases.map((p) => p.phaseId), phases);
-      assert(llOriented(segment(res, id)!.phases[0].endState), `${id}: "${scramble}"`);
+      // The unit's two looks are steps of its own, one segment each.
+      assertEquals(res.segments.map((s) => s.unitId), ["cross", "f2l", "zbls", id, id]);
+      assertEquals(res.segments.slice(3).map((s) => s.stepId), phases);
+      assert(llOriented(res.segments[3].phases[0].endState), `${id}: "${scramble}"`);
     }
   }
 });
@@ -145,9 +146,10 @@ Deno.test("Winter/Summer Variation finishes the solve when it is cheaper, and on
   const on: SolverSettings = { extras: { winterSummerVariation: { enabled: true } } };
   const res = await zb.solve(WV_SCRAMBLE, on);
   assertSolves(WV_SCRAMBLE, res, "WV/SV");
-  const seg = segment(res, "winterSummerVariation");
-  assert(seg, "WV/SV did not fire");
-  assertEquals(seg.phases.at(-1)?.phaseId, "pll");
+  const segs = res.segments.filter((s) => s.unitId === "winterSummerVariation");
+  assert(segs.length > 0, "WV/SV did not fire");
+  // The interrupted ZBLS (when the split is not at its very start), then WV/SV, then PLL.
+  assertEquals(segs.map((s) => s.stepId).filter((s) => s !== "zbls"), ["wvSv", "pll"]);
   for (const scramble of [WV_SCRAMBLE, ...SCRAMBLES.slice(0, 6)]) {
     const [off, with_] = [await zb.solve(scramble), await zb.solve(scramble, on)];
     assertSolves(scramble, with_, "WV/SV");

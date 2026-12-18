@@ -197,7 +197,7 @@ Deno.test("subset halves are non-empty and filter as expected", () => {
 Deno.test("eoPair splits so formPair actually forms the pair (not the insert)", async () => {
   // The real formPair goal object (its predicate is what must hold at the split).
   const formPairGoal = (apbDefinition.replacements!.find((r) => r.id === "eoPair")!
-    .strategies[0].phases[0] as { goal: (s: CubeState) => boolean }).goal;
+    .steps[0].strategies[0].phases[0] as { goal: (s: CubeState) => boolean }).goal;
   const scrambles = [
     "U2 F' U' F2 R L2 R U B2 U B2 U L' R2 U' L B' L2 U F",
     "R F B2 U R2 D' F' D' L2 R2 D2 B R2 F2 R' U L' D2 F' U",
@@ -246,8 +246,8 @@ Deno.test("eoPair splits so formPair actually forms the pair (not the insert)", 
 Deno.test("eoPair's formPairRU covers every reachable (DBR,BR) raw state", async () => {
   const { brPair: brPairSet } = await import("@moishy/algsets/br-pair");
   const eoPairReplacement = apbDefinition.replacements!.find((r) => r.id === "eoPair")!;
-  const formPairPhase = eoPairReplacement.strategies[0].phases[0];
-  const insertPhase = eoPairReplacement.strategies[0].phases[1];
+  const formPairPhase = eoPairReplacement.steps[0].strategies[0].phases[0];
+  const insertPhase = eoPairReplacement.steps[0].strategies[0].phases[1];
   const AUFm = (n: number): Move[] => n ? [{ family: "U", amount: n as 1 | 2 | 3 }] : [];
 
   const seen = new Set<string>();
@@ -1534,7 +1534,7 @@ Deno.test("every algset variant solves its own case", () => {
 // space rather than the stored cases, which is the only way to see such a hole.
 Deno.test("the COLL lookup recognizes and solves every last-layer corner state", () => {
   const collPhase = apbDefinition.replacements!
-    .find((r) => r.id === "collEpll")!.strategies[0].phases[0] as AlgorithmicPhase;
+    .find((r) => r.id === "collEpll")!.steps[0].strategies[0].phases[0] as AlgorithmicPhase;
   const cornersSolvedNow = (s: CubeState) => {
     const n = normalizeOrientation(s);
     return n.cp.every((c, i) => c === i && n.co[i] === 0);

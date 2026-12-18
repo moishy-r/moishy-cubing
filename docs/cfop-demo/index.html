@@ -357,7 +357,11 @@
         { class: "field inline" },
         el("label", {}, "Lookahead depth"),
         laDepth,
-        el("span", { class: "hint" }, "0 = off. How many units ahead the solver peeks."),
+        el(
+          "span",
+          { class: "hint" },
+          "0 = off. How many steps ahead the solver peeks, a unit’s own steps included.",
+        ),
       ),
     );
 
@@ -507,14 +511,29 @@
         mode.value = u.mode ?? "compete";
         const region = Array.isArray(u.region) ? `${u.region[0]} … ${u.region[1]}` : "";
         const trig = u.trigger?.kind ? `, trigger: ${u.trigger.kind}` : "";
+        const steps = u.steps.map((s) => s.label ?? s.id).join(" → ");
+        // A unit's own steps are steps like any other: one with a choice of strategies gets
+        // the same Auto/Force select as a core step (UnitOptions.stepOptions).
+        const picks = u.steps.filter((s) => s.strategies.length > 1).map((s) => {
+          const pick = el(
+            "select",
+            { class: `${cls}-force`, "data-id": u.id, "data-step": s.id },
+            el("option", { value: "" }, `${s.label ?? s.id}: Auto`),
+          );
+          for (const x of s.strategies) {
+            pick.append(el("option", { value: x.id }, `Force: ${x.label ?? x.id}`));
+          }
+          return pick;
+        });
         box.append(
           el(
             "div",
             { class: "unit inline" },
             el("label", { class: "chk inline" }, enabled, el("strong", {}, u.label ?? u.id)),
-            el("span", { class: "unit-meta" }, `[${u.id}] region ${region}${trig}`),
+            el("span", { class: "unit-meta" }, `[${u.id}] steps ${steps} · region ${region}${trig}`),
             el("label", {}, "mode"),
             mode,
+            ...picks,
           ),
         );
       }
@@ -586,6 +605,7 @@
       document.querySelectorAll(".st-pc").forEach((c) => (c.checked = true));
       document.querySelectorAll(".st-slack").forEach((i) => (i.value = "2"));
       document.querySelectorAll(".rep-en,.ext-en").forEach((c) => (c.checked = false));
+      document.querySelectorAll(".rep-force,.ext-force").forEach((s) => (s.value = ""));
       oMaxDepth.value = "";
       oTime.value = "";
     }
@@ -651,6 +671,11 @@
           const en = document.querySelector(`.${cls}-en[data-id="${u.id}"]`).checked;
           const mode = document.querySelector(`.${cls}-mode[data-id="${u.id}"]`).value;
           out[u.id] = { enabled: en, mode };
+          const stepOptions = {};
+          for (const s of document.querySelectorAll(`.${cls}-force[data-id="${u.id}"]`)) {
+            if (s.value) stepOptions[s.dataset.step] = { forceStrategy: s.value };
+          }
+          if (Object.keys(stepOptions).length) out[u.id].stepOptions = stepOptions;
         }
         return out;
       };
@@ -771,7 +796,9 @@
           }</div>`
           : "";
         return `<tr>
-          <td>${esc(seg.unitId)}<div class="muted">${esc(seg.kind)} · ${esc(seg.strategyId)}</div></td>
+          <td>${esc(seg.unitId)}${
+          seg.stepId && seg.stepId !== seg.unitId ? ` · ${esc(seg.stepId)}` : ""
+        }<div class="muted">${esc(seg.kind)} · ${esc(seg.strategyId)}</div></td>
           <td class="mono">${esc(seg.moves)}</td>
           <td>${detail}${alts}</td>
           <td>${seg.cost.toFixed(2)}</td>

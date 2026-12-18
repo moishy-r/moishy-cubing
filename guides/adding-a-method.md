@@ -134,9 +134,11 @@ its alg.
 
 Both are opt-in, both default to off, and neither is needed to ship a working method.
 
-A **Replacement** covers a _range_ of steps with an alternative route — APB's `eoPair` solves BR
-Pair and EO together instead of separately. In `compete` mode the runner solves the region both ways
-and keeps the cheaper, so it can never make a solve worse.
+A **Replacement** covers a _range_ of steps with steps of its own — any number for any number. APB's
+`eoPair` is one step doing the work of two (BR Pair and EO); its `ocllPll` is two steps doing the
+work of one (ZBLL). They are ordinary `Step`s: they race strategies, take options, and look ahead
+into each other by the scope pairs you give them. In `compete` mode the runner solves the region
+both ways and keeps the cheaper, so it can never make a solve worse.
 
 An **Extra** is a conditional insertion at a step boundary or mid-algorithm, gated by a `trigger` —
 CFOP's ZBLL fires at the `oll` boundary only when the last-layer edges are already oriented, and

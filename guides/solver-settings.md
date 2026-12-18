@@ -168,8 +168,9 @@ also means planning further ahead than most people do, so judge the solves, not 
 
 Scope pairs name **steps**, and a pair holds whatever covers those steps. With a replacement over
 `[cross, cross]`, `["cross", "f2l"]` makes the X-cross weigh the F2L it leaves; with a forced
-`ocllPll` over `[zbll, zbll]`, `["lxs", "zbll"]` makes LXS look ahead into OCLL+PLL, the route that
-will actually run.
+`ocllPll` over `[zbll, zbll]`, `["lxs", "zbll"]` makes LXS look ahead into OCLL, the route that will
+actually run. A replacement's own steps pair by their own ids: `["ocll", "pll"]` makes OCLL weigh
+the PLL it leaves.
 
 Lookahead costs real time — it solves the next step once per candidate — so scope it rather than
 enabling it everywhere if solves feel slow. A replacement with many candidates costs the most: an
@@ -207,6 +208,18 @@ await cfop.solve(scramble, {
   replacements: { xxcross: { enabled: true, searchMaxDepth: { "xxcross-fr-fl": 12 } } },
 });
 ```
+
+A replacement is made of **steps**, as a method is — OCLL+PLL is two, EOPair one — and each comes
+back as a segment of its own, with the replacement's id as `unitId` and its own as `stepId`. Its
+steps take the same `StepOptions` a core step does, under the replacement:
+
+```ts
+await apb.solve(scramble, {
+  replacements: { backSlotEoLxs: { enabled: true, stepOptions: { eoBackSlot: {/* … */} } } },
+});
+```
+
+The top-level `stepOptions` is for core steps only, even where a replacement's step has the same id.
 
 `force` and `prefer` replacements over overlapping regions cannot both be enabled — that throws
 `SettingsError`. Enable one at a time.

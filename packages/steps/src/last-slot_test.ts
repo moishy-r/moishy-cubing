@@ -55,7 +55,7 @@ Deno.test("zbls recognizes and solves every case at every slot", () => {
 // WV/SV read the FR *cubies*, so they worked only when the FR pair itself was last: 0 of 27
 // each at FL and at BR.
 Deno.test("wv and sv recognize and solve every case at every slot", () => {
-  const phase = wvSvExtra(wv, sv).strategies[0].phases[1];
+  const phase = wvSvExtra(wv, sv).steps[0].strategies[0].phases[1];
   assertSolvedAtEverySlot(wv, phase);
   assertSolvedAtEverySlot(sv, phase);
 });

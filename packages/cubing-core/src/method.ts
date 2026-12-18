@@ -4,9 +4,10 @@
 //
 // A `Method` is a base class: real methods (APB, CFOP, ...) construct one with
 // their step list, replacements, and extras. The runner walks the step list
-// greedily per unit (a plain Step, or a Replacement/Extra region), racing the
-// unit's candidate strategies by (lookahead-adjusted) cost and keeping the
-// cheapest, threading cube state and `prevMove` continuously across the solve.
+// greedily, one Step at a time, racing each Step's strategies by (lookahead-adjusted)
+// cost and keeping the cheapest, threading cube state and `prevMove` continuously
+// across the solve. A Replacement or Extra is a run of Steps of its own standing in
+// for a region of the core ones, and its Steps are walked the same way.
 //
 // Three "consider more than one candidate" mechanisms, kept distinct (see
 // /DESIGN.md "Solver settings"):
@@ -48,17 +49,23 @@ export type UnitMode = "compete" | "force" | "prefer";
 export type Region = [fromStepId: string, toStepId: string];
 
 /**
- * An alternative set of strategies for a contiguous range of the method's core
- * steps (its `region`), raced against or replacing the region's normal solving.
- * See /DESIGN.md "Replacements". v1: defined against base steps only, no nesting.
+ * Steps of its own that stand in for a contiguous range of the method's core steps (its
+ * `region`): raced against the region's normal solving, preferred to it, or replacing it
+ * outright, by {@link UnitMode}. See /DESIGN.md "Replacements".
+ *
+ * Its Steps are ordinary Steps, solved one after another exactly as core Steps are: each
+ * races its own strategies, takes its own settings (`UnitOptions.stepOptions`), looks
+ * ahead to the next under the same lookahead scope, and comes back as its own
+ * {@link SolveSegment}. The last one must leave what the region's last core Step would
+ * have. Defined against core steps only; no nesting.
  */
 export interface Replacement {
   id: string;
   label?: string;
   /** Inclusive core-step region this replaces. Single-step region = `[x, x]`. */
   region: Region;
-  /** Strategies that each solve the whole region on their own. */
-  strategies: Strategy[];
+  /** The Steps solved in the region's place, in order: at least one, ids distinct. */
+  steps: Step[];
   /**
    * Author default, always caller-overridable via settings. See {@link UnitMode}.
    */
@@ -95,14 +102,18 @@ export type ExtraTrigger = BoundaryTrigger | CheckpointTrigger;
 
 /**
  * A Replacement with one addition — a `trigger` gating whether it is even a
- * candidate for this solve. Same region/strategies/mode/settings shape and the
- * same opt-in-only default. See /DESIGN.md "Extras".
+ * candidate for this solve. Same region/steps/mode/settings shape and the same
+ * opt-in-only default. See /DESIGN.md "Extras".
+ *
+ * A checkpoint Extra's Steps continue from the split point in the interrupted Step's alg
+ * to the end of the region; "recognizes a case there" means they can be solved from it.
  */
 export interface Extra {
   id: string;
   label?: string;
   region: Region;
-  strategies: Strategy[];
+  /** The Steps solved in place of (the rest of) the region, in order. See {@link Replacement}. */
+  steps: Step[];
   /** Author default, always caller-overridable via settings. See {@link UnitMode}. */
   mode: UnitMode;
   trigger: ExtraTrigger;
@@ -179,8 +190,10 @@ export interface LookaheadOptions {
   /** How many Steps ahead to peek; `0` disables lookahead. */
   depth: number;
   /**
-   * Restrict to specific adjacent id pairs (core Step ids, or two
-   * algorithmic-phase ids within one Strategy). Omit = every adjacent pair.
+   * Restrict to specific adjacent id pairs: two Step ids — core Steps, or two Steps in
+   * a row inside one Replacement or Extra — or two algorithmic-phase ids within one
+   * Strategy. A unit's last Step looks past its region when the region's last core Step
+   * and the one after it are a pair. Omit = every adjacent pair.
    */
   scope?: [fromId: string, toId: string][];
 }
@@ -191,8 +204,15 @@ export interface UnitOptions {
   /** Overrides the unit's own {@link UnitMode}. */
   mode?: UnitMode;
   /**
+   * Options for the unit's own Steps, keyed by their ids — the same shape as
+   * {@link SolverSettings.stepOptions}, which keys core Steps only. A unit Step may share
+   * an id with a core Step (`pll` in OCLL + PLL, say); they are configured apart.
+   */
+  stepOptions?: Record<string, StepOptions>;
+  /**
    * Per-search-phase depth cap (STM), keyed by phase id — the same knob as
-   * {@link StepOptions.searchMaxDepth}, for the unit's own strategies. Lowering it is
+   * {@link StepOptions.searchMaxDepth}, for every one of the unit's Steps (a Step's own
+   * `stepOptions` entry wins for that Step). Lowering it is
    * the deterministic way to make a search give up sooner: one that finds nothing
    * within the cap produces no candidate, and the next {@link Strategy.tier} (or, in
    * `prefer` mode, the region's normal solving) takes over.
@@ -264,10 +284,19 @@ export class SettingsError extends Error {
 
 // --- Result types ---
 
-/** One committed unit of a solve, with the strategy chosen and alternatives seen. */
+/**
+ * One committed Step of a solve, with the strategy chosen and alternatives seen. A
+ * Replacement or Extra contributes one segment per Step of its own, each with its
+ * `unitId`.
+ */
 export interface SolveSegment {
-  /** Step id, replacement id, or extra id. */
+  /** The core Step's id, or the id of the Replacement or Extra this Step belongs to. */
   unitId: string;
+  /**
+   * The Step's id: equal to `unitId` for a core Step, the unit's own Step's id otherwise.
+   * A checkpoint Extra's first segment is the interrupted core Step, cut at the split.
+   */
+  stepId: string;
   kind: "step" | "replacement" | "extra";
   /** Winning strategy id (or `"<original>"` for a competed region's normal solving). */
   strategyId: string;
@@ -318,26 +347,26 @@ interface Cand {
   phaseSegs: PhaseSegment[];
 }
 
-/** A region alternative (replacement or boundary-triggered extra) as an index range. */
+/**
+ * An enabled Replacement or Extra as an index range of the core steps, with its own Steps
+ * and their resolved options.
+ */
 interface RegionAlt {
   id: string;
   kind: "replacement" | "extra";
   fromIdx: number;
   toIdx: number;
-  strategies: Strategy[];
+  steps: Step[];
   mode: UnitMode;
   boundary?: BoundaryTrigger;
-  searchMaxDepth?: Record<string, number>;
-  searchTimeBudgetMs?: Record<string, number>;
+  /** Options for one of the unit's Steps: its `stepOptions` entry over the unit's own caps. */
+  resolveStep: (stepId: string) => StepOptions;
 }
 
-interface CheckpointExtra {
-  id: string;
-  fromIdx: number;
-  toIdx: number;
+/** An enabled checkpoint-triggered Extra. */
+interface CheckpointExtra extends RegionAlt {
   /** Named checkpoint to splice at; when absent, auto-scan every alg prefix. */
   label?: string;
-  strategies: Strategy[];
 }
 
 interface RunCtx {
@@ -491,12 +520,12 @@ function enabledStrategies(step: Step, opts: StepOptions): Strategy[] {
 /** Candidate runs for a plain Step: the union over its enabled strategies' pools. */
 function stepCands(
   step: Step,
+  opts: StepOptions,
   start: CubeState,
   prevMove: Move | null,
   ctx: RunCtx,
   branchTailVariants: boolean,
 ): Cand[] {
-  const opts = ctx.resolveStep(step.id);
   const chaining = {
     enabled: opts.phaseChaining?.enabled ?? true,
     slack: opts.phaseChaining?.slack ?? DEFAULT_SLACK,
@@ -533,35 +562,9 @@ function tieredCands(strategies: Strategy[], run: (strategy: Strategy) => Cand[]
 }
 
 /**
- * Candidate runs for a region alternative (replacement/extra) over its whole region.
- * `branchTailVariants` pools the strategies' final phases, as a Step's are when its exit
- * is under lookahead — see {@link chooseRegionCand}, the only caller that sets it.
- */
-function regionAltCands(
-  alt: RegionAlt,
-  start: CubeState,
-  prevMove: Move | null,
-  ctx: RunCtx,
-  branchTailVariants = false,
-): Cand[] {
-  const chaining = { enabled: true, slack: DEFAULT_SLACK };
-  return tieredCands(alt.strategies, (strategy) =>
-    strategyCands(
-      strategy,
-      start,
-      prevMove,
-      ctx,
-      chaining,
-      branchTailVariants,
-      alt.searchMaxDepth,
-      alt.searchTimeBudgetMs,
-    ));
-}
-
-/**
  * Whether the boundary out of `alt`'s region is under lookahead: the scope pairs the
- * region's last *Step* with the Step after it. A region occupies its Steps, so the boundary
- * is the same one whatever covers it — plain Steps, this unit, or another.
+ * region's last *core* Step with the Step after it. A region occupies its Steps, so the
+ * boundary is the same one whatever covers it — plain Steps, this unit, or another.
  */
 function regionExitLookahead(alt: RegionAlt, ctx: RunCtx): boolean {
   const after = ctx.def.steps[alt.toIdx + 1];
@@ -569,30 +572,62 @@ function regionExitLookahead(alt: RegionAlt, ctx: RunCtx): boolean {
     ctx.scopeHas(ctx.def.steps[alt.toIdx].id, after.id);
 }
 
+/** A unit's Steps solved in order: what it commits, and what it was chosen on. */
+interface UnitRun {
+  segments: SolveSegment[];
+  cost: number;
+  endState: CubeState;
+  lastMove: Move | null;
+  /** `cost` plus the lookahead past the region, when that boundary is in scope. */
+  score: number;
+}
+
 /**
- * A region alternative's chosen run: the cheapest by its own cost plus the lookahead past
- * the region, when that boundary is in scope — the same score a plain Step is chosen on
- * ({@link chooseStepCand}). Without it a unit committed to its locally cheapest run: an
- * X-cross never weighed the F2L it left, nor ZBLS the OLL. `score` is what the choice was
- * made on, for a caller comparing units; `cands` lists the region's alternatives.
+ * Solves a unit's Steps one after another, each exactly as the walk solves a core Step:
+ * its strategies raced, the winner chosen on its own cost plus the lookahead into the next
+ * Step — the unit's next one, or for its last, the core Step after the region when `exit`.
+ * `null` when any of them has no candidate: a unit is used whole or not at all.
  */
-function chooseRegionCand(
+function runUnit(
   alt: RegionAlt,
   start: CubeState,
   prevMove: Move | null,
   ctx: RunCtx,
-): { cand: Cand; score: number; cands: Cand[] } | null {
-  const exit = regionExitLookahead(alt, ctx);
-  const cands = regionAltCands(alt, start, prevMove, ctx, exit);
-  if (cands.length === 0) return null;
-  if (!exit) return { cand: cands[0], score: cands[0].cost, cands };
-  let best: { cand: Cand; score: number; cands: Cand[] } | null = null;
-  for (const c of cands) {
-    const ahead = peekCost(alt.toIdx + 1, c.endState, c.lastMove, ctx.lookahead.depth, ctx);
-    const score = c.cost + aheadScore(ahead);
-    if (!best || score < best.score) best = { cand: c, score, cands };
+  exit: boolean,
+): UnitRun | null {
+  const segments: SolveSegment[] = [];
+  let state = start, prev = prevMove, cost = 0, exitAhead = 0;
+  for (let k = 0; k < alt.steps.length; k++) {
+    const step = alt.steps[k];
+    const last = k === alt.steps.length - 1;
+    const ahead = last
+      ? exit
+      : ctx.lookahead.depth > 0 && ctx.scopeHas(step.id, alt.steps[k + 1].id);
+    const cands = stepCands(step, alt.resolveStep(step.id), state, prev, ctx, ahead);
+    if (cands.length === 0) return null;
+    let best = cands[0], bestAhead = 0;
+    if (ahead) {
+      let bestScore = Infinity;
+      for (const c of cands) {
+        const peek = aheadScore(
+          last
+            ? peekCost(alt.toIdx + 1, c.endState, c.lastMove, ctx.lookahead.depth, ctx)
+            : peekUnit(alt, k + 1, c.endState, c.lastMove, ctx.lookahead.depth, ctx),
+        );
+        if (c.cost + peek < bestScore) {
+          bestScore = c.cost + peek;
+          best = c;
+          bestAhead = peek;
+        }
+      }
+    }
+    if (last) exitAhead = bestAhead;
+    segments.push(toSegment(alt.id, alt.kind, best, cands, step.id));
+    cost += best.cost;
+    state = best.endState;
+    prev = best.lastMove;
   }
-  return best;
+  return { segments, cost, endState: state, lastMove: prev, score: cost + exitAhead };
 }
 
 /**
@@ -610,16 +645,16 @@ function aheadScore(ahead: number): number {
 }
 
 /**
- * Peek cost: the minimum achievable cost of solving `depth` consecutive plain
- * Steps starting at `fromIdx`, from `state`. Used by lookahead to compare
+ * Peek cost: the minimum achievable cost of solving `depth` consecutive Steps
+ * starting at core index `fromIdx`, from `state`. Used by lookahead to compare
  * continuations. Peeks *through* an enabled **compete** region using its plain
  * core Steps: those Steps are a genuine alternative there (the region races core
  * vs replacement in `solveSpanDP`), so estimating with them is accurate — and it
  * keeps merely enabling a compete replacement from perturbing/pessimizing
  * upstream choices like the very first block. Peeks a **force** or **prefer**
- * region with the region's own strategies, since its plain Steps never run (a
- * `prefer` region that produces nothing falls back to them, as the walk does).
- * Returns 0 when nothing (more) to peek.
+ * region through the unit's own Steps, since its plain Steps never run (a `prefer`
+ * region that produces nothing falls back to them, as the walk does) — all of them, as
+ * one level: see {@link peekUnit}. Returns 0 when nothing (more) to peek.
  */
 function peekCost(
   fromIdx: number,
@@ -630,7 +665,7 @@ function peekCost(
 ): number {
   if (depth <= 0 || fromIdx >= ctx.def.steps.length) return 0;
   // A forced (or preferred) region replaces its plain Steps, so peek with what will
-  // actually run there: the region's own strategies, the region counting as one level.
+  // actually run there: the unit's own Steps.
   const carved = ctx.regionAlts.filter((a) =>
     a.fromIdx === fromIdx && a.mode !== "compete" &&
     (a.boundary ? a.boundary.test(state, { prevMove }) : true)
@@ -638,10 +673,7 @@ function peekCost(
   if (carved.length > 0) {
     let best = Infinity;
     for (const alt of carved) {
-      for (const c of regionAltCands(alt, state, prevMove, ctx, depth > 1)) {
-        const rest = peekCost(alt.toIdx + 1, c.endState, c.lastMove, depth - 1, ctx);
-        best = Math.min(best, c.cost + aheadScore(rest));
-      }
+      best = Math.min(best, peekUnit(alt, 0, state, prevMove, depth, ctx, true));
     }
     if (best < Infinity) return best;
     // Nothing answered. A `prefer` region then falls back to its plain Steps (below);
@@ -649,7 +681,7 @@ function peekCost(
     if (carved.some((a) => a.mode === "force")) return Infinity;
   }
   const step = ctx.def.steps[fromIdx];
-  const cands = stepCands(step, state, prevMove, ctx, depth > 1);
+  const cands = stepCands(step, ctx.resolveStep(step.id), state, prevMove, ctx, depth > 1);
   if (cands.length === 0) return Infinity;
   let best = Infinity;
   for (const c of cands) {
@@ -658,6 +690,51 @@ function peekCost(
     best = Math.min(best, c.cost + rest);
   }
   return best === Infinity ? cands[0].cost : best;
+}
+
+/**
+ * The peek through a unit's Steps from its `k`th on, then past its region: `depth` levels
+ * in all. Infinity when its `k`th Step has no candidate; a dead end further on is
+ * {@link DEAD_END}, as for a region peek before units had Steps.
+ *
+ * `whole`: the peek came from **outside** the unit, and then the whole unit is one level —
+ * every one of its Steps is peeked, and `depth - 1` remain past its region. Seen from the
+ * method's own step list a unit stands in one place, and counting its Steps instead made
+ * a unit's mere shape decide how far the step before it could see: at depth 1, LXS in
+ * front of a forced COLL+EPLL weighed COLL alone, and never the EPLL its choice left —
+ * measured over 30 APB solves, cost 46.88 -> 51.80. Inside the unit (`whole` false) each
+ * Step is a level, as core Steps are.
+ */
+function peekUnit(
+  alt: RegionAlt,
+  k: number,
+  state: CubeState,
+  prevMove: Move | null,
+  depth: number,
+  ctx: RunCtx,
+  whole = false,
+): number {
+  if (depth <= 0) return 0;
+  if (k >= alt.steps.length) {
+    return peekCost(alt.toIdx + 1, state, prevMove, whole ? depth - 1 : depth, ctx);
+  }
+  const step = alt.steps[k];
+  const more = whole ? k + 1 < alt.steps.length || depth > 1 : depth > 1;
+  const cands = stepCands(step, alt.resolveStep(step.id), state, prevMove, ctx, more);
+  let best = Infinity;
+  for (const c of cands) {
+    const rest = peekUnit(
+      alt,
+      k + 1,
+      c.endState,
+      c.lastMove,
+      whole ? depth : depth - 1,
+      ctx,
+      whole,
+    );
+    best = Math.min(best, c.cost + aheadScore(rest));
+  }
+  return best;
 }
 
 /** Picks the cheapest candidate for a plain Step, adjusted by lookahead if in scope. */
@@ -677,7 +754,7 @@ function chooseStepCand(
   const lookaheadActive = ctx.lookahead.depth > 0 && nextStep !== undefined &&
     ctx.scopeHas(step.id, nextStep.id);
 
-  const cands = stepCands(step, start, prevMove, ctx, lookaheadActive);
+  const cands = stepCands(step, ctx.resolveStep(step.id), start, prevMove, ctx, lookaheadActive);
   if (cands.length === 0) return null;
   if (!lookaheadActive) return cands[0];
 
@@ -694,28 +771,35 @@ function chooseStepCand(
   return best;
 }
 
-/** Turns a committed {@link Cand} into a {@link SolveSegment}. */
+/**
+ * Turns a committed {@link Cand} into a {@link SolveSegment}: `stepId` defaults to
+ * `unitId`, as for a core Step; `alternatives` lists every candidate the Step raced.
+ */
 function toSegment(
   unitId: string,
   kind: SolveSegment["kind"],
   cand: Cand,
-  alternatives?: { strategyId: string; cost: number }[],
+  alternatives?: Cand[],
+  stepId = unitId,
 ): SolveSegment {
   return {
     unitId,
+    stepId,
     kind,
     strategyId: cand.strategyId,
     moves: cand.moves,
     cost: cand.cost,
     phases: cand.phaseSegs,
-    alternatives,
+    ...(alternatives
+      ? { alternatives: alternatives.map((c) => ({ strategyId: c.strategyId, cost: c.cost })) }
+      : {}),
   };
 }
 
 /**
  * Weighted-interval DP over a connected span `[fromIdx, toIdx]` of the core-step
  * sequence, covering it with non-overlapping blocks — each a single plain Step
- * or one enabled compete-mode region alternative used across its entire region
+ * or one enabled compete-mode unit's Steps standing in for its entire region
  * (see /DESIGN.md "Overlapping regions"). Returns the cheapest cover's segments.
  */
 function solveSpanDP(
@@ -781,22 +865,13 @@ function solveSpanDP(
       if (startCellIdx < 0) continue;
       const base = best[startCellIdx];
       if (!base) continue;
-      const chosen = chooseRegionCand(alt, base.state, base.lastMove, ctx);
-      if (!chosen) continue;
-      const { cand, cands } = chosen;
+      const run = runUnit(alt, base.state, base.lastMove, ctx, regionExitLookahead(alt, ctx));
+      if (!run) continue;
       const cell: Cell = {
-        cost: base.cost + cand.cost,
-        state: cand.endState,
-        lastMove: cand.lastMove,
-        segments: [
-          ...base.segments,
-          toSegment(
-            alt.id,
-            alt.kind,
-            cand,
-            cands.map((c) => ({ strategyId: c.strategyId, cost: c.cost })),
-          ),
-        ],
+        cost: base.cost + run.cost,
+        state: run.endState,
+        lastMove: run.lastMove,
+        segments: [...base.segments, ...run.segments],
       };
       if (!best[end] || coverScore(cell, end) < coverScore(best[end]!, end)) best[end] = cell;
     }
@@ -974,27 +1049,53 @@ export class Method {
       return [a, b];
     };
 
+    // A unit's own Steps: each one's `stepOptions` entry, recommended then caller's, over
+    // the unit-wide search caps.
+    const unitBase = (id: string, kind: "replacements" | "extras", u: Replacement | Extra) => {
+      if (u.steps.length === 0) {
+        throw new SettingsError(`${kind.slice(0, -1)} ${JSON.stringify(id)} has no steps`);
+      }
+      const ids = u.steps.map((s) => s.id);
+      const dup = ids.find((s, i) => ids.indexOf(s) !== i);
+      if (dup !== undefined) {
+        throw new SettingsError(
+          `${kind.slice(0, -1)} ${JSON.stringify(id)} has two steps with id ${JSON.stringify(dup)}`,
+        );
+      }
+      const o = optFor(id, kind);
+      const [fromIdx, toIdx] = region(u.region);
+      const resolve = (stepId: string): StepOptions => {
+        const own = {
+          ...rec[kind]?.[id]?.stepOptions?.[stepId],
+          ...settings[kind]?.[id]?.stepOptions?.[stepId],
+        };
+        return {
+          ...own,
+          searchMaxDepth: { ...o.searchMaxDepth, ...own.searchMaxDepth },
+          searchTimeBudgetMs: { ...o.searchTimeBudgetMs, ...own.searchTimeBudgetMs },
+        };
+      };
+      return { o, fromIdx, toIdx, resolveStep: resolve };
+    };
+
     const regionAlts: RegionAlt[] = [];
     for (const r of def.replacements ?? []) {
-      const o = optFor(r.id, "replacements");
-      if (!o.enabled) continue;
-      const [fromIdx, toIdx] = region(r.region);
+      if (!optFor(r.id, "replacements").enabled) continue;
+      const { o, fromIdx, toIdx, resolveStep } = unitBase(r.id, "replacements", r);
       regionAlts.push({
         id: r.id,
         kind: "replacement",
         fromIdx,
         toIdx,
-        strategies: r.strategies,
+        steps: r.steps,
         mode: o.mode ?? r.mode,
-        searchMaxDepth: o.searchMaxDepth,
-        searchTimeBudgetMs: o.searchTimeBudgetMs,
+        resolveStep,
       });
     }
     const checkpointExtras: CheckpointExtra[] = [];
     for (const e of def.extras ?? []) {
-      const o = optFor(e.id, "extras");
-      if (!o.enabled) continue;
-      const [fromIdx, toIdx] = region(e.region);
+      if (!optFor(e.id, "extras").enabled) continue;
+      const { o, fromIdx, toIdx, resolveStep } = unitBase(e.id, "extras", e);
       if (e.trigger.kind === "checkpoint") {
         // A checkpoint extra is not a choice between two routes made at its region's start:
         // it scans the alg the step already chose for points where it recognizes a case, and
@@ -1015,10 +1116,13 @@ export class Method {
         }
         checkpointExtras.push({
           id: e.id,
+          kind: "extra",
           fromIdx,
           toIdx,
+          steps: e.steps,
+          mode: "compete",
+          resolveStep,
           ...(e.trigger.label !== undefined ? { label: e.trigger.label } : {}),
-          strategies: e.strategies,
         });
       } else {
         regionAlts.push({
@@ -1026,11 +1130,10 @@ export class Method {
           kind: "extra",
           fromIdx,
           toIdx,
-          strategies: e.strategies,
+          steps: e.steps,
           mode: o.mode ?? e.mode,
           boundary: e.trigger,
-          searchMaxDepth: o.searchMaxDepth,
-          searchTimeBudgetMs: o.searchTimeBudgetMs,
+          resolveStep,
         });
       }
     }
@@ -1195,26 +1298,16 @@ function walkOne(i: number, state: CubeState, prevMove: Move | null, ctx: RunCtx
     (a.boundary ? a.boundary.test(state, { prevMove }) : true)
   );
   if (forceHere.length > 0) {
-    let best:
-      | { alt: RegionAlt; cand: Cand; score: number; alts: { strategyId: string; cost: number }[] }
-      | null = null;
+    let best: { alt: RegionAlt; run: UnitRun } | null = null;
     for (const alt of forceHere) {
-      const chosen = chooseRegionCand(alt, state, prevMove, ctx);
-      if (!chosen) continue;
-      if (!best || chosen.score < best.score) {
-        best = {
-          alt,
-          cand: chosen.cand,
-          score: chosen.score,
-          alts: chosen.cands.map((c) => ({ strategyId: c.strategyId, cost: c.cost })),
-        };
-      }
+      const run = runUnit(alt, state, prevMove, ctx, regionExitLookahead(alt, ctx));
+      if (run && (!best || run.score < best.run.score)) best = { alt, run };
     }
     if (best) {
       return {
-        segments: [toSegment(best.alt.id, best.alt.kind, best.cand, best.alts)],
-        endState: best.cand.endState,
-        lastMove: best.cand.lastMove,
+        segments: best.run.segments,
+        endState: best.run.endState,
+        lastMove: best.run.lastMove,
         nextIdx: best.alt.toIdx + 1,
       };
     }
@@ -1282,7 +1375,7 @@ function walkOne(i: number, state: CubeState, prevMove: Move | null, ctx: RunCtx
   const spliced = spliceCheckpointExtras(i, cand, prevMove, ctx);
   if (spliced) return spliced;
   return {
-    segments: [toSegment(step.id, "step", cand, undefined)],
+    segments: [toSegment(step.id, "step", cand)],
     endState: cand.endState,
     lastMove: cand.lastMove,
     nextIdx: i + 1,
@@ -1351,31 +1444,20 @@ function spliceCheckpointExtras(
         const prefix = seg.moves.slice(0, idx);
         const stateAtCp = applyMoves(seg.startState, prefix);
         const prefixPrev = prefix.at(-1) ?? cand.phaseSegs[p - 1]?.moves.at(-1) ?? prevMove;
-        const cont = regionAltCands(
-          {
-            id: extra.id,
-            kind: "extra",
-            fromIdx: extra.fromIdx,
-            toIdx: extra.toIdx,
-            strategies: extra.strategies,
-            mode: "force",
-          },
-          stateAtCp,
-          prefixPrev,
-          ctx,
-        );
-        if (cont.length === 0) continue;
-        const chosen = cont[0];
-        // moves = phases before this one + this phase's prefix + the extra's continuation.
+        const run = runUnit(extra, stateAtCp, prefixPrev, ctx, false);
+        if (!run) continue;
+        // The interrupted Step up to the split: its phases before this one, plus this
+        // phase's prefix. Then the extra's own Steps.
         const before = cand.phaseSegs.slice(0, p).flatMap((s: PhaseSegment) => s.moves);
-        const moves = [...before, ...prefix, ...chosen.moves];
-        const cost = costOf(moves, prevMove, ctx.costModel);
+        const cutMoves = [...before, ...prefix];
+        const cutCost = costOf(cutMoves, prevMove, ctx.costModel);
+        const cost = cutCost + run.cost;
         // Fire when the splice is at least as cheap as the normal finish (a tie is
         // a valid win for the variation); among splices, the cheapest-first wins.
         if (cost > baseline || (best && cost >= best.cost)) continue;
-        // Keep the split phase's kept prefix as its own segment so the phase
-        // breakdown still sums to the whole (it is the extra's "setup" — e.g. the
-        // moves that bring the last pair on top before WV/SV inserts it).
+        // The split phase's kept prefix stays its own phase, so the cut Step's phases still
+        // sum to its moves (it is the extra's "setup" — e.g. the moves that bring the last
+        // pair on top before WV/SV inserts it).
         const prefixSeg: PhaseSegment[] = prefix.length === 0 ? [] : [{
           phaseId: seg.phaseId,
           kind: "algorithmic",
@@ -1384,19 +1466,20 @@ function spliceCheckpointExtras(
           startState: seg.startState,
           endState: stateAtCp,
         }];
-        const seg2: SolveSegment = {
+        const cutSeg: SolveSegment[] = cutMoves.length === 0 ? [] : [{
           unitId: extra.id,
+          stepId: ctx.def.steps[i].id,
           kind: "extra",
-          strategyId: chosen.strategyId,
-          moves,
-          cost,
-          phases: [...cand.phaseSegs.slice(0, p), ...prefixSeg, ...chosen.phaseSegs],
-        };
+          strategyId: cand.strategyId,
+          moves: cutMoves,
+          cost: cutCost,
+          phases: [...cand.phaseSegs.slice(0, p), ...prefixSeg],
+        }];
         best = {
           step: {
-            segments: [seg2],
-            endState: chosen.endState,
-            lastMove: chosen.lastMove,
+            segments: [...cutSeg, ...run.segments],
+            endState: run.endState,
+            lastMove: run.lastMove,
             nextIdx: extra.toIdx + 1,
           },
           cost,

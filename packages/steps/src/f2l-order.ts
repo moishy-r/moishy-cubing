@@ -17,7 +17,7 @@
 // emits, and the runner's ordinary strategy race compares those.
 //
 // One consequence to know rather than discover: a span-covering Replacement (`zbls`) covers
-// the whole F2L Step in one unit, so a *checkpoint* Extra on that Step (Winter/Summer
+// the whole F2L Step with steps of its own, so a *checkpoint* Extra on that Step (Winter/Summer
 // Variation) cannot splice into it. `compete` keeps that from costing anything — the
 // runner solves once with the compete units off, where WV/SV is free to fire, and once
 // with them on, and keeps the cheaper whole solve.
@@ -81,9 +81,9 @@ export interface InsertSequenceOptions {
    * pair faces — so a sequence that commits its locally cheapest insert at every level is
    * still greedy inside each level. As a `compete` Replacement, back when the runner gave a
    * region no lookahead across its boundary, that was worth a lot: without pooling, 3 of 6
-   * scrambles came out *worse* than the greedy Steps; with it, 0 of 6. A region now gets
-   * exit lookahead like a Step, so the trade-off below may apply to it too — not
-   * re-measured; ZBLS still pools.
+   * scrambles came out *worse* than the greedy Steps; with it, 0 of 6. A Replacement's
+   * steps are now Steps, with lookahead like any other, so the trade-off below applies to
+   * them too.
    *
    * **As a core Step it is nearly redundant, and four times the wall clock.** A Step gets
    * lookahead into the step after it, and that turns out to buy most of the same thing —
@@ -98,8 +98,8 @@ export interface InsertSequenceOptions {
    * | off     | off            | 60.65 | 2.37    |
    *
    * Either alone recovers ~3.5 of the ~4.6 available; the second adds 0.71 for 4x the clock.
-   * So {@link f2lOrderedStep} turns it off and leans on lookahead. A Replacement-shaped order
-   * search leaves it on, from when it had no lookahead to lean on.
+   * So {@link f2lOrderedStep} turns it off and leans on lookahead, and so does every shipped
+   * use. The default stays `true` for a caller with no lookahead to lean on.
    */
   branchVariants?: boolean;
   /**

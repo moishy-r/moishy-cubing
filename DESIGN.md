@@ -126,11 +126,12 @@ away (EO already oriented, the last layer already permuted, ...) without every a
 carry an identity case. Recognition sets deliberately don't store one; the runner supplies it.
 
 The pipeline runner walks the step list one _unit_ at a time (a unit is a single Step, or a
-Replacement/Extra region) and commits greedily: it races the unit's candidate Strategies by MCC and
-keeps the cheapest before moving on. Lookahead (see Solver settings below) makes this greedy choice
-smarter by peeking ahead, but it is still fundamentally a greedy walk, not a global optimization
-across the whole solve. `prevMove` threads continuously across units so cross-boundary MCC costs
-(destabilization, overwork) are real, not reset at unit boundaries.
+Replacement/Extra region, which is itself a short list of Steps) and commits greedily: it races each
+Step's candidate Strategies by cost and keeps the cheapest before moving on. Lookahead (see Solver
+settings below) makes this greedy choice smarter by peeking ahead, but it is still fundamentally a
+greedy walk, not a global optimization across the whole solve. `prevMove` threads continuously
+across units so cross-boundary MCC costs (destabilization, overwork) are real, not reset at unit
+boundaries.
 
 Implementation caveat: the search engine's default pruning forbids two moves of the same family in a
 row, and this applies across phase/step boundaries too - so a unit that must _begin_ with the same
@@ -232,38 +233,50 @@ discussed after this landed).
 
 ## Replacements
 
-A Replacement is an alternative set of Strategies registered against a contiguous range of the
-method's core steps (its `region`), not a distinct kind of Step. Two selection modes, set by the
-method author but overridable per-solve in settings:
+A Replacement is an alternative list of **Steps** registered against a contiguous range of the
+method's core steps (its `region`): any number of steps standing in for any other number. OCLL+PLL
+is two Steps in place of one ZBLL; APB's EOPair is one Step in place of two (BR pair, EO). A unit's
+Steps are Steps in every respect: each races its own Strategies, takes its own options
+(`UnitOptions.stepOptions`, keyed by the unit's step id), looks ahead into the next one under the
+ordinary scope rule (pairs of step ids), and comes back as a `SolveSegment` of its own carrying the
+unit's id and its own `stepId`. They are not core Steps: they run only inside their unit, and the
+top-level `stepOptions` does not reach them even where an id coincides (both CFOP's F2L and its
+`zbls` replacement have an `f2l` step).
 
-- `"compete"` - the Replacement's Strategies are merged into the same candidate pool as the region's
-  original Strategies and raced by MCC; the cheaper one wins. The race is judged on the **whole
-  solve**, not just the region: the span DP picks the cheapest cover of the region, but the runner
-  continues greedily afterwards, so a cheaper region can leave a dearer remainder. Enabling a
-  compete unit therefore solves twice — once with it off, once on — and keeps the cheaper, which is
-  what makes "use it only if it helps" true rather than approximately true. Only paid when such a
-  unit is enabled, and they are opt-in. Use this when the alternative is a genuine performance
-  question (e.g. `BR Pair+EO` vs `EOPair`).
-- `"force"` - the Replacement's Strategies entirely replace the region's pool when enabled, no
-  comparison. If none of them can solve the region the solve _errors_: falling back to the very
-  Steps the caller excluded would hand back a solution they cannot use. Use this when the
-  alternative exists for a knowledge/curriculum reason, not a speed one (e.g. `ZBLL` -> `OCLL+PLL`
-  for someone who doesn't know full ZBLL - ZBLL will ~always look cheaper by MCC, so racing it would
-  defeat the point).
-- `"prefer"` - like `force`, used whenever it produces a solution, but when none of its Strategies
-  can, the region is solved normally instead of erroring. For what a solver would _rather_ do rather
-  than what they _can_ do: CFOP's XXcross is the case - take one when the search finds it within its
+This replaced an earlier shape in which a unit held Strategies that each solved the whole region in
+one go, with the "steps" inside it as phases. That made a two-look last layer one opaque segment,
+gave its looks no settings, and needed variant pooling to stand in for the lookahead a Step gets for
+free.
+
+Three selection modes, set by the method author but overridable per-solve in settings:
+
+- `"compete"` - the Replacement's run is a candidate cover of its region alongside the region's
+  original Steps; the cheaper one wins. The race is judged on the **whole solve**, not just the
+  region: the span DP picks the cheapest cover of the region, but the runner continues greedily
+  afterwards, so a cheaper region can leave a dearer remainder. Enabling a compete unit therefore
+  solves twice — once with it off, once on — and keeps the cheaper, which is what makes "use it only
+  if it helps" true rather than approximately true. Only paid when such a unit is enabled, and they
+  are opt-in. Use this when the alternative is a genuine performance question (e.g. `BR Pair+EO` vs
+  `EOPair`).
+- `"force"` - the Replacement's Steps entirely replace the region's when enabled, no comparison. If
+  any of them cannot solve its part the solve _errors_: falling back to the very Steps the caller
+  excluded would hand back a solution they cannot use. Use this when the alternative exists for a
+  knowledge/curriculum reason, not a speed one (e.g. `ZBLL` -> `OCLL+PLL` for someone who doesn't
+  know full ZBLL - ZBLL will ~always look cheaper by MCC, so racing it would defeat the point).
+- `"prefer"` - like `force`, used whenever it produces a solution, but when one of its Steps cannot,
+  the region is solved normally instead of erroring. For what a solver would _rather_ do rather than
+  what they _can_ do: CFOP's XXcross is the case - take one when the search finds it within its
   caps, the ordinary route otherwise. Same carve-out and the same overlap conflict as `force`.
 
-Within any unit (Step or region alternative) Strategies race by cost, but a Strategy may declare a
-`tier`: a higher tier is tried only when every Strategy of every lower tier produced nothing. That
-is for alternatives cost cannot rank because they do different amounts of work - an XXcross always
-costs more than an X-cross on its own, so a race would never pick it - and, with `prefer`, it gives
-a fallback chain (XXXcross -> XXcross -> X-cross -> plain cross) that is a preference, not a price.
+Within any Step, core or a unit's own, Strategies race by cost, but a Strategy may declare a `tier`:
+a higher tier is tried only when every Strategy of every lower tier produced nothing. That is for
+alternatives cost cannot rank because they do different amounts of work - an XXcross always costs
+more than an X-cross on its own, so a race would never pick it - and, with `prefer`, it gives a
+fallback chain (XXXcross -> XXcross -> X-cross -> plain cross) that is a preference, not a price.
 What makes a Strategy "produce nothing" is ordinary: a search that hits its depth cap, node cap or
 time budget, or a lookup with no case. The depth and time caps are overridable per solve for a
-unit's own searches (`UnitOptions.searchMaxDepth` / `searchTimeBudgetMs`), as they already were for
-a Step's.
+unit's own searches (`UnitOptions.searchMaxDepth` / `searchTimeBudgetMs`, across all its Steps, or
+per Step under `UnitOptions.stepOptions`), as they already were for a core Step's.
 
 ```ts
 interface UnitOptions {
@@ -275,6 +288,7 @@ interface UnitOptions {
   // but always caller-overridable - a Method
   // author picks a sensible default mode, they
   // don't get to lock it.
+  stepOptions?: Record<string, StepOptions>; // the unit's own Steps, by their ids
 }
 // settings.replacements: { [replacementId: string]: UnitOptions }
 ```
@@ -316,11 +330,18 @@ actually overlap each other (e.g. two different force-mode alternatives both reg
 silent last-one-wins behavior).
 
 Lookahead crosses a region's boundary by the Step ids it covers. A scope pair `["eo", "lxs"]` holds
-whether `eo` was solved plainly, by `eoPair`, or by `EODR+LS`'s `eodr` phase: a unit's own run is
+whether `eo` was solved plainly, by `eoPair`, or by `EODR+LS`'s `eodr` step: a unit's last Step is
 chosen on its cost plus the peek past its region, the same score a plain Step is chosen on, and a
-peek that reaches a `force` or `prefer` region runs that region's strategies rather than the plain
-Steps it replaces. (This was an open question until the measurements in the CHANGELOG: lookahead had
-stopped dead at a forced unit, so LXS chose blind before a forced `collEpll`.)
+peek that reaches a `force` or `prefer` region runs that region's own Steps rather than the plain
+Steps it replaces. Between a unit's own Steps the pairs are their own ids - `["ocll", "pll"]`.
+
+Seen from outside, a unit is **one level** of lookahead depth, however many Steps it has: a peek
+into it runs all of them, then continues past the region with one level spent. Counting its Steps
+instead let a unit's shape decide how far the step in front could see - at depth 1, LXS before a
+forced COLL+EPLL weighed COLL alone and never the EPLL its choice left (APB, 30 solves: cost 46.88
+-> 51.80). Inside the unit each Step is a level, as core Steps are. (This was an open question until
+the measurements in the CHANGELOG: lookahead had stopped dead at a forced unit, so LXS chose blind
+before a forced `collEpll`.)
 
 ## Extras
 
@@ -339,9 +360,10 @@ trigger, which comes in two forms:
   in progress (e.g. Winter/Summer Variation, recognizable only after the "pairing" portion of a
   last-slot insertion, before the "insertion" portion). The engine runs up to the checkpoint,
   evaluates any checkpoint-scoped Extras against current state, and either splices in the Extra's
-  own continuation (for the rest of its `region`) or proceeds with the original alg. Cases with no
-  checkpoints just run straight through - this costs nothing for the common case. Mid-search (as
-  opposed to mid-alg) checkpoint triggers are out of scope for v1.
+  own Steps (for the rest of its `region`) or proceeds with the original alg. The cut-off step comes
+  back as a segment of the Extra's with the core step's `stepId`, and the Extra's Steps follow it.
+  Cases with no checkpoints just run straight through - this costs nothing for the common case.
+  Mid-search (as opposed to mid-alg) checkpoint triggers are out of scope for v1.
 
   A checkpoint Extra is always `compete`; `force` or `prefer` is a `SettingsError`. It is not a
   choice between two routes made at its region's start, which is what those modes steer: it scans
@@ -529,12 +551,10 @@ lookahead's `branchTailVariants` governs instead.
 
 **Important refinement**: when a multi-phase Strategy's phases are _all_ `AlgorithmicPhase`s (each
 with its own small enumerable case table and `AlgVariant` list - e.g. OCLL feeding PLL), the
-relationship between them is Lookahead, not phase-chaining, even though it happens inside one
-Strategy. Lookahead's `scope` can therefore reference not just core Step ids but any
-algorithmic-phase id exposed by a Strategy/Replacement (e.g. `["ocll", "pll"]`), reusing the exact
-same mechanism and data structures as step-to-step Lookahead. The dividing line is genuinely "does
-the upstream side have a small enumerable set of `AlgVariant`s to choose among" (-> Lookahead), not
-"is this inside one Strategy or between two Steps."
+relationship between them is Lookahead, not phase-chaining. So they should not be one Strategy at
+all: they are two Steps, and where they stand in for a core step they are a Replacement's two Steps
+(`["ocll", "pll"]` in the scope). The dividing line is genuinely "does the upstream side have a
+small enumerable set of `AlgVariant`s to choose among" (-> separate Steps, joined by Lookahead).
 
 **3. Lookahead** (solve-global, not per-step, since it spans step and phase boundaries):
 
@@ -621,7 +641,7 @@ Resolved:
 - **Lookahead across a Replacement/Extra's boundary** - by scope pairs of _Step_ ids, the static ids
   it always used. A region occupies its Steps, so a pair holds whatever covers them: a unit's own
   run is chosen on its cost plus the peek past its last Step, and a peek into a `force` or `prefer`
-  region runs the region's strategies, since its plain Steps never run. No new setting.
+  region runs the region's own Steps, since its plain Steps never run. No new setting.
 
 - **Recognition/Lookahead safety for real algset data** - safe by construction rather than by a
   per-Step audit: `runPhase` goal-checks every candidate alg against the phase's own goal predicate
