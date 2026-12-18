@@ -56,7 +56,6 @@ Deno.test("the method definition is the shape ZZ describes", () => {
   assertEquals(zzDefinition.steps.map((s) => s.id), ["eoCross", "zzF2l", "zbll"]);
   assertEquals(zzDefinition.replacements?.map((r) => [r.id, r.region, r.mode]), [
     ["eoLine", ["eoCross", "zzF2l"], "force"],
-    ["eoArrow", ["eoCross", "zzF2l"], "force"],
     ["ocllPll", ["zbll", "zbll"], "force"],
     ["collEpll", ["zbll", "zbll"], "force"],
   ]);
@@ -74,24 +73,25 @@ for (const n of [0, 1]) {
       const eo = end(res, "eoCross");
       assert(regionSolved(CROSS)(eo) && allEdgesOriented(eo), `EOCross: "${scramble}"`);
       assert(f2lDone(end(res, "zzF2l")), `ZZ F2L: "${scramble}"`);
+      // Four pair inserts, one alg each, from the EO-preserving set; no search.
       const f2l = res.segments[1];
-      assert(f2l.moves.every((m) => "RUL".includes(m.family)), `F2L left R U L: "${scramble}"`);
+      assertEquals(f2l.phases.length, 4);
+      assert(f2l.phases.every((p) => p.kind === "algorithmic"), `F2L searched: "${scramble}"`);
     }
   });
 }
 
-Deno.test("EOLine and EOArrow replace EOCross and ZZ F2L builds the rest", async () => {
-  for (const id of ["eoLine", "eoArrow"]) {
-    for (const scramble of SCRAMBLES.slice(0, 8)) {
-      const res = await zz.solve(scramble, on(id));
-      assertSolves(scramble, res, id);
-      assertEquals(res.segments.map((s) => s.unitId), [id, id, "zbll"]);
-      assertEquals(res.segments.map((s) => s.stepId), [id, "zzF2l", "zbll"]);
-      const first = end(res, id);
-      assert(regionSolved(EO_LINE)(first) && allEdgesOriented(first), `${id}: "${scramble}"`);
-      if (id === "eoArrow") assert(first.ep[4] === 4 || first.ep[6] === 6, scramble);
-      assert(f2lDone(end(res, "zzF2l")), `${id} then ZZ F2L: "${scramble}"`);
-    }
+Deno.test("EOLine replaces EOCross and ZZ F2L builds the rest as blocks", async () => {
+  for (const scramble of SCRAMBLES.slice(0, 8)) {
+    const res = await zz.solve(scramble, on("eoLine"));
+    assertSolves(scramble, res, "eoLine");
+    assertEquals(res.segments.map((s) => s.unitId), ["eoLine", "eoLine", "zbll"]);
+    assertEquals(res.segments.map((s) => s.stepId), ["eoLine", "zzF2l", "zbll"]);
+    const first = end(res, "eoLine");
+    assert(regionSolved(EO_LINE)(first) && allEdgesOriented(first), `EOLine: "${scramble}"`);
+    assert(f2lDone(end(res, "zzF2l")), `EOLine then ZZ F2L: "${scramble}"`);
+    const f2l = res.segments[1];
+    assert(f2l.moves.every((m) => "RUL".includes(m.family)), `F2L left R U L: "${scramble}"`);
   }
 });
 
@@ -108,11 +108,11 @@ Deno.test("ocllPll and collEpll replace ZBLL on every solve, in two looks", asyn
   }
 });
 
-Deno.test("two first steps at once are a settings error", async () => {
+Deno.test("two last layers at once are a settings error", async () => {
   await assertRejects(
     () =>
       zz.solve(SCRAMBLES[0], {
-        replacements: { eoLine: { enabled: true }, eoArrow: { enabled: true } },
+        replacements: { ocllPll: { enabled: true }, collEpll: { enabled: true } },
       }),
     SettingsError,
   );

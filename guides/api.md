@@ -36,7 +36,7 @@ writing this.
 | package               | what it is                                                                                                                                                               | exports |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
 | `@moishy/cubing-core` | Cube state, notation, cost models, the search engines, and the runner that turns a method definition into a solve. Knows nothing about any method.                       | 99      |
-| `@moishy/algsets`     | Algorithm case data (19 sets, one subpath each), `defineAlgSet`, validation, and the adapters that turn a set into a recognizer.                                         | 19      |
+| `@moishy/algsets`     | Algorithm case data (20 sets, one subpath each), `defineAlgSet`, validation, and the adapters that turn a set into a recognizer.                                         | 20      |
 | `@moishy/steps`       | Reusable steps built from the two above: block searches (cross, X/XX/XXX-cross, 2x2x3), F2L, last slot, last layer. Takes case data as arguments; imports no set itself. | 94      |
 | `@moishy/apb`         | The APB method, as configuration.                                                                                                                                        | 7       |
 | `@moishy/cfop`        | The CFOP method, as configuration.                                                                                                                                       | 3       |
@@ -256,15 +256,13 @@ Measured costs, and what each lookahead depth buys, are in `packages/zb/README.m
 
 ### `@moishy/zz`
 
-Steps: `eoCross` · `zzF2l` (left and right blocks over `R U L`, side and square order raced) ·
-`zbll`.
+Steps: `eoCross` · `zzF2l` (four pair inserts from `zz-f2l`, every order raced) · `zbll`.
 
-| unit       | kind        | region          | default mode | what                                   |
-| ---------- | ----------- | --------------- | ------------ | -------------------------------------- |
-| `eoLine`   | replacement | eoCross … zzF2l | force        | EOLine, then ZZ F2L builds the rest    |
-| `eoArrow`  | replacement | eoCross … zzF2l | force        | EOArrow (line + DL or DR), then ZZ F2L |
-| `ocllPll`  | replacement | zbll            | force        | OCLL + PLL instead of ZBLL (ZZ-OP)     |
-| `collEpll` | replacement | zbll            | force        | COLL + EPLL instead of ZBLL            |
+| unit       | kind        | region          | default mode | what                                    |
+| ---------- | ----------- | --------------- | ------------ | --------------------------------------- |
+| `eoLine`   | replacement | eoCross … zzF2l | force        | EOLine, then F2L as blocks over `R U L` |
+| `ocllPll`  | replacement | zbll            | force        | OCLL + PLL instead of ZBLL (ZZ-OP)      |
+| `collEpll` | replacement | zbll            | force        | COLL + EPLL instead of ZBLL             |
 
 Measured costs are in `packages/zz/README.md`.
 
@@ -470,7 +468,7 @@ To recognize on less than the whole cube, wrap it:
 and, opted in, disallowed moves, AUF ambiguity, and algs that do not reach a given goal;
 `assertValidAlgSet` throws on errors. Bad notation is already rejected by `defineAlgSet`.
 
-The data is one subpath per set — `@moishy/algsets/oll`, `/pll`, `/zbll`, `/f2l`, … — 19 in all,
+The data is one subpath per set — `@moishy/algsets/oll`, `/pll`, `/zbll`, `/f2l`, … — 20 in all,
 with case counts in the reference. F2L-family sets come per slot (`f2lFr`, …) and as `f2lBySlot`.
 
 ---

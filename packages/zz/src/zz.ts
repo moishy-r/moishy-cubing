@@ -1,9 +1,9 @@
 // The ZZ method, wired on @moishy/cubing-core mechanisms, @moishy/steps steps and
 // @moishy/algsets data.
 //
-// EOCross -> ZZ F2L -> ZBLL (ZZ-A). Orient every edge with the cross, build F2L with
-// `R U L` alone, which never breaks that orientation, and the last layer arrives with its
-// edges oriented, so one ZBLL finishes it. Configuration only; every step is assembled in
+// EOCross -> ZZ F2L -> ZBLL (ZZ-A). Orient every edge with the cross, insert the four pairs
+// with algs that never break that orientation, and the last layer arrives with its edges
+// oriented, so one ZBLL finishes it. Configuration only; every step is assembled in
 // `@moishy/steps`.
 //
 // **No rotations anywhere.** Edge orientation is relative to the F/B axis, and a `y` would
@@ -22,12 +22,15 @@ import { collEpll as collSet } from "@moishy/algsets/coll-epll";
 import { oll as ollSet } from "@moishy/algsets/oll";
 import { pll as pllSet } from "@moishy/algsets/pll";
 import { zbll as zbllSet } from "@moishy/algsets/zbll";
+import { zzF2lBySlot } from "@moishy/algsets/zz-f2l";
 import {
   collStep,
-  eoArrowStep,
   eoCrossStep,
   eoLineStep,
   epllStep,
+  f2lLookup,
+  f2lOrderedStep,
+  f2lSlotLookups,
   ocllStep,
   pllStep,
   zbllStep,
@@ -42,18 +45,26 @@ const SEARCH = { costModel: SPEED };
 // --- Core steps ----------------------------------------------------------------
 
 const eoCross: Step = eoCrossStep(SEARCH);
-const zzF2l: Step = zzF2lStep(SEARCH);
+
+// After an EOCross, F2L is four pair inserts from `zz-f2l`, which has an EO-preserving alg for
+// every placement of a pair in every slot (its tests walk the whole state space), raced over
+// every pair order plus a greedy walk, exactly as CFOP's F2L is. No search behind it.
+const ZZ_F2L_SETS = [zzF2lBySlot];
+const zzF2l: Step = f2lOrderedStep(f2lSlotLookups(ZZ_F2L_SETS), f2lLookup(ZZ_F2L_SETS), {
+  id: "zzF2l",
+  label: "ZZ F2L",
+});
+
 const zbll: Step = zbllStep(zbllSet, pllSet);
 
 // --- Replacements --------------------------------------------------------------
 //
-// The first-step ones cover `[eoCross, zzF2l]`, not just `[eoCross]`: with less of the
-// cross in, F2L has more to build. The F2L step is the same one, since it builds whatever
-// the first step left out, but it is the unit's own step, so it looks ahead from the
-// unit's first step and not from EOCross.
+// EOLine covers `[eoCross, zzF2l]`, not just `[eoCross]`: with only the line in, F2L is block
+// building rather than pair inserts — a left and a right block searched over `R U L`, each
+// placing its own cross edge. That is the unit's own step, so it looks ahead from EOLine.
 //
-// All four are `force`: each says how the solver solves, which a cost race would answer
-// for them. Each region holds one at a time.
+// All three are `force`: each says how the solver solves, which a cost race would answer
+// for them. The two last-layer ones share a region; enable one at a time.
 
 const eoLine: Replacement = {
   id: "eoLine",
@@ -61,14 +72,6 @@ const eoLine: Replacement = {
   region: ["eoCross", "zzF2l"],
   mode: "force",
   steps: [eoLineStep(SEARCH), zzF2lStep(SEARCH)],
-};
-
-const eoArrow: Replacement = {
-  id: "eoArrow",
-  label: "EOArrow",
-  region: ["eoCross", "zzF2l"],
-  mode: "force",
-  steps: [eoArrowStep(SEARCH), zzF2lStep(SEARCH)],
 };
 
 /** ZZ-OP: orient the corners, then PLL. The edges are already oriented, so OCLL, not OLL. */
@@ -100,14 +103,13 @@ const DUAL_CN_BOTTOM: Move[][] = ["", "y", "y2", "y'", "z2", "z2 y", "z2 y2", "z
  * The ZZ method (ZZ-A): EOCross, ZZ F2L, ZBLL.
  *
  * Lookahead defaults to depth 1, so the first step weighs the F2L it leaves and F2L the
- * ZBLL. A first step's options are searches, so that look is a real F2L solve per
- * candidate, which is where most of a solve's time goes.
+ * ZBLL it leaves.
  */
 export const zzDefinition: MethodDefinition = {
   id: "zz",
   label: "ZZ",
   steps: [eoCross, zzF2l, zbll],
-  replacements: [eoLine, eoArrow, ocllPll, collEpll],
+  replacements: [eoLine, ocllPll, collEpll],
   extras: [],
   recommendedSettings: {
     moveCostModel: SPEED,
@@ -117,7 +119,6 @@ export const zzDefinition: MethodDefinition = {
       scope: [
         ["eoCross", "zzF2l"],
         ["eoLine", "zzF2l"],
-        ["eoArrow", "zzF2l"],
         ["zzF2l", "zbll"],
         ["ocll", "pll"],
         ["coll", "epll"],

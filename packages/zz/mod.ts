@@ -1,10 +1,10 @@
 /**
  * A solver for the ZZ method (EOCross, ZZ F2L, ZBLL).
  *
- * The first step orients every edge along with the cross. F2L is then built with `R U L`
- * alone, which keeps them oriented, so the last layer is always a ZBLL. EOLine and EOArrow
- * (a lighter first step, more blocks to build in F2L), OCLL + PLL (ZZ-OP) and COLL + EPLL
- * are opt-in replacements.
+ * The first step orients every edge along with the cross. F2L is then four pair inserts
+ * with algs that keep them oriented, so the last layer is always a ZBLL. EOLine (a lighter
+ * first step, then F2L built as blocks), OCLL + PLL (ZZ-OP) and COLL + EPLL are opt-in
+ * replacements.
  *
  * ```ts
  * import { zz } from "@moishy/zz";

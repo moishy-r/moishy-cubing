@@ -7,14 +7,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 [semver](https://semver.org/). From 1.0 a **major** bump is the breaking one; on the `0.x` lines
 below, a minor bump was.
 
-## Unreleased — `cubing-core@3.0.0` · `algsets@1.0.2` · `steps@3.0.0` · `apb@2.0.0` · `cfop@3.0.0` · `zb@2.0.0` · `zz@1.0.0`
+## Unreleased — `cubing-core@3.0.0` · `algsets@1.1.0` · `steps@3.0.0` · `apb@2.0.0` · `cfop@3.0.0` · `zb@2.0.0` · `zz@1.0.0`
 
 ### Added
 
-- **`@moishy/zz`**, the ZZ method: `eoCross`, `zzF2l` and `zbll` as core steps (ZZ-A). Opt-in
-  replacements: `eoLine` and `eoArrow` over `[eoCross, zzF2l]`, and `ocllPll` (ZZ-OP) and `collEpll`
-  over `[zbll]`, all `force`. A demo at `/zz-demo/`. ZZ-C, ZZ-D and ZZ-CT wait on their algsets
-  (OCLS, CPLS, TSLE, TTLL). F2L is searched until an EO-preserving F2L set exists.
+- **`@moishy/zz`**, the ZZ method: `eoCross`, `zzF2l` and `zbll` as core steps (ZZ-A), F2L being
+  four pair inserts from the new `zz-f2l` set raced over every pair order. Opt-in replacements:
+  `eoLine` over `[eoCross, zzF2l]`, whose F2L is block building searched over `R U L`, and `ocllPll`
+  (ZZ-OP) and `collEpll` over `[zbll]`, all `force`. A demo at `/zz-demo/`. ZZ-C, ZZ-D and ZZ-CT
+  wait on their algsets (OCLS, CPLS, TSLE, TTLL).
+- **`@moishy/algsets/zz-f2l`**: EO-preserving F2L, 83 cases in each of the four slots, every one
+  with an alg that keeps the cross, edge orientation and every slot the pair is not in. A test walks
+  every placement of a pair after an EOCross and finds each solved. The other packages' `algsets`
+  ranges move to `^1.1.0` with it.
 - `@moishy/steps`: `eoSearch`, `eoCrossStep`, `eoArrowStep`, `eoLineStep`, `zzF2lStep`,
   `ZZ_F2L_MOVES`, `EO_LINE`, `allEdgesOriented`.
 - `@moishy/cubing-core`: `eoHeuristic(edges, moves, costModel)`, a pruning table over the whole

@@ -6,7 +6,7 @@ Every exported symbol of every package, with its signature and doc comment. For 
 together, read [the API guide](./api.md) first.
 
 - [`@moishy/cubing-core`](#moishycubingcore) 3.0.0
-- [`@moishy/algsets`](#moishyalgsets) 1.0.2
+- [`@moishy/algsets`](#moishyalgsets) 1.1.0
 - [`@moishy/steps`](#moishysteps) 3.0.0
 - [`@moishy/apb`](#moishyapb) 2.0.0
 - [`@moishy/cfop`](#moishycfop) 3.0.0
@@ -1645,7 +1645,7 @@ How an enabled Replacement or Extra is used.
 
 ## `@moishy/algsets`
 
-Version 1.0.2.
+Version 1.1.0.
 
 ### Classes
 
@@ -1804,7 +1804,7 @@ Opt-in checks are enabled by the corresponding `ValidateOptions` field.
 #### `VERSION`
 
 ```ts
-const VERSION: "1.0.2";
+const VERSION: "1.1.0";
 ```
 
 This package's version; kept equal to `deno.json` by a test.
@@ -2018,6 +2018,7 @@ a narrower projection to recognize only a sub-region of the cube.
 | `@moishy/algsets/wv`            | 27                 | `wv`                                                                                         |
 | `@moishy/algsets/zbll`          | 472                | `zbll`                                                                                       |
 | `@moishy/algsets/zbls`          | 302                | `zbls`                                                                                       |
+| `@moishy/algsets/zz-f2l`        | 83, 83, 83, 83     | `zzF2lBl`, `zzF2lBr`, `zzF2lBySlot`, `zzF2lFl`, `zzF2lFr`                                    |
 
 ## `@moishy/steps`
 
@@ -3578,8 +3579,7 @@ const zzDefinition: MethodDefinition;
 
 The ZZ method (ZZ-A): EOCross, ZZ F2L, ZBLL.
 
-Lookahead defaults to depth 1, so the first step weighs the F2L it leaves and F2L the ZBLL. A first
-step's options are searches, so that look is a real F2L solve per candidate, which is where most of
-a solve's time goes.
+Lookahead defaults to depth 1, so the first step weighs the F2L it leaves and F2L the ZBLL it
+leaves.
 
-<sub>@moishy/zz · [packages/zz/src/zz.ts:105](../packages/zz/src/zz.ts#L105)</sub>
+<sub>@moishy/zz · [packages/zz/src/zz.ts:107](../packages/zz/src/zz.ts#L107)</sub>
