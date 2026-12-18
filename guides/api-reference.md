@@ -34,9 +34,12 @@ their own packages (e.g. `@moishy/apb`) and construct/subclass this.
   Solves a scramble. Time-bounded via `opts.timeBudgetMs`: on exhaustion, resolves with a partial
   result (`solved: false`). An `opts.signal` abort rejects — but see `SolveOptions.signal` for when
   an abort can land.
+- `techniques(settings?: SolverSettings): Record<string, string>` — The technique in effect for each
+  key under `settings`: the method's default, or what an enabled `force` Replacement sets. Throws
+  `SettingsError` as a solve would.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:927](../packages/cubing-core/src/method.ts#L927)</sub>
+[packages/cubing-core/src/method.ts:975](../packages/cubing-core/src/method.ts#L975)</sub>
 
 #### `NotationError`
 
@@ -68,7 +71,7 @@ report a success they cannot use. See `walkOne`.
 - `new SettingsError(message: string)`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:277](../packages/cubing-core/src/method.ts#L277)</sub>
+[packages/cubing-core/src/method.ts:325](../packages/cubing-core/src/method.ts#L325)</sub>
 
 ### Functions
 
@@ -92,7 +95,7 @@ function allOrientations(): Move[][];
 The 24 cube orientations as shortest rotation sequences (BFS over x/y/z).
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:889](../packages/cubing-core/src/method.ts#L889)</sub>
+[packages/cubing-core/src/method.ts:937](../packages/cubing-core/src/method.ts#L937)</sub>
 
 #### `applyAlg`
 
@@ -147,7 +150,7 @@ only where more than one family is asked for, since the option count is 4^famili
 Identity stays first so `runPhase`'s zero-move "skip" candidate is still seeded before any turning.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:349](../packages/cubing-core/src/step.ts#L349)</sub>
+[packages/cubing-core/src/step.ts:357](../packages/cubing-core/src/step.ts#L357)</sub>
 
 #### `axisCanonical`
 
@@ -305,7 +308,7 @@ the corners-already-solved case, which the 472-case ZBLL set deliberately does n
 /DESIGN.md, SPEC ZBLL).
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:813](../packages/cubing-core/src/step.ts#L813)</sub>
+[packages/cubing-core/src/step.ts:821](../packages/cubing-core/src/step.ts#L821)</sub>
 
 #### `formatAlg`
 
@@ -688,7 +691,7 @@ the phase cannot reach its goal.
   post-AUF, keeping the cheapest combination that meets the goal.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:494](../packages/cubing-core/src/step.ts#L494)</sub>
+[packages/cubing-core/src/step.ts:502](../packages/cubing-core/src/step.ts#L502)</sub>
 
 #### `scoreAlg`
 
@@ -815,6 +818,23 @@ slices/wides, whose conjugate can be a prime — a double stays a double, but `M
 
 <sub>@moishy/cubing-core ·
 [packages/cubing-core/src/cube-state.ts:470](../packages/cubing-core/src/cube-state.ts#L470)</sub>
+
+#### `techniqueSteps`
+
+```ts
+function techniqueSteps(
+  key: string,
+  id: string,
+  label: string | undefined,
+  by: Record<string, Step>,
+): Step[];
+```
+
+One Step per value of technique `key`, under one `id` and `label`, ready to spread into a step list:
+`techniqueSteps("f2l", "zzF2l", "ZZ F2L", { pairs, blocks })`.
+
+<sub>@moishy/cubing-core ·
+[packages/cubing-core/src/method.ts:106](../packages/cubing-core/src/method.ts#L106)</sub>
 
 #### `toFacelets`
 
@@ -962,7 +982,7 @@ Evaluated once at the start of the Extra's region: is the shortcut available?
 - `test`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:80](../packages/cubing-core/src/method.ts#L80)</sub>
+[packages/cubing-core/src/method.ts:126](../packages/cubing-core/src/method.ts#L126)</sub>
 
 #### `CaseLookup`
 
@@ -1012,7 +1032,7 @@ normal finish by cost.
 - `label`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:94](../packages/cubing-core/src/method.ts#L94)</sub>
+[packages/cubing-core/src/method.ts:140](../packages/cubing-core/src/method.ts#L140)</sub>
 
 #### `CubeState`
 
@@ -1068,7 +1088,7 @@ the region; "recognizes a case there" means they can be solved from it.
 - `trigger`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:110](../packages/cubing-core/src/method.ts#L110)</sub>
+[packages/cubing-core/src/method.ts:156](../packages/cubing-core/src/method.ts#L156)</sub>
 
 #### `ExtraContext`
 
@@ -1081,7 +1101,7 @@ Context passed to a boundary trigger.
 - `prevMove`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:75](../packages/cubing-core/src/method.ts#L75)</sub>
+[packages/cubing-core/src/method.ts:121](../packages/cubing-core/src/method.ts#L121)</sub>
 
 #### `LookaheadOptions`
 
@@ -1095,7 +1115,7 @@ Lookahead controls (solve-global; spans step and algorithmic-phase boundaries).
 - `scope`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:188](../packages/cubing-core/src/method.ts#L188)</sub>
+[packages/cubing-core/src/method.ts:236](../packages/cubing-core/src/method.ts#L236)</sub>
 
 #### `MethodDefaults`
 
@@ -1113,7 +1133,7 @@ Method-recommended default settings (override library defaults; caller overrides
 - `moveCostModel`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:122](../packages/cubing-core/src/method.ts#L122)</sub>
+[packages/cubing-core/src/method.ts:168](../packages/cubing-core/src/method.ts#L168)</sub>
 
 #### `MethodDefinition`
 
@@ -1126,12 +1146,13 @@ Everything needed to describe a method.
 - `id`
 - `label`
 - `steps`
+- `techniques`
 - `replacements`
 - `extras`
 - `recommendedSettings`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:137](../packages/cubing-core/src/method.ts#L137)</sub>
+[packages/cubing-core/src/method.ts:183](../packages/cubing-core/src/method.ts#L183)</sub>
 
 #### `Move`
 
@@ -1190,7 +1211,7 @@ Phase-chaining controls (a `SearchPhase` feeding downstream phases).
 - `slack`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:180](../packages/cubing-core/src/method.ts#L180)</sub>
+[packages/cubing-core/src/method.ts:228](../packages/cubing-core/src/method.ts#L228)</sub>
 
 #### `PhaseSegment`
 
@@ -1214,7 +1235,7 @@ The result of running one phase: the moves chosen and rich metadata.
 - `nodesVisited`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:280](../packages/cubing-core/src/step.ts#L280)</sub>
+[packages/cubing-core/src/step.ts:288](../packages/cubing-core/src/step.ts#L288)</sub>
 
 #### `PieceRegion`
 
@@ -1252,6 +1273,7 @@ region's last core Step would have. Defined against core steps only; no nesting.
 - `region`
 - `steps`
 - `mode`
+- `sets`
 
 <sub>@moishy/cubing-core ·
 [packages/cubing-core/src/method.ts:61](../packages/cubing-core/src/method.ts#L61)</sub>
@@ -1367,7 +1389,7 @@ Solve-time context threaded through phases by the pipeline runner.
 - `maxDepth`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:266](../packages/cubing-core/src/step.ts#L266)</sub>
+[packages/cubing-core/src/step.ts:274](../packages/cubing-core/src/step.ts#L274)</sub>
 
 #### `SolveOptions`
 
@@ -1382,7 +1404,7 @@ Per-call solver options: how hard to try, rather than what to solve with.
 - `timeBudgetMs`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:248](../packages/cubing-core/src/method.ts#L248)</sub>
+[packages/cubing-core/src/method.ts:296](../packages/cubing-core/src/method.ts#L296)</sub>
 
 #### `SolveResult`
 
@@ -1402,7 +1424,7 @@ The full result of a solve.
 - `finalState`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:310](../packages/cubing-core/src/method.ts#L310)</sub>
+[packages/cubing-core/src/method.ts:358](../packages/cubing-core/src/method.ts#L358)</sub>
 
 #### `SolverSettings`
 
@@ -1420,7 +1442,7 @@ Per-solve settings (all optional; sensible defaults applied).
 - `lookahead`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:229](../packages/cubing-core/src/method.ts#L229)</sub>
+[packages/cubing-core/src/method.ts:277](../packages/cubing-core/src/method.ts#L277)</sub>
 
 #### `SolveSegment`
 
@@ -1441,7 +1463,7 @@ Extra contributes one segment per Step of its own, each with its `unitId`.
 - `alternatives`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:291](../packages/cubing-core/src/method.ts#L291)</sub>
+[packages/cubing-core/src/method.ts:339](../packages/cubing-core/src/method.ts#L339)</sub>
 
 #### `Step`
 
@@ -1454,6 +1476,7 @@ A named slot in a method's step list, offering one or more strategies.
 - `id`
 - `label`
 - `strategies`
+- `technique`
 
 <sub>@moishy/cubing-core ·
 [packages/cubing-core/src/step.ts:257](../packages/cubing-core/src/step.ts#L257)</sub>
@@ -1473,7 +1496,7 @@ Per-Step strategy selection + phase-chaining. See /DESIGN.md "Solver settings".
 - `searchTimeBudgetMs`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:154](../packages/cubing-core/src/method.ts#L154)</sub>
+[packages/cubing-core/src/method.ts:202](../packages/cubing-core/src/method.ts#L202)</sub>
 
 #### `Strategy`
 
@@ -1493,6 +1516,31 @@ One way to solve a `Step`: an ordered list of phases.
 <sub>@moishy/cubing-core ·
 [packages/cubing-core/src/step.ts:225](../packages/cubing-core/src/step.ts#L225)</sub>
 
+#### `Technique`
+
+```ts
+interface Technique
+```
+
+A way of doing some step that a method offers more than one way of, such as ZZ's F2L by pair inserts
+or by block building. The method declares it under a key, and each step it affects is listed once
+per value, as Steps sharing an id and carrying `technique: { key, value }` (see `techniqueSteps`).
+Before solving, the solver keeps each such step's version for the active value: the default, unless
+an enabled Replacement `sets` it. So it is decided by the settings and nothing else, never by the
+cube.
+
+Only a `force` Replacement may set a technique. `prefer` and `compete` units do not always run, and
+a technique has to be known before the solve starts. It is a `SettingsError` for a setter to be in
+another mode, for two enabled setters to disagree, and for a step to lack a version for some value
+of its key.
+
+- `label`
+- `values`
+- `default`
+
+<sub>@moishy/cubing-core ·
+[packages/cubing-core/src/method.ts:94](../packages/cubing-core/src/method.ts#L94)</sub>
+
 #### `UnitOptions`
 
 ```ts
@@ -1508,7 +1556,7 @@ Per-unit (Replacement or Extra) opt-in. `enabled` always defaults to `false`.
 - `searchTimeBudgetMs`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:201](../packages/cubing-core/src/method.ts#L201)</sub>
+[packages/cubing-core/src/method.ts:249](../packages/cubing-core/src/method.ts#L249)</sub>
 
 ### Types
 
@@ -1521,7 +1569,7 @@ type ColorNeutrality = "fixed" | "full" | Move[][];
 Color-neutrality choice: fixed frame, all 24 orientations, or a custom set.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:151](../packages/cubing-core/src/method.ts#L151)</sub>
+[packages/cubing-core/src/method.ts:199](../packages/cubing-core/src/method.ts#L199)</sub>
 
 #### `ExtraTrigger`
 
@@ -1532,7 +1580,7 @@ type ExtraTrigger = BoundaryTrigger | CheckpointTrigger;
 What gates an `Extra`: a test at its region's start, or a split point mid-alg.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:100](../packages/cubing-core/src/method.ts#L100)</sub>
+[packages/cubing-core/src/method.ts:146](../packages/cubing-core/src/method.ts#L146)</sub>
 
 #### `MccMode`
 
@@ -3152,10 +3200,13 @@ raced on cost. Every goal includes the line, and from the first side on the side
 the same step follows EOLine, EOArrow (the missing edge goes in with its side's first square) and
 EOCross (where the square searches are plain pair inserts, the edges being in already).
 
+With `leaveFrontRight` it is F2L-1 for a last-slot set: the right block is its cross edge and the
+back pair, so four strategies (side order, and the left block's square), three searches.
+
 `phaseChaining: false` on every strategy, as for any chain of searches: pooling would multiply the
 pools level over level.
 
-<sub>@moishy/steps · [packages/steps/src/zz.ts:238](../packages/steps/src/zz.ts#L238)</sub>
+<sub>@moishy/steps · [packages/steps/src/zz.ts:249](../packages/steps/src/zz.ts#L249)</sub>
 
 ### Constants
 
@@ -3534,6 +3585,9 @@ Caps and cost model for ZZ F2L's searches.
 
 - `costModel`
 - `maxDepth`
+- `id`
+- `label`
+- `leaveFrontRight`
 
 <sub>@moishy/steps · [packages/steps/src/zz.ts:185](../packages/steps/src/zz.ts#L185)</sub>
 
@@ -3753,4 +3807,4 @@ The ZZ method (ZZ-A): EOCross, ZZ F2L, ZBLL.
 Lookahead defaults to depth 1, so the first step weighs the F2L it leaves and F2L the ZBLL it
 leaves.
 
-<sub>@moishy/zz · [packages/zz/src/zz.ts:168](../packages/zz/src/zz.ts#L168)</sub>
+<sub>@moishy/zz · [packages/zz/src/zz.ts:186](../packages/zz/src/zz.ts#L186)</sub>

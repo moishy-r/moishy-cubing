@@ -307,8 +307,42 @@ first, until it stopped being a Replacement and became the F2L Step's own strate
 made explicit is the general one - roughly 2x the wall clock for ~3 moves of F2L. A solver whose job
 is to find the good solution should take that; one being driven interactively may not.
 
-v1 constraint: Replacements are defined against the base Method's core-step sequence only - no
-replacement-of-a-replacement. Revisit if a real method needs that nesting.
+Replacements are defined against the base Method's core-step sequence only - no
+replacement-of-a-replacement.
+
+### Techniques
+
+ZZ was the method that asked for nesting. EOLine replaces EOCross, and after a line F2L is block
+building, not pair inserts. ZZ-C replaces F2L and ZBLL. With both on, ZZ-C's F2L-1 has to be blocks
+too. Making EOLine cover `[eoCross, zzF2l]` and letting ZZ-C replace part of that would mean
+splitting one unit with another. The runner assumes a unit is used whole in three places: lookahead
+counts a unit as one level from outside, `compete` races the whole region, and `prefer` falls back
+to it.
+
+Two other routes were tried and rejected. A combined option per pairing (EOLine+ZZ-C, and so on)
+multiplies with every option added. Letting the cube decide, with block strategies in a fallback
+tier behind pair inserts that fail without the whole cross, gets the wrong answer: an EOLine that
+happens to leave the cross solved would silently switch to pairs.
+
+So a step that a method does more than one way is a **technique**. The method declares a key and its
+values, `techniques: { f2l: { values: ["pairs", "blocks"], default: "pairs" } }`. Each step it
+affects is listed once per value, as whole Steps sharing an id, each tagged
+`technique: { key, value }` (`techniqueSteps` builds them). A Replacement may
+`sets: { f2l: "blocks" }`. Before solving, one pass works out the active value per key and keeps
+each step's version for it, in the core list and in every unit. Everything after that pass sees
+plain Steps, so the runner, lookahead, scope pairs and `stepOptions` are untouched.
+
+- **Only `force` units may set one.** A `prefer` or `compete` unit does not always run, so the value
+  would only be known mid-solve. Carrying it through the solve and the compete race is the cost of
+  nesting all over again.
+- **Settings, never the cube.** The value depends on which units are enabled, nothing else.
+- **Step-level, not strategy-level.** Each value is a whole Step, because each is a whole different
+  way of doing the step. The versions share an id, so scope pairs and options name the step once.
+- **Static completeness.** A step without a version for some value of its key is a `SettingsError`
+  whatever the settings, as are an undeclared key and two enabled setters that disagree. Pinning a
+  strategy of a version not in use is reported as exactly that.
+- **No user setting.** A technique follows from the units enabled. A caller who wants blocks enables
+  the unit that implies them.
 
 ### Overlapping Regions
 

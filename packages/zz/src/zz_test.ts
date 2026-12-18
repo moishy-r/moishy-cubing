@@ -62,9 +62,15 @@ const f2lDone = (s: Parameters<typeof allEdgesOriented>[0]) =>
 
 Deno.test("the method definition is the shape ZZ describes", () => {
   assertEquals(zzDefinition.id, "zz");
-  assertEquals(zzDefinition.steps.map((s) => s.id), ["eoCross", "zzF2l", "zbll"]);
+  // ZZ F2L is listed once per `f2l` technique; a solve keeps one of them.
+  assertEquals(zzDefinition.steps.map((s) => [s.id, s.technique?.value]), [
+    ["eoCross", undefined],
+    ["zzF2l", "pairs"],
+    ["zzF2l", "blocks"],
+    ["zbll", undefined],
+  ]);
   assertEquals(zzDefinition.replacements?.map((r) => [r.id, r.region, r.mode]), [
-    ["eoLine", ["eoCross", "zzF2l"], "force"],
+    ["eoLine", ["eoCross", "eoCross"], "force"],
     ["ocllPll", ["zbll", "zbll"], "force"],
     ["collEpll", ["zbll", "zbll"], "force"],
     ["zzC", ["zzF2l", "zbll"], "force"],
@@ -93,17 +99,43 @@ for (const n of [0, 1]) {
   });
 }
 
-Deno.test("EOLine replaces EOCross and ZZ F2L builds the rest as blocks", async () => {
+// Block-built F2L is searched; pair inserts are algs. That tells the two techniques apart.
+const builtAsBlocks = (seg: SolveResult["segments"][number]) =>
+  seg.phases.every((p) => p.kind === "search") &&
+  seg.moves.every((m) => "RUL".includes(m.family));
+
+Deno.test("EOLine replaces EOCross and switches ZZ F2L to blocks", async () => {
+  assertEquals(zz.techniques(), { f2l: "pairs" });
+  assertEquals(zz.techniques(on("eoLine")), { f2l: "blocks" });
   for (const scramble of SCRAMBLES.slice(0, 8)) {
     const res = await zz.solve(scramble, on("eoLine"));
     assertSolves(scramble, res, "eoLine");
-    assertEquals(res.segments.map((s) => s.unitId), ["eoLine", "eoLine", "zbll"]);
+    assertEquals(res.segments.map((s) => s.unitId), ["eoLine", "zzF2l", "zbll"]);
     assertEquals(res.segments.map((s) => s.stepId), ["eoLine", "zzF2l", "zbll"]);
     const first = end(res, "eoLine");
     assert(regionSolved(EO_LINE)(first) && allEdgesOriented(first), `EOLine: "${scramble}"`);
     assert(f2lDone(end(res, "zzF2l")), `EOLine then ZZ F2L: "${scramble}"`);
-    const f2l = res.segments[1];
-    assert(f2l.moves.every((m) => "RUL".includes(m.family)), `F2L left R U L: "${scramble}"`);
+    assert(builtAsBlocks(res.segments[1]), `F2L not blocks over R U L: "${scramble}"`);
+  }
+});
+
+// The technique comes from the settings, never from the cube. Here the cross is already in, so
+// EOLine has nothing to do and pair inserts would work, but EOLine is on: F2L is blocks.
+Deno.test("an EOLine that leaves the cross solved is still followed by blocks", async () => {
+  const scramble = "R U R' U' L' U' L U2 R U' R'";
+  const res = await zz.solve(scramble, on("eoLine"));
+  assertSolves(scramble, res, "eoLine");
+  assert(regionSolved(CROSS)(end(res, "eoLine")));
+  assert(builtAsBlocks(res.segments[1]), "F2L fell back to pair inserts");
+});
+
+Deno.test("EOLine sets a technique, so it can only be forced", async () => {
+  for (const mode of ["prefer", "compete"] as const) {
+    await assertRejects(
+      () => zz.solve(SCRAMBLES[0], { replacements: { eoLine: { enabled: true, mode } } }),
+      SettingsError,
+      `can only run in "force" mode`,
+    );
   }
 });
 
@@ -146,6 +178,26 @@ for (const [id, { steps, leaves }] of Object.entries(LAST_SLOT)) {
       }
     });
   }
+}
+
+// EOLine overlaps no last-slot region: with it on, their F2L-1 is blocks too, the right block
+// stopping at its back pair so front-right stays open for the last-slot alg.
+for (const [id, { steps, leaves }] of Object.entries(LAST_SLOT)) {
+  Deno.test(`EOLine combines with ${id}; its F2L-1 is blocks`, async () => {
+    for (const scramble of SCRAMBLES.slice(0, 4)) {
+      const res = await zz.solve(scramble, {
+        replacements: { eoLine: { enabled: true }, [id]: { enabled: true } },
+      });
+      assertSolves(scramble, res, `eoLine+${id}`);
+      assertEquals(res.segments.map((s) => s.unitId), ["eoLine", id, id, id]);
+      assertEquals(res.segments.map((s) => s.stepId), ["eoLine", ...steps]);
+      assert(builtAsBlocks(res.segments[1]), `${id} F2L-1 not blocks: "${scramble}"`);
+      const three = end(res, steps[0]);
+      assert(openSlots(three).every((s) => s === "fr"), `${id} left another slot: "${scramble}"`);
+      assert(allEdgesOriented(three), `${id} F2L-1 flipped an edge: "${scramble}"`);
+      assert(leaves(end(res, steps[1])), `${steps[1]}: "${scramble}"`);
+    }
+  });
 }
 
 Deno.test("two last layers at once are a settings error", async () => {

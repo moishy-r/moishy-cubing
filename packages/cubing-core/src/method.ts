@@ -70,6 +70,52 @@ export interface Replacement {
    * Author default, always caller-overridable via settings. See {@link UnitMode}.
    */
   mode: UnitMode;
+  /**
+   * Techniques this Replacement switches when enabled, by key (see
+   * {@link MethodDefinition.techniques}): ZZ's EOLine replaces only EOCross but sets
+   * `{ f2l: "blocks" }`, so every F2L step downstream, core or in another unit, is built as
+   * blocks. Only a `force` Replacement may set one; see {@link Technique}.
+   */
+  sets?: Record<string, string>;
+}
+
+/**
+ * A way of doing some step that a method offers more than one way of, such as ZZ's F2L by
+ * pair inserts or by block building. The method declares it under a key, and each step it
+ * affects is listed once per value, as Steps sharing an id and carrying
+ * `technique: { key, value }` (see {@link techniqueSteps}). Before solving, the solver keeps
+ * each such step's version for the active value: the default, unless an enabled Replacement
+ * `sets` it. So it is decided by the settings and nothing else, never by the cube.
+ *
+ * Only a `force` Replacement may set a technique. `prefer` and `compete` units do not
+ * always run, and a technique has to be known before the solve starts. It is a
+ * {@link SettingsError} for a setter to be in another mode, for two enabled setters to
+ * disagree, and for a step to lack a version for some value of its key.
+ */
+export interface Technique {
+  label?: string;
+  /** The ways the method offers, e.g. `["pairs", "blocks"]`. */
+  values: string[];
+  /** The one used unless an enabled Replacement sets another. */
+  default: string;
+}
+
+/**
+ * One Step per value of technique `key`, under one `id` and `label`, ready to spread into a
+ * step list: `techniqueSteps("f2l", "zzF2l", "ZZ F2L", { pairs, blocks })`.
+ */
+export function techniqueSteps(
+  key: string,
+  id: string,
+  label: string | undefined,
+  by: Record<string, Step>,
+): Step[] {
+  return Object.entries(by).map(([value, step]) => ({
+    ...step,
+    id,
+    ...(label ?? step.label) !== undefined ? { label: label ?? step.label } : {},
+    technique: { key, value },
+  }));
 }
 
 /** Context passed to a boundary trigger. */
@@ -140,6 +186,8 @@ export interface MethodDefinition {
   label?: string;
   /** Ordered core steps. */
   steps: Step[];
+  /** Techniques the method offers, by key. See {@link Technique}. */
+  techniques?: Record<string, Technique>;
   replacements?: Replacement[];
   extras?: Extra[];
   /** This method's own recommended defaults (see {@link MethodDefaults}). */
@@ -1022,8 +1070,16 @@ export class Method {
     };
   }
 
+  /**
+   * The technique in effect for each key under `settings`: the method's default, or what an
+   * enabled `force` Replacement sets. Throws {@link SettingsError} as a solve would.
+   */
+  techniques(settings: SolverSettings = {}): Record<string, string> {
+    return resolveTechniques(this.definition, settings).active;
+  }
+
   private buildCtx(settings: SolverSettings, opts: SolveOptions): RunCtx {
-    const def = this.definition;
+    const def = resolveTechniques(this.definition, settings).def;
     const rec = def.recommendedSettings ?? {};
     const stepIndex = new Map(def.steps.map((s, i) => [s.id, i]));
 
@@ -1488,4 +1544,161 @@ function spliceCheckpointExtras(
     }
   }
   return best?.step ?? null;
+}
+
+/**
+ * Works out the active technique per key and keeps, of each step listed once per value, the
+ * version for that value: in the core steps and in every Replacement's and Extra's. What is
+ * returned has only plain Steps, so nothing downstream knows techniques exist. See
+ * {@link Technique} for the rules this enforces.
+ */
+function resolveTechniques(
+  def: MethodDefinition,
+  settings: SolverSettings,
+): { def: MethodDefinition; active: Record<string, string> } {
+  const declared = def.techniques ?? {};
+  const q = JSON.stringify;
+  const active: Record<string, string> = {};
+  for (const [key, t] of Object.entries(declared)) {
+    if (!t.values.includes(t.default)) {
+      throw new SettingsError(
+        `technique ${q(key)} defaults to ${q(t.default)}, not one of its values`,
+      );
+    }
+    active[key] = t.default;
+  }
+  const checkValue = (key: string, value: string, where: string) => {
+    const t = declared[key];
+    if (!t) throw new SettingsError(`${where} names undeclared technique ${q(key)}`);
+    if (!t.values.includes(value)) {
+      throw new SettingsError(
+        `${where} names ${q(value)} for technique ${q(key)}, which offers ${q(t.values)}`,
+      );
+    }
+  };
+
+  const rec = def.recommendedSettings ?? {};
+  const setBy: Record<string, string> = {};
+  for (const r of def.replacements ?? []) {
+    if (!r.sets) continue;
+    const o: UnitOptions = { ...rec.replacements?.[r.id], ...settings.replacements?.[r.id] };
+    if (!o.enabled) continue;
+    const mode = o.mode ?? r.mode;
+    if (mode !== "force") {
+      throw new SettingsError(
+        `replacement ${q(r.id)} sets a technique, so it can only run in "force" mode, not ` +
+          `${q(mode)}: a technique is fixed before the solve starts, and only a forced unit ` +
+          `is certain to run`,
+      );
+    }
+    for (const [key, value] of Object.entries(r.sets)) {
+      checkValue(key, value, `replacement ${q(r.id)}`);
+      if (setBy[key] !== undefined && active[key] !== value) {
+        throw new SettingsError(
+          `replacements ${q(setBy[key])} and ${q(r.id)} set technique ${q(key)} to ` +
+            `${q(active[key])} and ${q(value)}; enable at most one`,
+        );
+      }
+      active[key] = value;
+      setBy[key] = r.id;
+    }
+  }
+
+  // Strategy ids a caller pins by `stepOptions`, so naming one that belongs only to a
+  // version not in use is reported as that, rather than as a step with no strategy.
+  const pinned = (o: StepOptions | undefined) => [
+    ...(o?.forceStrategy ? [o.forceStrategy] : []),
+    ...(o?.enabledStrategies ?? []),
+  ];
+  const pick = (
+    steps: Step[],
+    where: string,
+    optsFor: (stepId: string) => (StepOptions | undefined)[],
+  ): Step[] => {
+    const groups = new Map<string, Step[]>();
+    for (const st of steps) groups.set(st.id, [...(groups.get(st.id) ?? []), st]);
+    const out: Step[] = [];
+    for (const [id, group] of groups) {
+      const tagged = group.filter((st) => st.technique);
+      if (tagged.length === 0) {
+        out.push(...group); // duplicate plain ids are reported where they always were
+        continue;
+      }
+      if (tagged.length !== group.length) {
+        throw new SettingsError(
+          `${where}: step ${q(id)} is listed both with and without a technique`,
+        );
+      }
+      const key = tagged[0].technique!.key;
+      const values = new Set<string>();
+      for (const st of tagged) {
+        const t = st.technique!;
+        if (t.key !== key) {
+          throw new SettingsError(
+            `${where}: step ${q(id)} has versions for techniques ${q(key)} and ${q(t.key)}`,
+          );
+        }
+        checkValue(t.key, t.value, `${where}: step ${q(id)}`);
+        if (values.has(t.value)) {
+          throw new SettingsError(`${where}: step ${q(id)} has two versions for ${q(t.value)}`);
+        }
+        values.add(t.value);
+      }
+      const missing = declared[key].values.filter((v) => !values.has(v));
+      if (missing.length > 0) {
+        throw new SettingsError(
+          `${where}: step ${q(id)} has no version for technique ${q(key)} = ${q(missing[0])}`,
+        );
+      }
+      const chosen = tagged.find((st) => st.technique!.value === active[key])!;
+      const own = new Set(chosen.strategies.map((x) => x.id));
+      for (const sid of optsFor(id).flatMap(pinned)) {
+        if (own.has(sid)) continue;
+        const other = tagged.find((st) => st.strategies.some((x) => x.id === sid));
+        if (other) {
+          throw new SettingsError(
+            `${where}: strategy ${q(sid)} of step ${q(id)} belongs to its ` +
+              `${q(other.technique!.value)} version, but technique ${q(key)} is ` +
+              `${q(active[key])}${setBy[key] ? ` (set by ${q(setBy[key])})` : ""}`,
+          );
+        }
+      }
+      // The chosen version stands where the step's first version was listed.
+      out.push(chosen);
+    }
+    // Keep list order: a group sits where its first member was.
+    return out;
+  };
+
+  const unitOpts = (kind: "replacements" | "extras", unitId: string) => (stepId: string) => [
+    rec[kind]?.[unitId]?.stepOptions?.[stepId],
+    settings[kind]?.[unitId]?.stepOptions?.[stepId],
+  ];
+  return {
+    active,
+    def: {
+      ...def,
+      steps: pick(
+        def.steps,
+        "core steps",
+        (id) => [rec.stepOptions?.[id], settings.stepOptions?.[id]],
+      ),
+      ...(def.replacements
+        ? {
+          replacements: def.replacements.map((r) => ({
+            ...r,
+            steps: pick(r.steps, `replacement ${q(r.id)}`, unitOpts("replacements", r.id)),
+          })),
+        }
+        : {}),
+      ...(def.extras
+        ? {
+          extras: def.extras.map((e) => ({
+            ...e,
+            steps: pick(e.steps, `extra ${q(e.id)}`, unitOpts("extras", e.id)),
+          })),
+        }
+        : {}),
+    },
+  };
 }

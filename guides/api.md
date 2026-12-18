@@ -258,14 +258,14 @@ Measured costs, and what each lookahead depth buys, are in `packages/zb/README.m
 
 Steps: `eoCross` · `zzF2l` (four pair inserts from `zz-f2l`, every order raced) · `zbll`.
 
-| unit       | kind        | region          | default mode | what                                    |
-| ---------- | ----------- | --------------- | ------------ | --------------------------------------- |
-| `eoLine`   | replacement | eoCross … zzF2l | force        | EOLine, then F2L as blocks over `R U L` |
-| `ocllPll`  | replacement | zbll            | force        | OCLL + PLL instead of ZBLL (ZZ-OP)      |
-| `collEpll` | replacement | zbll            | force        | COLL + EPLL instead of ZBLL             |
-| `zzC`      | replacement | zzF2l … zbll    | force        | F2L-1, OCLS, PLL (ZZ-C)                 |
-| `zzD`      | replacement | zzF2l … zbll    | force        | F2L-1, CPLS, 2GLL (ZZ-D)                |
-| `zzCT`     | replacement | zzF2l … zbll    | force        | F2L-1, TSLE, TTLL (ZZ-CT)               |
+| unit       | kind        | region       | default mode | what                                    |
+| ---------- | ----------- | ------------ | ------------ | --------------------------------------- |
+| `eoLine`   | replacement | eoCross      | force        | EOLine; sets F2L to blocks over `R U L` |
+| `ocllPll`  | replacement | zbll         | force        | OCLL + PLL instead of ZBLL (ZZ-OP)      |
+| `collEpll` | replacement | zbll         | force        | COLL + EPLL instead of ZBLL             |
+| `zzC`      | replacement | zzF2l … zbll | force        | F2L-1, OCLS, PLL (ZZ-C)                 |
+| `zzD`      | replacement | zzF2l … zbll | force        | F2L-1, CPLS, 2GLL (ZZ-D)                |
+| `zzCT`     | replacement | zzF2l … zbll | force        | F2L-1, TSLE, TTLL (ZZ-CT)               |
 
 The last-slot sets are authored for the front-right slot. ZZ cannot rotate another slot round to it,
 because a `y` turns every `R` into a `B`, so the three pairs before them leave front-right open.
@@ -282,6 +282,7 @@ interface MethodDefinition {
   id: string;
   label?: string;
   steps: Step[]; // the core sequence, always solved in order
+  techniques?: Record<string, Technique>; // steps the method does more than one way
   replacements?: Replacement[]; // alternative routes through a range of steps
   extras?: Extra[]; // conditional alternatives
   recommendedSettings?: MethodDefaults; // same shape as SolverSettings
@@ -297,6 +298,7 @@ interface Step {
   id: string;
   label?: string;
   strategies: Strategy[]; // raced on cost; the cheapest (with lookahead) wins
+  technique?: { key: string; value: string }; // one version of a step done more than one way
 }
 
 interface Strategy {
@@ -354,6 +356,7 @@ interface Replacement {
   region: [fromStepId, toStepId]; // inclusive
   steps: Step[]; // run in order; together they solve the whole region
   mode: UnitMode; // the author's default; callers can override
+  sets?: Record<string, string>; // techniques it switches; force mode only
 }
 
 // The same fields as a Replacement, plus:
@@ -363,6 +366,14 @@ interface Extra {
     | { kind: "checkpoint"; label?: string }; // spliced part-way through an alg; compete only
 }
 ```
+
+**Techniques** are for a step a method does more than one way, such as ZZ's F2L by pair inserts or
+by blocks. Declare `techniques: { f2l: { values: ["pairs", "blocks"], default: "pairs" } }`, list
+the step once per value with `techniqueSteps("f2l", "zzF2l", "ZZ F2L", { pairs, blocks })`, in the
+core or in any unit, and let a `force` Replacement `sets: { f2l: "blocks" }`. Before solving, each
+such step is resolved to its version for the active value, so the choice depends on the settings
+alone. `method.techniques(settings)` reports it. A setter in another mode, two setters that
+disagree, and a step lacking a version are `SettingsError`s.
 
 Nothing a method author defines is on by default except core steps and their default-enabled
 strategies. By convention (DESIGN.md, not enforced), `recommendedSettings` may switch on a `compete`
@@ -495,10 +506,11 @@ fallback?, caps?, costModel?, maxDepth?, maxNodes?, timeBudgetMs? })`;
 
 **ZZ** — `eoCrossStep`, `eoArrowStep`, `eoLineStep` (searches for the cross edges named plus all
 twelve edges oriented, built on `eoSearch(id, region, opts)`), and `zzF2lStep(opts)`, F2L as left
-and right blocks over `ZZ_F2L_MOVES` (`R U L`). `EO_LINE`, `allEdgesOriented`. The orientation table
-they search with is `cubing-core`'s `eoHeuristic`. The last-slot variants are `oclsStep`, `cplsStep`
-and `tsleStep`, each with a goal and a signature. Then come `ttllStep` and `twoGllStep` (ZBLL
-filtered by `cornersPermutedUpToAUF`). They follow `f2lThreePairStep` with `frontRightOpen` as its
+and right blocks over `ZZ_F2L_MOVES` (`R U L`); `leaveFrontRight` stops it short of the front-right
+pair, for a block-built F2L-1. `EO_LINE`, `allEdgesOriented`. The orientation table they search with
+is `cubing-core`'s `eoHeuristic`. The last-slot variants are `oclsStep`, `cplsStep` and `tsleStep`,
+each with a goal and a signature. Then come `ttllStep` and `twoGllStep` (ZBLL filtered by
+`cornersPermutedUpToAUF`). They follow `f2lThreePairStep` with `frontRightOpen` as its
 `endCondition` and slots `bl`, `br`, `fl`.
 
 **F2L** — `f2lOrderedStep(slotCases, greedyCases)` is the whole step. The pieces:

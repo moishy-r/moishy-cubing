@@ -151,6 +151,8 @@ export {
   type SolverSettings,
   type SolveSegment,
   type StepOptions,
+  type Technique,
+  techniqueSteps,
   type UnitMode,
   type UnitOptions,
 } from "./src/method.ts";

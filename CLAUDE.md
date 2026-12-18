@@ -46,8 +46,13 @@ Two things that look like bugs when sweeping the settings space and are not:
 - **Two enabled `force`- or `prefer`-mode Replacements with overlapping regions throw
   `SettingsError`** — by design. `ocllPll` and `collEpll` both cover `[zbll]`, so enabling both in
   force mode is a hard conflict, and CFOP's `xcross`, `xxcross` and `xxxcross` all cover `[cross]`.
-  ZZ's `zzC`, `zzD` and `zzCT` all cover `[zzF2l, zbll]`, which also overlaps `eoLine`. Sweep them
-  one at a time, or use `compete`.
+  ZZ's `zzC`, `zzD` and `zzCT` all cover `[zzF2l, zbll]`. Sweep them one at a time, or use
+  `compete`. (ZZ's `eoLine` covers only `[eoCross]` and combines with any of them.)
+- **ZZ's `definition.steps` lists `zzF2l` twice**, once per `f2l` technique (`pairs`, `blocks`), and
+  each last-slot unit lists its F2L-1 twice. That is how a technique is declared, not a duplicate: a
+  solve keeps the version the enabled units select. Code that walks a definition's steps, as the
+  demo's options form does, has to pick the version in use (`Method.techniques(settings)`). Enabling
+  a technique-setting unit (`eoLine`) in `prefer` or `compete` mode is a `SettingsError` by design.
 - **The `oll` extra fires on ~0 random scrambles.** Its boundary trigger wants F2L already solved,
   which in APB only happens for last-layer-only inputs. There is a test covering that case.
 

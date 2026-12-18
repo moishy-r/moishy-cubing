@@ -188,6 +188,14 @@ export interface ZzF2lOptions {
   costModel?: MoveCostModel;
   /** Depth cap per search (STM). Default 14. */
   maxDepth?: number;
+  /** Step id, and the prefix of every strategy and phase id. Default `"zzF2l"`. */
+  id?: string;
+  label?: string;
+  /**
+   * Stop one pair short, leaving the front-right slot open for a last-slot set (ZZ-C, ZZ-D,
+   * ZZ-CT). The right block is then its cross edge and the back pair only. Default false.
+   */
+  leaveFrontRight?: boolean;
 }
 
 function union(a: PieceRegion, b: PieceRegion): PieceRegion {
@@ -233,15 +241,22 @@ function addSearch(
  * with its side's first square) and EOCross (where the square searches are plain pair
  * inserts, the edges being in already).
  *
+ * With `leaveFrontRight` it is F2L-1 for a last-slot set: the right block is its cross edge and
+ * the back pair, so four strategies (side order, and the left block's square), three searches.
+ *
  * `phaseChaining: false` on every strategy, as for any chain of searches: pooling would
  * multiply the pools level over level.
  */
 export function zzF2lStep(opts: ZzF2lOptions = {}): Step {
+  const id = opts.id ?? "zzF2l";
   const strategies: Strategy[] = [];
+  /** The halves a side may start its square with: the right one only at the back if FR stays open. */
+  const starts = (side: Side): Half[] =>
+    opts.leaveFrontRight && side === "right" ? ["back"] : ["back", "front"];
   for (const first of ["left", "right"] as const) {
     const second: Side = first === "left" ? "right" : "left";
-    for (const h1 of ["back", "front"] as const) {
-      for (const h2 of ["back", "front"] as const) {
+    for (const h1 of starts(first)) {
+      for (const h2 of starts(second)) {
         const tag = `${first[0]}${h1[0]}-${second[0]}${h2[0]}`;
         const phases: SearchPhase[] = [];
         let done: PieceRegion = EO_LINE;
@@ -252,17 +267,18 @@ export function zzF2lStep(opts: ZzF2lOptions = {}): Step {
             corners: [s.pairs[half].corner],
             edges: [s.edge, s.pairs[half].edge],
           };
-          phases.push(addSearch(`zzF2l-${tag}-${side}-${half}`, done, square, opts));
+          phases.push(addSearch(`${id}-${tag}-${side}-${half}`, done, square, opts));
           done = union(done, square);
+          if (opts.leaveFrontRight && side === "right") continue;
           const pair: PieceRegion = {
             corners: [s.pairs[other].corner],
             edges: [s.pairs[other].edge],
           };
-          phases.push(addSearch(`zzF2l-${tag}-${side}-${other}`, done, pair, opts));
+          phases.push(addSearch(`${id}-${tag}-${side}-${other}`, done, pair, opts));
           done = union(done, pair);
         }
         strategies.push({
-          id: `zzF2l-${tag}`,
+          id: `${id}-${tag}`,
           label: `${first} block first (${h1} square), then ${second} (${h2} square)`,
           phases,
           phaseChaining: false,
@@ -270,5 +286,5 @@ export function zzF2lStep(opts: ZzF2lOptions = {}): Step {
       }
     }
   }
-  return { id: "zzF2l", label: "ZZ F2L", strategies };
+  return { id, label: opts.label ?? "ZZ F2L", strategies };
 }

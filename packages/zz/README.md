@@ -39,23 +39,27 @@ cost model is trangium's algSpeed, as in [`@moishy/cfop`](../cfop) and [`@moishy
 ## Options
 
 All off by default; enable them through `settings.replacements`. Every one is `force`: each says how
-you solve rather than offering a route to race. Regions overlap, and enabling two force options that
-overlap is a `SettingsError`: pick at most one last-layer option, or one last-slot option, and the
-last-slot options also exclude `eoLine`.
+you solve rather than offering a route to race. Enable at most one last-layer option and at most one
+last-slot option; two force options with overlapping regions are a `SettingsError`. `eoLine`
+combines with either.
 
-| option     | replaces           | with                                       |
-| ---------- | ------------------ | ------------------------------------------ |
-| `eoLine`   | `[eoCross, zzF2l]` | EOLine (DF, DB and EO), then F2L as blocks |
-| `ocllPll`  | `[zbll]`           | OCLL + PLL (ZZ-OP)                         |
-| `collEpll` | `[zbll]`           | COLL + EPLL                                |
-| `zzC`      | `[zzF2l, zbll]`    | F2L-1, OCLS, PLL (ZZ-C)                    |
-| `zzD`      | `[zzF2l, zbll]`    | F2L-1, CPLS, 2GLL (ZZ-D)                   |
-| `zzCT`     | `[zzF2l, zbll]`    | F2L-1, TSLE, TTLL (ZZ-CT)                  |
+| option     | replaces        | with                                       |
+| ---------- | --------------- | ------------------------------------------ |
+| `eoLine`   | `[eoCross]`     | EOLine (DF, DB and EO); F2L becomes blocks |
+| `ocllPll`  | `[zbll]`        | OCLL + PLL (ZZ-OP)                         |
+| `collEpll` | `[zbll]`        | COLL + EPLL                                |
+| `zzC`      | `[zzF2l, zbll]` | F2L-1, OCLS, PLL (ZZ-C)                    |
+| `zzD`      | `[zzF2l, zbll]` | F2L-1, CPLS, 2GLL (ZZ-D)                   |
+| `zzCT`     | `[zzF2l, zbll]` | F2L-1, TSLE, TTLL (ZZ-CT)                  |
 
-`eoLine` covers F2L too, because F2L after a line is block building rather than pair inserts: a left
-and a right block, each its cross edge, a 1x2x2 square and the other pair, searched over `R U L`
-with the side and square order raced. These are cost-optimal searches, so that F2L is shorter and
-less human than a person's.
+F2L is done one of two ways, the `f2l` technique: pair inserts after an EOCross, or block building
+after an EOLine. `eoLine` sets it to blocks, and every F2L step follows: the core one, or a
+last-slot option's F2L-1. Block building means a left and a right block, each its cross edge, a
+1x2x2 square and the other pair, searched over `R U L` with the side and square order raced. In an
+F2L-1 the right block stops at its back pair and leaves front-right open. The settings alone decide
+this: an EOLine that happens to solve the whole cross is still followed by blocks. These are
+cost-optimal searches, so that F2L is shorter and less human than a person's.
+`zz.techniques(settings)` reports which technique is in effect.
 
 The last-slot options insert three pairs, then run one alg for the last slot, then a smaller last
 layer:
@@ -74,23 +78,31 @@ to a corner-permuting PLL, or to PLL, as the sources do.
 
 ## Speed
 
-Measured on 40 random scrambles at lookahead 1, all solved. The first solve in a process also builds
-the pruning tables, about 0.3 s; the times below are after that.
+Measured on 40 random scrambles, all solved. The first solve in a process also builds the pruning
+tables, about 0.3 s; the times below are after that, at lookahead 1.
 
-| route      | moves | cost  | s/solve (mean) | slowest |
-| ---------- | ----- | ----- | -------------- | ------- |
-| **ZZ-A**   | 41.63 | 53.96 | 0.035          | 0.052   |
-| `eoLine`   | 41.83 | 56.94 | 0.183          | 0.338   |
-| `ocllPll`  | 44.38 | 57.88 | 0.036          | 0.054   |
-| `collEpll` | 43.45 | 57.28 | 0.036          | 0.052   |
-| `zzC`      | 47.02 | 60.42 | 0.036          | 0.047   |
-| `zzD`      | 44.08 | 57.10 | 0.039          | 0.049   |
-| `zzCT`     | 45.15 | 58.90 | 0.029          | 0.040   |
+| route           | moves (lookahead 1) | cost  | s/solve (mean) | slowest | moves (lookahead 0) |
+| --------------- | ------------------- | ----- | -------------- | ------- | ------------------- |
+| **ZZ-A**        | 41.63               | 53.96 | 0.035          | 0.052   | 45.05               |
+| `eoLine`        | 42.23               | 58.26 | 0.188          | 0.347   | 45.80               |
+| `ocllPll`       | 44.38               | 57.88 | 0.036          | 0.054   | 51.85               |
+| `collEpll`      | 43.45               | 57.28 | 0.036          | 0.052   | 49.33               |
+| `zzC`           | 47.02               | 60.42 | 0.036          | 0.047   | 49.55               |
+| `zzD`           | 44.08               | 57.10 | 0.039          | 0.049   | 49.92               |
+| `zzCT`          | 45.15               | 58.90 | 0.029          | 0.040   | 49.60               |
+| `eoLine`+`zzC`  | 44.58               | 59.90 | 0.027          | 0.042   | 49.70               |
+| `eoLine`+`zzD`  | 43.48               | 58.81 | 0.028          | 0.040   | 48.60               |
+| `eoLine`+`zzCT` | 44.95               | 60.26 | 0.023          | 0.035   | 49.80               |
+
+**At lookahead 1 the comparison flatters the last-layer options.** From F2L, a replacement counts as
+one level, so at depth 1 F2L looks ahead to both OCLL and PLL (or COLL and EPLL). Among its couple
+of dozen candidates it finds PLL skips: `ocllPll` skipped PLL on 13 of 40 solves, where a skip
+happens about 1 in 72 by chance. ZZ-C's three pairs are inside their own unit, so they see OCLS and
+not PLL. At lookahead 0 nothing hunts for skips, and ZZ-C beats ZZ-OP by 2.3 moves, as theory says
+it should. At depth 2 ZZ-C hunts too, skipping PLL on 19 of 40, and the two tie.
 
 ## Not yet
 
 - **Extras.** None yet; they will be shared with CFOP where they apply to both.
-- **EOLine with a last-slot option.** The regions overlap, so the two cannot be combined yet. That
-  needs a block-building F2L-1 that leaves the front-right slot open.
 
 This package follows semver.
