@@ -4,9 +4,9 @@ The engine has no idea what APB is. A method is pure configuration: you describe
 the description to `Method`, and the runner does the racing, lookahead, color neutrality and scoring
 for you.
 
-`@moishy/apb`, `@moishy/cfop` and `@moishy/zb` are the worked examples — copying their shape is the
-recipe. ZB is the shortest: every one of its steps comes from `@moishy/steps`. CFOP, also built
-almost entirely from `@moishy/steps` parts, is the shorter read. This guide is the map.
+`@moishy/apb`, `@moishy/cfop`, `@moishy/zb` and `@moishy/zz` are the worked examples — copying their
+shape is the recipe. ZB is the shortest: every one of its steps comes from `@moishy/steps`. CFOP,
+also built almost entirely from `@moishy/steps` parts, is the shorter read. This guide is the map.
 
 Before writing a search, check whether [`@moishy/steps`](../packages/steps) already has it. A Roux
 first block, a 2x2x2, a 2x2x3, a cross — those are the same searches whatever method calls them, and

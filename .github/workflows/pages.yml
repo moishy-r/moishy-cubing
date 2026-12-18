@@ -52,7 +52,7 @@ jobs:
           set -euo pipefail
           # Real bundles are ~400-480KB. Anything tiny means the
           # build silently produced a stub, which would deploy a broken page.
-          for f in docs/apb-demo/apb.bundle.js docs/cfop-demo/cfop.bundle.js docs/zb-demo/zb.bundle.js; do
+          for f in docs/apb-demo/apb.bundle.js docs/cfop-demo/cfop.bundle.js docs/zb-demo/zb.bundle.js docs/zz-demo/zz.bundle.js; do
             test -f "$f" || { echo "::error::$f was not produced"; exit 1; }
             size=$(wc -c < "$f")
             echo "$f: $size bytes"

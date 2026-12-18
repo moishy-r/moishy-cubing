@@ -30,18 +30,20 @@ writing this.
 @moishy/cubing-core  →  @moishy/algsets  →  @moishy/steps  →  @moishy/apb
                                                           ↘  @moishy/cfop
                                                           ↘  @moishy/zb
+                                                          ↘  @moishy/zz
 ```
 
 | package               | what it is                                                                                                                                                               | exports |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `@moishy/cubing-core` | Cube state, notation, cost models, the search engines, and the runner that turns a method definition into a solve. Knows nothing about any method.                       | 98      |
+| `@moishy/cubing-core` | Cube state, notation, cost models, the search engines, and the runner that turns a method definition into a solve. Knows nothing about any method.                       | 99      |
 | `@moishy/algsets`     | Algorithm case data (19 sets, one subpath each), `defineAlgSet`, validation, and the adapters that turn a set into a recognizer.                                         | 19      |
-| `@moishy/steps`       | Reusable steps built from the two above: block searches (cross, X/XX/XXX-cross, 2x2x3), F2L, last slot, last layer. Takes case data as arguments; imports no set itself. | 84      |
+| `@moishy/steps`       | Reusable steps built from the two above: block searches (cross, X/XX/XXX-cross, 2x2x3), F2L, last slot, last layer. Takes case data as arguments; imports no set itself. | 94      |
 | `@moishy/apb`         | The APB method, as configuration.                                                                                                                                        | 7       |
 | `@moishy/cfop`        | The CFOP method, as configuration.                                                                                                                                       | 3       |
 | `@moishy/zb`          | The ZB method, as configuration.                                                                                                                                         | 3       |
+| `@moishy/zz`          | The ZZ method, as configuration.                                                                                                                                         | 3       |
 
-Someone who only wants solutions needs `apb`, `cfop` or `zb`, and occasionally a type from
+Someone who only wants solutions needs `apb`, `cfop`, `zb` or `zz`, and occasionally a type from
 `cubing-core`. Someone building a method needs all of `cubing-core`'s composition types, `steps` for
 the pieces, and `algsets` for the data.
 
@@ -57,7 +59,7 @@ res.solutionString; // the moves, as a string
 res.segments; // what each step did
 ```
 
-`apb`, `cfop` and `zb` are all instances of `Method`:
+`apb`, `cfop`, `zb` and `zz` are all instances of `Method`:
 
 ```ts
 class Method {
@@ -251,6 +253,20 @@ Steps: `cross` · `f2l` (three pairs, every choice and order raced) · `zbls` ·
 | `winterSummerVariation` | extra       | zbls … zbll | compete      | WV/SV spliced into the last insert, then PLL           |
 
 Measured costs, and what each lookahead depth buys, are in `packages/zb/README.md`.
+
+### `@moishy/zz`
+
+Steps: `eoCross` · `zzF2l` (left and right blocks over `R U L`, side and square order raced) ·
+`zbll`.
+
+| unit       | kind        | region          | default mode | what                                   |
+| ---------- | ----------- | --------------- | ------------ | -------------------------------------- |
+| `eoLine`   | replacement | eoCross … zzF2l | force        | EOLine, then ZZ F2L builds the rest    |
+| `eoArrow`  | replacement | eoCross … zzF2l | force        | EOArrow (line + DL or DR), then ZZ F2L |
+| `ocllPll`  | replacement | zbll            | force        | OCLL + PLL instead of ZBLL (ZZ-OP)     |
+| `collEpll` | replacement | zbll            | force        | COLL + EPLL instead of ZBLL            |
+
+Measured costs are in `packages/zz/README.md`.
 
 ---
 
@@ -473,6 +489,11 @@ move-count-first `BLOCK_COST_MODEL`.
 `crossPairsStrategies(1 | 2 | 3, {
 fallback?, caps?, costModel?, maxDepth?, maxNodes?, timeBudgetMs? })`;
 `xcrossSearch`, `xcrossStrategies`; `XCROSS_MOVES` (outer faces only).
+
+**ZZ** — `eoCrossStep`, `eoArrowStep`, `eoLineStep` (searches for the cross edges named plus all
+twelve edges oriented, built on `eoSearch(id, region, opts)`), and `zzF2lStep(opts)`, F2L as left
+and right blocks over `ZZ_F2L_MOVES` (`R U L`). `EO_LINE`, `allEdgesOriented`. The orientation table
+they search with is `cubing-core`'s `eoHeuristic`.
 
 **F2L** — `f2lOrderedStep(slotCases, greedyCases)` is the whole step. The pieces:
 `f2lSlotLookups(sets)`, `f2lLookup(sets)`, `insertOrderStrategies`, `greedyInsertStrategy`,

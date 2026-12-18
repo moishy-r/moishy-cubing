@@ -5,8 +5,8 @@ Conventions and traps that aren't obvious from the code. For what the project _i
 
 ## Packages and What Belongs Where
 
-Dependency order is **`cubing-core` → `algsets` → `steps` → `apb`, `cfop`, `zb`**; nothing may point
-back up.
+Dependency order is **`cubing-core` → `algsets` → `steps` → `apb`, `cfop`, `zb`, `zz`**; nothing may
+point back up.
 
 - **`@moishy/cubing-core`** — cube state, notation, MCC cost models, the search engines, the
   Step/Strategy/Phase runner, plus the generic geometry every method needs: piece regions, goal
@@ -21,8 +21,8 @@ back up.
   solving side. Note `CROSS` is the four D-layer edges; APB's 2x2x3 uses the three-edge `CROSS3`.
   Depends on algsets for the `AlgSet` type and its lookup adapters: every alg-solved step takes its
   case data as an argument, so steps itself imports no set.
-- **`@moishy/apb`**, **`@moishy/cfop`**, **`@moishy/zb`** — the methods. Pure configuration on top
-  of the other three, and independent of each other.
+- **`@moishy/apb`**, **`@moishy/cfop`**, **`@moishy/zb`**, **`@moishy/zz`** — the methods. Pure
+  configuration on top of the other three, and independent of each other.
 
 Before writing a search in a method package, check whether `steps` already has it — a first block, a
 2x2x2, a cross are the same search whoever is calling them. A method package should be _wiring_:

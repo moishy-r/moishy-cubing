@@ -1,0 +1,17 @@
+{
+  "name": "@moishy/zz",
+  "version": "1.0.0",
+  "description": "A solver for the ZZ speedsolving method (EOCross, ZZ F2L, ZBLL, with EOLine, EOArrow and two-look last layers as options), producing human-executable solutions ranked by turning ergonomics.",
+  "exports": "./mod.ts",
+  "license": "MIT",
+  "imports": {
+    "@moishy/cubing-core": "jsr:@moishy/cubing-core@^3.0.0",
+    "@moishy/algsets": "jsr:@moishy/algsets@^1.0.2",
+    "@moishy/steps": "jsr:@moishy/steps@^3.0.0"
+  },
+  "publish": {
+    "exclude": [
+      "**/*_test.ts"
+    ]
+  }
+}

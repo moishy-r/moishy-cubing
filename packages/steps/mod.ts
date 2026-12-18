@@ -123,6 +123,19 @@ export {
 } from "./src/f2l.ts";
 
 export {
+  allEdgesOriented,
+  EO_LINE,
+  eoArrowStep,
+  eoCrossStep,
+  eoLineStep,
+  eoSearch,
+  type EoSearchOptions,
+  ZZ_F2L_MOVES,
+  type ZzF2lOptions,
+  zzF2lStep,
+} from "./src/zz.ts";
+
+export {
   block223Step,
   BLOCK_STRATEGIES,
   cornerFirstBack,

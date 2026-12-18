@@ -22,7 +22,7 @@ it's the source of truth for "why does it work this way," not the chat history t
 - `@moishy/apb` - the APB method plugin. Reference implementation for "how to add a new method" -
   copy this package's shape for `@moishy/cfop`, `@moishy/roux`, etc. A method package should be
   mostly wiring: which algset backs each step, what its recognition keys on, how steps sequence.
-- `@moishy/cfop`, `@moishy/zb` - the CFOP and ZB methods, built the same way.
+- `@moishy/cfop`, `@moishy/zb`, `@moishy/zz` - the CFOP, ZB and ZZ methods, built the same way.
 
 Deno workspace, one repo. Each package publishes independently to JSR (native) and npm (via `dnt`,
 see `scripts/build_npm.ts`), triggered by pushing a tag `<package-dir>-v<version>`, or by running

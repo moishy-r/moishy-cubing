@@ -556,3 +556,104 @@ function assertNoOverflow(db: CostPatternDB, label: string): void {
     );
   }
 }
+
+// --- Edge orientation ----------------------------------------------------------
+
+/**
+ * An admissible, cost-based heuristic for "every edge oriented, and these edges home":
+ * the goal of an EO step (ZZ's EOLine, EOArrow, EOCross).
+ *
+ * The region tables above track a handful of cubies, and orientation of only those; an EO
+ * goal constrains all twelve, which no region table sees. This one indexes the whole
+ * slot-indexed edge-orientation pattern (2^12, of which half is reachable) times the slots
+ * of up to two named edges, so it sees the interaction between orienting and placing them
+ * — the line of an EOLine, or half of a cross. Max it with a {@link regionHeuristic} over
+ * the rest of a larger goal; both are lower bounds, so the max is too.
+ *
+ * Outer-face moves only (`U D L R F B`). A slice or wide move turns the centres, which
+ * changes what "oriented" means, and this table has no centre coordinate. `costModel`
+ * carries the same requirements as {@link regionHeuristic}. Cached like the others.
+ */
+export function eoHeuristic(
+  edges: readonly number[],
+  moveFamilies: MoveFamily[],
+  costModel: MoveCostModel = defaultModel,
+): (s: CubeState) => number {
+  if (edges.length > 2) throw new Error("eoHeuristic: track at most two edges");
+  for (const f of moveFamilies) {
+    if (!"UDLRFB".includes(f)) throw new Error(`eoHeuristic: outer-face moves only, got ${f}`);
+  }
+  const moves = movesOf(moveFamilies);
+  const key = `eo:${edges.join(",")}|${[...moveFamilies].sort().join("")}|${
+    modelSignature(costModel, moves)
+  }`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+
+  const k = edges.length;
+  const posSize = 12 ** k;
+  let dist: Uint16Array | null = null;
+  const build = (): Uint16Array => {
+    const edgeT = moves.map((m) => buildTransitions(m, 12, "edge"));
+    const weights = moves.map((m) => quantizedCost(costModel, m));
+    // eoNext[mi][mask]: the orientation pattern after move mi. A cubie in slot s moves to
+    // newSlot[s] and flips by oriDelta[s].
+    const eoNext = edgeT.map((t) => {
+      const table = new Uint16Array(4096);
+      for (let mask = 0; mask < 4096; mask++) {
+        let out = 0;
+        for (let s = 0; s < 12; s++) {
+          if (((mask >> s) & 1) ^ t.oriDelta[s]) out |= 1 << t.newSlot[s];
+        }
+        table[mask] = out;
+      }
+      return table;
+    });
+    const posNext = edgeT.map((t) => {
+      const table = new Int32Array(posSize);
+      for (let p = 0; p < posSize; p++) {
+        let x = p, out = 0, mul = 1;
+        for (let i = 0; i < k; i++) {
+          out += t.newSlot[x % 12] * mul;
+          x = Math.floor(x / 12);
+          mul *= 12;
+        }
+        table[p] = out;
+      }
+      return table;
+    });
+    const d = new Uint16Array(4096 * posSize).fill(0xffff);
+    let home = 0;
+    for (let i = k - 1; i >= 0; i--) home = home * 12 + edges[i];
+    d[home] = 0; // mask 0, edges home
+    const buckets: number[][] = [[home]];
+    for (let cur = 0; cur < buckets.length; cur++) {
+      const bucket = buckets[cur];
+      if (!bucket) continue;
+      for (const node of bucket) {
+        if (d[node] !== cur) continue;
+        const mask = Math.floor(node / posSize), pos = node - mask * posSize;
+        for (let mi = 0; mi < moves.length; mi++) {
+          const nb = eoNext[mi][mask] * posSize + posNext[mi][pos];
+          const nd = cur + weights[mi];
+          if (nd < d[nb]) {
+            d[nb] = nd;
+            (buckets[nd] ??= []).push(nb);
+          }
+        }
+      }
+      buckets[cur] = [];
+    }
+    return d;
+  };
+  const heuristic = (s: CubeState): number => {
+    dist ??= build();
+    let mask = 0;
+    for (let i = 0; i < 12; i++) if (s.eo[i]) mask |= 1 << i;
+    let pos = 0;
+    for (let i = k - 1; i >= 0; i--) pos = pos * 12 + s.ep.indexOf(edges[i]);
+    return dist[mask * posSize + pos] / COST_SCALE;
+  };
+  cache.set(key, heuristic);
+  return heuristic;
+}

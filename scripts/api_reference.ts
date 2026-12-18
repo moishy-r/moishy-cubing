@@ -8,7 +8,7 @@
 
 // deno-lint-ignore-file no-explicit-any
 
-const PACKAGES = ["cubing-core", "algsets", "steps", "apb", "cfop", "zb"];
+const PACKAGES = ["cubing-core", "algsets", "steps", "apb", "cfop", "zb", "zz"];
 const ROOT = new URL("../", import.meta.url);
 
 async function docJson(entry: string): Promise<any[]> {

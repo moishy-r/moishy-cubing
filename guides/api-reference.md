@@ -11,6 +11,7 @@ together, read [the API guide](./api.md) first.
 - [`@moishy/apb`](#moishyapb) 2.0.0
 - [`@moishy/cfop`](#moishycfop) 3.0.0
 - [`@moishy/zb`](#moishyzb) 2.0.0
+- [`@moishy/zz`](#moishyzz) 1.0.0
 
 ## `@moishy/cubing-core`
 
@@ -250,6 +251,33 @@ two-handed; pass `{ mode: "OH" }` (optionally with `handedness`) for one-handed.
 
 <sub>@moishy/cubing-core ·
 [packages/cubing-core/src/move-cost.ts:191](../packages/cubing-core/src/move-cost.ts#L191)</sub>
+
+#### `eoHeuristic`
+
+```ts
+function eoHeuristic(
+  edges: readonly number[],
+  moveFamilies: MoveFamily[],
+  costModel?: MoveCostModel,
+): (s: CubeState) => number;
+```
+
+An admissible, cost-based heuristic for "every edge oriented, and these edges home": the goal of an
+EO step (ZZ's EOLine, EOArrow, EOCross).
+
+The region tables above track a handful of cubies, and orientation of only those; an EO goal
+constrains all twelve, which no region table sees. This one indexes the whole slot-indexed
+edge-orientation pattern (2^12, of which half is reachable) times the slots of up to two named
+edges, so it sees the interaction between orienting and placing them — the line of an EOLine, or
+half of a cross. Max it with a `regionHeuristic` over the rest of a larger goal; both are lower
+bounds, so the max is too.
+
+Outer-face moves only (`U D L R F B`). A slice or wide move turns the centres, which changes what
+"oriented" means, and this table has no centre coordinate. `costModel` carries the same requirements
+as `regionHeuristic`. Cached like the others.
+
+<sub>@moishy/cubing-core ·
+[packages/cubing-core/src/pruning.ts:576](../packages/cubing-core/src/pruning.ts#L576)</sub>
 
 #### `eoSignature`
 
@@ -2023,6 +2051,16 @@ Bring a _named_ slot round to the physical front-right, in at most a single `y`.
 <sub>@moishy/steps ·
 [packages/steps/src/last-slot.ts:148](../packages/steps/src/last-slot.ts#L148)</sub>
 
+#### `allEdgesOriented`
+
+```ts
+function allEdgesOriented(s: CubeState): boolean;
+```
+
+"Every edge oriented": the EO half of an EO step's goal. Centres must be home.
+
+<sub>@moishy/steps · [packages/steps/src/zz.ts:51](../packages/steps/src/zz.ts#L51)</sub>
+
 #### `anySlotLookup`
 
 ```ts
@@ -2236,6 +2274,38 @@ Every edge oriented (up to whole-cube rotation).
 <sub>@moishy/steps ·
 [packages/steps/src/last-layer.ts:46](../packages/steps/src/last-layer.ts#L46)</sub>
 
+#### `eoArrowStep`
+
+```ts
+function eoArrowStep(opts?: EoSearchOptions): Step;
+```
+
+EOArrow: orient every edge and place the line plus one of DL and DR. One strategy per edge left out,
+raced on cost — which one is cheapest to skip depends on the scramble, and ZZ F2L places it with its
+side's block either way.
+
+<sub>@moishy/steps · [packages/steps/src/zz.ts:138](../packages/steps/src/zz.ts#L138)</sub>
+
+#### `eoCrossStep`
+
+```ts
+function eoCrossStep(opts?: EoSearchOptions): Step;
+```
+
+EOCross: orient every edge and solve the whole cross.
+
+<sub>@moishy/steps · [packages/steps/src/zz.ts:154](../packages/steps/src/zz.ts#L154)</sub>
+
+#### `eoLineStep`
+
+```ts
+function eoLineStep(opts?: EoSearchOptions): Step;
+```
+
+EOLine: orient every edge and place DF and DB.
+
+<sub>@moishy/steps · [packages/steps/src/zz.ts:125](../packages/steps/src/zz.ts#L125)</sub>
+
 #### `eollLookup`
 
 ```ts
@@ -2263,6 +2333,22 @@ moves.
 
 <sub>@moishy/steps ·
 [packages/steps/src/last-layer.ts:197](../packages/steps/src/last-layer.ts#L197)</sub>
+
+#### `eoSearch`
+
+```ts
+function eoSearch(id: string, region: PieceRegion, opts?: EoSearchOptions): SearchPhase;
+```
+
+A search for `region` (cross edges only) with every edge oriented, over the six outer faces. The
+goal is strict — centres home — which outer faces never disturb, and which is what makes "oriented"
+mean the F/B axis of the fixed frame.
+
+Heuristic: one `eoHeuristic` per pair of the region's edges, maxed with a region table over all of
+them. The visited-state key adds the orientation pattern to the region coordinate, since two states
+with the same line but different EO are not the same search state.
+
+<sub>@moishy/steps · [packages/steps/src/zz.ts:78](../packages/steps/src/zz.ts#L78)</sub>
 
 #### `epllLookup`
 
@@ -2881,6 +2967,24 @@ ZBLS case, and the edges are oriented with one of EOLL's three algs.
 <sub>@moishy/steps ·
 [packages/steps/src/last-slot.ts:280](../packages/steps/src/last-slot.ts#L280)</sub>
 
+#### `zzF2lStep`
+
+```ts
+function zzF2lStep(opts?: ZzF2lOptions): Step;
+```
+
+ZZ F2L as one Step: two blocks, each its cross edge plus two pairs, over `R U L`.
+
+Eight strategies — which side first, and which pair each side starts with — each four searches,
+raced on cost. Every goal includes the line, and from the first side on the side's cross edge, so
+the same step follows EOLine, EOArrow (the missing edge goes in with its side's first square) and
+EOCross (where the square searches are plain pair inserts, the edges being in already).
+
+`phaseChaining: false` on every strategy, as for any chain of searches: pooling would multiply the
+pools level over level.
+
+<sub>@moishy/steps · [packages/steps/src/zz.ts:238](../packages/steps/src/zz.ts#L238)</sub>
+
 ### Constants
 
 #### `BACK_222`
@@ -3067,6 +3171,16 @@ edges (8²·3²·12³·2³ = 7,962,624 entries, just under MAX_COMBINED_SIZE, ~3
 
 <sub>@moishy/steps · [packages/steps/src/blocks.ts:133](../packages/steps/src/blocks.ts#L133)</sub>
 
+#### `EO_LINE`
+
+```ts
+const EO_LINE: PieceRegion;
+```
+
+ZZ's line: the DF and DB edges. The part of the cross every EO step solves.
+
+<sub>@moishy/steps · [packages/steps/src/zz.ts:42](../packages/steps/src/zz.ts#L42)</sub>
+
 #### `F2L`
 
 ```ts
@@ -3178,6 +3292,18 @@ keep it something one would actually do, and the smaller branching factor makes 
 
 <sub>@moishy/steps · [packages/steps/src/xcross.ts:32](../packages/steps/src/xcross.ts#L32)</sub>
 
+#### `ZZ_F2L_MOVES`
+
+```ts
+const ZZ_F2L_MOVES: MoveFamily[];
+```
+
+ZZ F2L's move set: `R U L`. Each preserves edge orientation and the centres, and an oriented cube
+with a line is solvable to the end of F2L within them — the reason ZZ orients edges first. No `D`:
+it would break the line on every use.
+
+<sub>@moishy/steps · [packages/steps/src/zz.ts:172](../packages/steps/src/zz.ts#L172)</sub>
+
 ### Interfaces
 
 #### `CrossPairsOptions`
@@ -3195,6 +3321,20 @@ Search caps for a cross-plus-pairs search.
 
 <sub>@moishy/steps · [packages/steps/src/xcross.ts:35](../packages/steps/src/xcross.ts#L35)</sub>
 
+#### `EoSearchOptions`
+
+```ts
+interface EoSearchOptions
+```
+
+Caps and cost model for an EO search.
+
+- `costModel`
+- `maxDepth`
+- `maxNodes`
+
+<sub>@moishy/steps · [packages/steps/src/zz.ts:59](../packages/steps/src/zz.ts#L59)</sub>
+
 #### `InsertSequenceOptions`
 
 ```ts
@@ -3211,6 +3351,19 @@ How an insert sequence is built.
 
 <sub>@moishy/steps ·
 [packages/steps/src/f2l-order.ts:70](../packages/steps/src/f2l-order.ts#L70)</sub>
+
+#### `ZzF2lOptions`
+
+```ts
+interface ZzF2lOptions
+```
+
+Caps and cost model for ZZ F2L's searches.
+
+- `costModel`
+- `maxDepth`
+
+<sub>@moishy/steps · [packages/steps/src/zz.ts:185](../packages/steps/src/zz.ts#L185)</sub>
 
 ### Types
 
@@ -3390,3 +3543,43 @@ far ahead to look is the caller's choice, and it matters more in ZB than in CFOP
 what each depth, and none, measures at.
 
 <sub>@moishy/zb · [packages/zb/src/zb.ts:143](../packages/zb/src/zb.ts#L143)</sub>
+
+## `@moishy/zz`
+
+Version 1.0.0.
+
+### Constants
+
+#### `VERSION`
+
+```ts
+const VERSION: "1.0.0";
+```
+
+This package's version; kept equal to `deno.json` by a test.
+
+<sub>@moishy/zz · [packages/zz/mod.ts:26](../packages/zz/mod.ts#L26)</sub>
+
+#### `zz`
+
+```ts
+const zz: Method;
+```
+
+The ZZ method, ready to `.solve()`.
+
+<sub>@moishy/zz · [packages/zz/mod.ts:31](../packages/zz/mod.ts#L31)</sub>
+
+#### `zzDefinition`
+
+```ts
+const zzDefinition: MethodDefinition;
+```
+
+The ZZ method (ZZ-A): EOCross, ZZ F2L, ZBLL.
+
+Lookahead defaults to depth 1, so the first step weighs the F2L it leaves and F2L the ZBLL. A first
+step's options are searches, so that look is a real F2L solve per candidate, which is where most of
+a solve's time goes.
+
+<sub>@moishy/zz · [packages/zz/src/zz.ts:105](../packages/zz/src/zz.ts#L105)</sub>

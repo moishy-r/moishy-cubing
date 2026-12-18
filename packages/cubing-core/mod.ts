@@ -81,7 +81,7 @@ export {
 
 // Pattern databases: admissible, cost-based, centre-aware heuristics over a
 // region. What makes a slice/wide-inclusive block search affordable.
-export { regionHeuristic, regionHeuristicMulti } from "./src/pruning.ts";
+export { eoHeuristic, regionHeuristic, regionHeuristicMulti } from "./src/pruning.ts";
 
 export {
   createDefaultMoveCostModel,

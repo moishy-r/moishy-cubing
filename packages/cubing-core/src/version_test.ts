@@ -14,6 +14,7 @@ import { VERSION as STEPS } from "../../steps/mod.ts";
 import { VERSION as APB } from "../../apb/mod.ts";
 import { VERSION as CFOP } from "../../cfop/mod.ts";
 import { VERSION as ZB } from "../../zb/mod.ts";
+import { VERSION as ZZ } from "../../zz/mod.ts";
 
 const read = async (pkg: string) =>
   JSON.parse(await Deno.readTextFile(new URL(`../../${pkg}/deno.json`, import.meta.url)));
@@ -25,6 +26,7 @@ const PACKAGES: [name: string, exported: string][] = [
   ["apb", APB],
   ["cfop", CFOP],
   ["zb", ZB],
+  ["zz", ZZ],
 ];
 
 Deno.test("each package's exported VERSION matches its deno.json", async () => {

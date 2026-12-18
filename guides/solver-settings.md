@@ -32,8 +32,8 @@ const res = await apb.solve(scramble, {
 
 The objective function. `MethodSettings` falls back to the built-in two-handed MCC model, but both
 shipped methods recommend `createAlgSpeedCostModel()` — trangium's algSpeed finger simulation plus
-1.0 per `u` turn — and that is what `apb.solve()`, `cfop.solve()` and `zb.solve()` use unless you
-pass another.
+1.0 per `u` turn — and that is what `apb.solve()`, `cfop.solve()`, `zb.solve()` and `zz.solve()` use
+unless you pass another.
 
 algSpeed scores a whole sequence at once, so searches can't expand on it: they run on the model's
 per-move `searchModel` (MCC by default) and their results are re-priced by algSpeed.

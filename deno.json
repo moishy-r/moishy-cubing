@@ -5,17 +5,19 @@
     "./packages/steps",
     "./packages/apb",
     "./packages/cfop",
-    "./packages/zb"
+    "./packages/zb",
+    "./packages/zz"
   ],
   "tasks": {
     "test": "deno test -A",
     "fmt": "deno fmt",
     "lint": "deno lint",
     "check": "deno check packages/*/mod.ts",
-    "bundle": "deno task bundle:apb && deno task bundle:cfop && deno task bundle:zb && deno task bundle:crop",
+    "bundle": "deno task bundle:apb && deno task bundle:cfop && deno task bundle:zb && deno task bundle:zz && deno task bundle:crop",
     "bundle:apb": "deno bundle --platform browser --minify -o docs/apb-demo/apb.bundle.js docs/apb-demo/entry.ts",
     "bundle:cfop": "deno bundle --platform browser --minify -o docs/cfop-demo/cfop.bundle.js docs/cfop-demo/entry.ts",
     "bundle:zb": "deno bundle --platform browser --minify -o docs/zb-demo/zb.bundle.js docs/zb-demo/entry.ts",
+    "bundle:zz": "deno bundle --platform browser --minify -o docs/zz-demo/zz.bundle.js docs/zz-demo/entry.ts",
     "bundle:crop": "mkdir -p docs/crop && cp crop/core/crop-core.js crop/core/crop-overlay.css docs/crop/ && cp -r crop/core/icons docs/crop/ && cp crop/core/crop-core.js crop/core/crop-overlay.css crop/extension/ && cp -r crop/core/icons crop/extension/",
     "ok": "deno task check && deno task lint && deno fmt --check && deno task test",
     "api-doc": "deno run --allow-read --allow-write --allow-run --allow-env scripts/api_reference.ts"
@@ -25,6 +27,7 @@
     "docs/apb-demo/apb.bundle.js",
     "docs/cfop-demo/cfop.bundle.js",
     "docs/zb-demo/zb.bundle.js",
+    "docs/zz-demo/zz.bundle.js",
     "crop/",
     "docs/crop/"
   ],

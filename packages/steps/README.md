@@ -83,6 +83,13 @@ deciding a pair at a time. The pieces it is built from — `insertOrderStrategie
 shape; with lookahead into the next step, leave `branchVariants` off (see
 `InsertSequenceOptions.branchVariants`).
 
+**ZZ** — `eoCrossStep`, `eoArrowStep` and `eoLineStep` orient all twelve edges while placing the
+cross, the line plus DL or DR, or just the line (DF and DB). Each is one search over the outer faces
+(`eoSearch`), guided by `cubing-core`'s `eoHeuristic`. `zzF2lStep` builds F2L with `R U L` only
+(`ZZ_F2L_MOVES`), so the orientation survives: a left and a right block, each its cross edge, a
+square, then the other pair, racing which side and square go first. It follows any of the three
+first steps, since every goal names only what has to be in by then.
+
 **Last-slot and mid-insert variants** — `zblsReplacement` (two steps: three pairs in a searched
 order, then an alg that inserts the fourth and orients the last-layer edges) and `wvSvExtra`
 (Winter/Summer Variation, spliced part-way through the last insert). For a method where ZBLS is a
