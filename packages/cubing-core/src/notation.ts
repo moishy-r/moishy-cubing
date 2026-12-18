@@ -166,6 +166,59 @@ export function invert(moves: Move[]): Move[] {
   return out;
 }
 
+/** A sign per axis (x = R-L, y = U-D, z = F-B): `-1` reflects that axis, `1` keeps it. */
+export type AxisSigns = readonly [1 | -1, 1 | -1, 1 | -1];
+
+// Each family as the axis it turns about, which layer it turns (+1/-1 the outer face on the
+// positive/negative side, 0 the slice, ±2 the wide turn on that side, 3 the whole cube), and
+// the sense of its clockwise turn along that axis (R and L turn opposite ways).
+const FAMILY_GEOMETRY: Record<MoveFamily, [axis: 0 | 1 | 2, layer: number, sense: 1 | -1]> = {
+  R: [0, 1, 1],
+  L: [0, -1, -1],
+  M: [0, 0, -1],
+  r: [0, 2, 1],
+  l: [0, -2, -1],
+  x: [0, 3, 1],
+  U: [1, 1, 1],
+  D: [1, -1, -1],
+  E: [1, 0, -1],
+  u: [1, 2, 1],
+  d: [1, -2, -1],
+  y: [1, 3, 1],
+  F: [2, 1, 1],
+  B: [2, -1, -1],
+  S: [2, 0, 1],
+  f: [2, 2, 1],
+  b: [2, -2, -1],
+  z: [2, 3, 1],
+};
+const FAMILY_AT = new Map(
+  (Object.entries(FAMILY_GEOMETRY) as [MoveFamily, [number, number, number]][]).map((
+    [f, [axis, layer]],
+  ) => [`${axis}:${layer}`, f]),
+);
+
+/**
+ * `moves` as seen in a mirror, or turned, by flipping the sign of some axes: `[-1, 1, 1]` is
+ * the left-right mirror (`R U R'` becomes `L' U' L`), `[1, 1, -1]` the front-back one, and
+ * `[-1, 1, -1]` is not a mirror at all but a `y2` (`R U R'` becomes `L U L'`).
+ *
+ * Applied to a case, the result solves the case reflected or turned the same way. A turn about
+ * a reflected axis keeps its direction (it is an axial vector), and every turn reverses when
+ * an odd number of axes are reflected.
+ */
+export function mirrorAlg(moves: Move[], signs: AxisSigns): Move[] {
+  const det = signs[0] * signs[1] * signs[2];
+  return moves.map(({ family, amount }) => {
+    const [axis, layer, sense] = FAMILY_GEOMETRY[family];
+    const s = signs[axis];
+    const to = layer === 3 ? family : FAMILY_AT.get(`${axis}:${layer * s}`)!;
+    const turned = sense * s * det;
+    const flip = turned !== FAMILY_GEOMETRY[to][2];
+    return { family: to, amount: flip && amount !== 2 ? (amount === 1 ? 3 : 1) : amount };
+  });
+}
+
 /**
  * Collapses runs of the same move family into one move, dropping the ones that
  * cancel: `U2 U2` and `U U'` vanish, `U U` becomes `U2`, `R2 R` becomes `R'`.

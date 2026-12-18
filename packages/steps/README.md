@@ -88,15 +88,19 @@ cross, the line plus DL or DR, or just the line (DF and DB). Each is one search 
 (`eoSearch`), guided by `cubing-core`'s `eoHeuristic`. `zzF2lStep` builds F2L with `R U L` only
 (`ZZ_F2L_MOVES`), so the orientation survives: a left and a right block, each its cross edge, a
 square, then the other pair, racing which side and square go first. It follows any of the three
-first steps, since every goal names only what has to be in by then. `leaveFrontRight` stops it short
-of the front-right pair, for a last-slot set.
+first steps, since every goal names only what has to be in by then. `leave` stops it one pair short,
+leaving one of the given slots open for a last-slot set.
 
 ZZ's last-slot steps are `oclsStep` (ZZ-C), `cplsStep` (ZZ-D) and `tsleStep` (ZZ-CT). Two last-layer
 steps go with them: `ttllStep`, and `twoGllStep`, which is ZBLL filtered to the corners already
 permuted. The sets are front-right only and ZZ cannot rotate, so each follows
-`f2lThreePairStep(..., { slots: ["bl", "br", "fl"], endCondition: frontRightOpen })`. Where the slot
-is already full, each one falls through to the last-layer set its source defers to.
-`zz-last-slot_test.ts` runs every step over its whole state space.
+`f2lThreePairStep(..., { slots: ["bl", "br", "fl"], endCondition: frontRightOpen })`. Except that
+`tsleStep` and `ttllStep` take `anySlot`: TSLE mirrored onto whichever slot is open
+(`mirroredToSlot`; a mirror keeps edge orientation, a `y` does not), then TTLL conjugated by the
+D-layer turn that brings that slot's corner to the front-right (`adjustedToSlot`). Those follow
+three pairs ending on `oneSlotOpen`. Where the slot is already full, each one falls through to the
+last-layer set its source defers to. `zz-last-slot_test.ts` runs every step over its whole state
+space.
 
 **Last-slot and mid-insert variants** — `zblsReplacement` (two steps: three pairs in a searched
 order, then an alg that inserts the fourth and orients the last-layer edges) and `wvSvExtra`

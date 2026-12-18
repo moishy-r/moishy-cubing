@@ -83,14 +83,18 @@ export {
 } from "./src/last-slot.ts";
 
 export {
+  adjustedToSlot,
   cornersPermutedUpToAUF,
   cplsGoal,
   cplsSignature,
   cplsStep,
   frontRightOpen,
+  mirroredToSlot,
   oclsGoal,
   oclsSignature,
   oclsStep,
+  oneSlotOpen,
+  tsleAnySlotGoal,
   tsleGoal,
   tsleSignature,
   tsleStep,

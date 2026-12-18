@@ -506,12 +506,15 @@ fallback?, caps?, costModel?, maxDepth?, maxNodes?, timeBudgetMs? })`;
 
 **ZZ** — `eoCrossStep`, `eoArrowStep`, `eoLineStep` (searches for the cross edges named plus all
 twelve edges oriented, built on `eoSearch(id, region, opts)`), and `zzF2lStep(opts)`, F2L as left
-and right blocks over `ZZ_F2L_MOVES` (`R U L`); `leaveFrontRight` stops it short of the front-right
-pair, for a block-built F2L-1. `EO_LINE`, `allEdgesOriented`. The orientation table they search with
-is `cubing-core`'s `eoHeuristic`. The last-slot variants are `oclsStep`, `cplsStep` and `tsleStep`,
-each with a goal and a signature. Then come `ttllStep` and `twoGllStep` (ZBLL filtered by
-`cornersPermutedUpToAUF`). They follow `f2lThreePairStep` with `frontRightOpen` as its
-`endCondition` and slots `bl`, `br`, `fl`.
+and right blocks over `ZZ_F2L_MOVES` (`R U L`); `leave` stops it one pair short, leaving one of the
+given slots open, for a block-built F2L-1. `EO_LINE`, `allEdgesOriented`. The orientation table they
+search with is `cubing-core`'s `eoHeuristic`. The last-slot variants are `oclsStep`, `cplsStep` and
+`tsleStep`, each with a goal and a signature. Then come `ttllStep` and `twoGllStep` (ZBLL filtered
+by `cornersPermutedUpToAUF`). They follow `f2lThreePairStep` with `frontRightOpen` as its
+`endCondition` and slots `bl`, `br`, `fl`. `tsleStep` and `ttllStep` with `anySlot` take any open
+slot instead, after `oneSlotOpen`: `mirroredToSlot(set, slot)` reflects a front-right set onto
+another slot, and `adjustedToSlot(set, slot)` conjugates one by the D-layer turn that brings that
+slot's corner to the front-right. `cubing-core`'s `mirrorAlg(moves, signs)` does the reflecting.
 
 **F2L** — `f2lOrderedStep(slotCases, greedyCases)` is the whole step. The pieces:
 `f2lSlotLookups(sets)`, `f2lLookup(sets)`, `insertOrderStrategies`, `greedyInsertStrategy`,

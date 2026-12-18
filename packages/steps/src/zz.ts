@@ -35,6 +35,7 @@ import {
   type Strategy,
 } from "@moishy/cubing-core";
 import { blockSearch } from "./blocks.ts";
+import type { F2lSlot } from "./f2l.ts";
 import { XCROSS_MOVES } from "./xcross.ts";
 
 // --- Regions -------------------------------------------------------------------
@@ -192,10 +193,11 @@ export interface ZzF2lOptions {
   id?: string;
   label?: string;
   /**
-   * Stop one pair short, leaving the front-right slot open for a last-slot set (ZZ-C, ZZ-D,
-   * ZZ-CT). The right block is then its cross edge and the back pair only. Default false.
+   * Stop one pair short for a last-slot set, leaving one of these slots open: `["fr"]` for
+   * ZZ-C and ZZ-D, any of the four for ZZ-CT. The block that leaves it is its cross edge and its
+   * other pair only. Default none: the whole of F2L.
    */
-  leaveFrontRight?: boolean;
+  leave?: readonly F2lSlot[];
 }
 
 function union(a: PieceRegion, b: PieceRegion): PieceRegion {
@@ -241,48 +243,63 @@ function addSearch(
  * with its side's first square) and EOCross (where the square searches are plain pair
  * inserts, the edges being in already).
  *
- * With `leaveFrontRight` it is F2L-1 for a last-slot set: the right block is its cross edge and
- * the back pair, so four strategies (side order, and the left block's square), three searches.
+ * With `leave` it is F2L-1 for a last-slot set: one block is its cross edge and its square,
+ * without the other pair, and which one is raced too — four strategies for `["fr"]`, sixteen for
+ * all four slots, three searches each.
  *
  * `phaseChaining: false` on every strategy, as for any chain of searches: pooling would
  * multiply the pools level over level.
  */
 export function zzF2lStep(opts: ZzF2lOptions = {}): Step {
   const id = opts.id ?? "zzF2l";
+  const leave = opts.leave ?? [];
   const strategies: Strategy[] = [];
-  /** The halves a side may start its square with: the right one only at the back if FR stays open. */
-  const starts = (side: Side): Half[] =>
-    opts.leaveFrontRight && side === "right" ? ["back"] : ["back", "front"];
+  const slotOf = (side: Side, half: Half) => `${half[0]}${side[0]}` as F2lSlot;
   for (const first of ["left", "right"] as const) {
     const second: Side = first === "left" ? "right" : "left";
-    for (const h1 of starts(first)) {
-      for (const h2 of starts(second)) {
+    for (const h1 of ["back", "front"] as const) {
+      for (const h2 of ["back", "front"] as const) {
         const tag = `${first[0]}${h1[0]}-${second[0]}${h2[0]}`;
-        const phases: SearchPhase[] = [];
-        let done: PieceRegion = EO_LINE;
-        for (const [side, half] of [[first, h1], [second, h2]] as const) {
-          const s = SIDE[side];
-          const other: Half = half === "front" ? "back" : "front";
-          const square: PieceRegion = {
-            corners: [s.pairs[half].corner],
-            edges: [s.edge, s.pairs[half].edge],
-          };
-          phases.push(addSearch(`${id}-${tag}-${side}-${half}`, done, square, opts));
-          done = union(done, square);
-          if (opts.leaveFrontRight && side === "right") continue;
-          const pair: PieceRegion = {
-            corners: [s.pairs[other].corner],
-            edges: [s.pairs[other].edge],
-          };
-          phases.push(addSearch(`${id}-${tag}-${side}-${other}`, done, pair, opts));
-          done = union(done, pair);
+        // Which side stops at its square, leaving its other pair's slot open: none for the
+        // whole of F2L, else each side whose other slot may stay open.
+        const opens: (Side | null)[] = leave.length === 0
+          ? [null]
+          : ([[first, h1], [second, h2]] as const)
+            .filter(([side, half]) =>
+              leave.includes(slotOf(side, half === "front" ? "back" : "front"))
+            )
+            .map(([side]) => side);
+        for (const open of opens) {
+          const otherOf = (half: Half): Half => half === "front" ? "back" : "front";
+          const left = open ? slotOf(open, otherOf(open === first ? h1 : h2)) : null;
+          const sid = left ? `${id}-${tag}-${left}` : `${id}-${tag}`;
+          const phases: SearchPhase[] = [];
+          let done: PieceRegion = EO_LINE;
+          for (const [side, half] of [[first, h1], [second, h2]] as const) {
+            const s = SIDE[side];
+            const other = otherOf(half);
+            const square: PieceRegion = {
+              corners: [s.pairs[half].corner],
+              edges: [s.edge, s.pairs[half].edge],
+            };
+            phases.push(addSearch(`${sid}-${side}-${half}`, done, square, opts));
+            done = union(done, square);
+            if (side === open) continue;
+            const pair: PieceRegion = {
+              corners: [s.pairs[other].corner],
+              edges: [s.pairs[other].edge],
+            };
+            phases.push(addSearch(`${sid}-${side}-${other}`, done, pair, opts));
+            done = union(done, pair);
+          }
+          strategies.push({
+            id: sid,
+            label: `${first} block first (${h1} square), then ${second} (${h2} square)` +
+              (left ? `, ${left} open` : ""),
+            phases,
+            phaseChaining: false,
+          });
         }
-        strategies.push({
-          id: `${id}-${tag}`,
-          label: `${first} block first (${h1} square), then ${second} (${h2} square)`,
-          phases,
-          phaseChaining: false,
-        });
       }
     }
   }

@@ -7,12 +7,16 @@ import { pll } from "@moishy/algsets/pll";
 import { tsle } from "@moishy/algsets/tsle";
 import { ttll } from "@moishy/algsets/ttll";
 import { zbll } from "@moishy/algsets/zbll";
+import { F2L_SLOT, F2L_SLOTS } from "./f2l.ts";
 import {
+  adfFor,
   cornersPermutedUpToAUF,
   cplsGoal,
   cplsStep,
   oclsGoal,
   oclsStep,
+  oneSlotOpen,
+  tsleAnySlotGoal,
   tsleGoal,
   tsleStep,
   ttllStep,
@@ -136,3 +140,55 @@ Deno.test("2GLL: every last layer with the corners permuted is solved", () => {
   const step = twoGllStep(zbll, pll);
   assertEquals(states.filter((s) => !solves(step, s, isSolved)).length, 0);
 });
+
+// --- Any slot (ZZ-CT) ------------------------------------------------------------
+//
+// The same state spaces with the open slot at each of the four: the slot's corner and edge, the
+// last layer's corners and edges, free. A mirrored or turned set is only right if it solves every
+// one of them, so this is the check on the mirroring itself, not just on recognition.
+
+/** `state`, with the slot's corner and edge positions in place of the front-right's. */
+function stateAt(slot: string, corners: number[], twists: number[], edges: number[]): CubeState {
+  const { corners: [c], edges: [e] } = F2L_SLOT[slot as keyof typeof F2L_SLOT];
+  const cpos = [0, 1, 2, 3, c], epos = [0, 1, 2, 3, e];
+  const s = solvedCube();
+  corners.forEach((k, i) => (s.cp[cpos[i]] = k === 4 ? c : k, s.co[cpos[i]] = twists[i]));
+  edges.forEach((k, i) => s.ep[epos[i]] = k === 8 ? e : k);
+  if (parity(s.cp) !== parity(s.ep)) {
+    const [a, b] = [0, 1, 2, 3].filter((p) => s.ep[p] < 4);
+    [s.ep[a], s.ep[b]] = [s.ep[b], s.ep[a]];
+  }
+  return s;
+}
+
+Deno.test("adfFor: the D turn that brings each slot's corner to the front-right", () => {
+  assertEquals(F2L_SLOTS.map(adfFor), ["", "D", "D2", "D'"]);
+});
+
+for (const slot of F2L_SLOTS) {
+  Deno.test(`TSLE any slot: every state with the ${slot} slot free ends with every corner oriented`, () => {
+    const states: CubeState[] = [];
+    for (let c = 0; c < 5; c++) {
+      for (let e = 0; e < 5; e++) {
+        for (const tw of TWISTS) {
+          states.push(stateAt(slot, placed([0, 1, 2, 3], 4, c), tw, placed([0, 1, 2, 3], 8, e)));
+        }
+      }
+    }
+    assert(states.every(oneSlotOpen));
+    coverage(tsleStep(tsle, oll, { anySlot: true }), states, tsleAnySlotGoal);
+  });
+
+  Deno.test(`TTLL any slot: every post-TSLE state with the ${slot} corner free is solved`, () => {
+    const states: CubeState[] = [];
+    for (const corners of perms([0, 1, 2, 3, 4])) {
+      for (const edges of perms([0, 1, 2, 3])) {
+        if (parity(corners) === parity(edges)) {
+          states.push(stateAt(slot, corners, [0, 0, 0, 0, 0], [...edges, 8]));
+        }
+      }
+    }
+    assertEquals(states.length, 1440);
+    coverage(ttllStep(ttll, pll, { anySlot: true }), states, isSolved);
+  });
+}

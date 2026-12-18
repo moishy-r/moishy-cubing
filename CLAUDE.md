@@ -233,9 +233,12 @@ Two things to check whenever you touch a set:
   of 88 within one `y`, against 22 if you require the open pair to be cubie-FR.
 
   **Except in ZZ.** There a `y` turns every `R` of the alg into a `B` and flips four edges, so ZZ's
-  last-slot steps (OCLS, CPLS, TSLE) need the open slot physically at FR, and the three pairs before
-  them end on `frontRightOpen`. A test that builds an FL-open case by conjugating with `y` passes
-  and proves nothing: the conjugation re-labels edge orientation, which a real solve does not do.
+  OCLS and CPLS need the open slot physically at FR, and the three pairs before them end on
+  `frontRightOpen`. A test that builds an FL-open case by conjugating with `y` passes and proves
+  nothing: the conjugation re-labels edge orientation, which a real solve does not do. A _mirror_
+  (or a `y2`) does keep edge orientation, which is how ZZ-CT takes any slot: TSLE reflected onto it
+  with `mirrorAlg`, then TTLL conjugated by a D-layer turn. `zz-last-slot_test.ts` checks every
+  state at every slot.
 
   **Do not read a recognition failure as "no alg applies".** That mistake was made here, in this
   file, and was wrong by a factor of two: the cubie-keyed `lastSlotSignature("fr")` matches none of

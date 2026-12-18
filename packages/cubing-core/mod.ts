@@ -31,6 +31,7 @@
 export const VERSION = "3.0.0";
 
 export {
+  type AxisSigns,
   formatAlg,
   formatMove,
   invert,
@@ -38,6 +39,7 @@ export {
   isPrime,
   mergeAdjacent,
   mergeAdjacentWithPrefixes,
+  mirrorAlg,
   type Move,
   type MoveFamily,
   NotationError,

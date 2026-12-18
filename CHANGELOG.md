@@ -15,8 +15,10 @@ below, a minor bump was.
   four pair inserts from the new `zz-f2l` set raced over every pair order. Opt-in replacements:
   `eoLine` over `[eoCross]`, which switches every F2L step to block building searched over `R U L`
   and so combines with any other option, and `ocllPll` (ZZ-OP) and `collEpll` over `[zbll]`, and
-  `zzC`, `zzD` and `zzCT` over `[zzF2l, zbll]`: three pairs leaving the front-right slot open, then
-  OCLS + PLL, CPLS + 2GLL, or TSLE + TTLL. All are `force`. There is a demo at `/zz-demo/`.
+  `zzC`, `zzD` and `zzCT` over `[zzF2l, zbll]`: three pairs, then OCLS + PLL, CPLS + 2GLL, or TSLE +
+  TTLL. ZZ-C and ZZ-D leave the front-right slot open; ZZ-CT leaves any slot, mirrors TSLE onto it
+  (a mirror or a `y2` keeps edge orientation, where a `y` does not), and runs TTLL between a D-layer
+  turn and its undo. All are `force`. There is a demo at `/zz-demo/`.
 - **`@moishy/algsets/zz-f2l`**: EO-preserving F2L, 83 cases in each of the four slots, every one
   with an alg that keeps the cross, edge orientation and every slot the pair is not in. A test walks
   every placement of a pair after an EOCross and finds each solved. The other packages' `algsets`
@@ -29,9 +31,13 @@ below, a minor bump was.
   alg are fixed or dropped; each module's header lists them.
 - `@moishy/steps`: `eoSearch`, `eoCrossStep`, `eoArrowStep`, `eoLineStep`, `zzF2lStep`,
   `ZZ_F2L_MOVES`, `EO_LINE`, `allEdgesOriented`; `oclsStep`, `cplsStep`, `tsleStep`, `ttllStep`,
-  `twoGllStep`, their goals and signatures, `cornersPermutedUpToAUF` and `frontRightOpen`.
-  `f2lThreePairStep` takes `slots` and an `endCondition` that replaces `lastSlotReachable`.
-  `zzF2lStep` takes `id` and `label`, and `leaveFrontRight` for a block-built F2L-1.
+  `twoGllStep`, their goals and signatures, `cornersPermutedUpToAUF`, `frontRightOpen` and
+  `oneSlotOpen`. `tsleStep` and `ttllStep` take `anySlot`, built on `mirroredToSlot` and
+  `adjustedToSlot`, which derive a set for another slot from a front-right one. `f2lThreePairStep`
+  takes `slots` and an `endCondition` that replaces `lastSlotReachable`. `zzF2lStep` takes `id` and
+  `label`, and `leave` (the slots a block-built F2L-1 may leave open).
+- `@moishy/cubing-core`: `mirrorAlg(moves, signs)`, an alg reflected or turned by flipping the sign
+  of some axes (`[-1, 1, 1]` is the left-right mirror, `[-1, 1, -1]` a `y2`).
 - `@moishy/cubing-core`: **techniques**, a step a method does more than one way. The method declares
   `techniques: { key: { values, default } }`, lists each affected step once per value with
   `technique: { key, value }` (`techniqueSteps` builds them), and a `force` Replacement `sets` the

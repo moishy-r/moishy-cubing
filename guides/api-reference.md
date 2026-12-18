@@ -417,7 +417,7 @@ Merging where a phase assembles its candidate (`runPhase`) is what lets an align
 into its alg _win_ on cost rather than merely look silly.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/notation.ts:186](../packages/cubing-core/src/notation.ts#L186)</sub>
+[packages/cubing-core/src/notation.ts:239](../packages/cubing-core/src/notation.ts#L239)</sub>
 
 #### `mergeAdjacentWithPrefixes`
 
@@ -435,7 +435,24 @@ or it would splice at the wrong place. `prefix` has one entry per original move,
 for the end of the sequence.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/notation.ts:212](../packages/cubing-core/src/notation.ts#L212)</sub>
+[packages/cubing-core/src/notation.ts:265](../packages/cubing-core/src/notation.ts#L265)</sub>
+
+#### `mirrorAlg`
+
+```ts
+function mirrorAlg(moves: Move[], signs: AxisSigns): Move[];
+```
+
+`moves` as seen in a mirror, or turned, by flipping the sign of some axes: `[-1, 1, 1]` is the
+left-right mirror (`R U R'` becomes `L' U' L`), `[1, 1, -1]` the front-back one, and `[-1, 1, -1]`
+is not a mirror at all but a `y2` (`R U R'` becomes `L U L'`).
+
+Applied to a case, the result solves the case reflected or turned the same way. A turn about a
+reflected axis keeps its direction (it is an axial vector), and every turn reverses when an odd
+number of axes are reflected.
+
+<sub>@moishy/cubing-core ·
+[packages/cubing-core/src/notation.ts:209](../packages/cubing-core/src/notation.ts#L209)</sub>
 
 #### `normalizeOrientation`
 
@@ -1560,6 +1577,17 @@ Per-unit (Replacement or Extra) opt-in. `enabled` always defaults to `false`.
 
 ### Types
 
+#### `AxisSigns`
+
+```ts
+type AxisSigns = readonly [1 | -1, 1 | -1, 1 | -1];
+```
+
+A sign per axis (x = R-L, y = U-D, z = F-B): `-1` reflects that axis, `1` keeps it.
+
+<sub>@moishy/cubing-core ·
+[packages/cubing-core/src/notation.ts:169](../packages/cubing-core/src/notation.ts#L169)</sub>
+
 #### `ColorNeutrality`
 
 ```ts
@@ -2078,6 +2106,17 @@ Version 3.0.0.
 
 ### Functions
 
+#### `adjustedToSlot`
+
+```ts
+function adjustedToSlot(set: AlgSet, slot: F2lSlot): AlgSet;
+```
+
+`set` with every alg conjugated by the D-layer turn for `slot` (`adfFor`).
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:195](../packages/steps/src/zz-last-slot.ts#L195)</sub>
+
 #### `alignOpenSlotToFront`
 
 ```ts
@@ -2112,7 +2151,7 @@ function allEdgesOriented(s: CubeState): boolean;
 
 "Every edge oriented": the EO half of an EO step's goal. Centres must be home.
 
-<sub>@moishy/steps · [packages/steps/src/zz.ts:51](../packages/steps/src/zz.ts#L51)</sub>
+<sub>@moishy/steps · [packages/steps/src/zz.ts:52](../packages/steps/src/zz.ts#L52)</sub>
 
 #### `anySlotLookup`
 
@@ -2225,7 +2264,7 @@ function cornersPermutedUpToAUF(s: CubeState): boolean;
 The last-layer corners in a cycle a U turn solves, ignoring their twist: a 2GLL is left.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:56](../packages/steps/src/zz-last-slot.ts#L56)</sub>
+[packages/steps/src/zz-last-slot.ts:68](../packages/steps/src/zz-last-slot.ts#L68)</sub>
 
 #### `cornersSolved`
 
@@ -2264,7 +2303,7 @@ function cplsGoal(s: CubeState): boolean;
 CPLS's goal: F2L, every edge oriented, the last-layer corners permuted.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:65](../packages/steps/src/zz-last-slot.ts#L65)</sub>
+[packages/steps/src/zz-last-slot.ts:85](../packages/steps/src/zz-last-slot.ts#L85)</sub>
 
 #### `cplsSignature`
 
@@ -2275,7 +2314,7 @@ function cplsSignature(): (s: CubeState) => string;
 CPLS: the pair, and the order of the last-layer corners.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:109](../packages/steps/src/zz-last-slot.ts#L109)</sub>
+[packages/steps/src/zz-last-slot.ts:144](../packages/steps/src/zz-last-slot.ts#L144)</sub>
 
 #### `cplsStep`
 
@@ -2289,7 +2328,7 @@ With the pair already in there is nothing to insert, and the source has no case 
 corner-permuting PLL does the job, keyed here on the same corner order.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:162](../packages/steps/src/zz-last-slot.ts#L162)</sub>
+[packages/steps/src/zz-last-slot.ts:289](../packages/steps/src/zz-last-slot.ts#L289)</sub>
 
 #### `crossPairsSearch`
 
@@ -2384,7 +2423,7 @@ EOArrow: orient every edge and place the line plus one of DL and DR. One strateg
 raced on cost — which one is cheapest to skip depends on the scramble, and ZZ F2L places it with its
 side's block either way.
 
-<sub>@moishy/steps · [packages/steps/src/zz.ts:138](../packages/steps/src/zz.ts#L138)</sub>
+<sub>@moishy/steps · [packages/steps/src/zz.ts:139](../packages/steps/src/zz.ts#L139)</sub>
 
 #### `eoCrossStep`
 
@@ -2394,7 +2433,7 @@ function eoCrossStep(opts?: EoSearchOptions): Step;
 
 EOCross: orient every edge and solve the whole cross.
 
-<sub>@moishy/steps · [packages/steps/src/zz.ts:154](../packages/steps/src/zz.ts#L154)</sub>
+<sub>@moishy/steps · [packages/steps/src/zz.ts:155](../packages/steps/src/zz.ts#L155)</sub>
 
 #### `eoLineStep`
 
@@ -2404,7 +2443,7 @@ function eoLineStep(opts?: EoSearchOptions): Step;
 
 EOLine: orient every edge and place DF and DB.
 
-<sub>@moishy/steps · [packages/steps/src/zz.ts:125](../packages/steps/src/zz.ts#L125)</sub>
+<sub>@moishy/steps · [packages/steps/src/zz.ts:126](../packages/steps/src/zz.ts#L126)</sub>
 
 #### `eollLookup`
 
@@ -2448,7 +2487,7 @@ Heuristic: one `eoHeuristic` per pair of the region's edges, maxed with a region
 them. The visited-state key adds the orientation pattern to the region coordinate, since two states
 with the same line but different EO are not the same search state.
 
-<sub>@moishy/steps · [packages/steps/src/zz.ts:78](../packages/steps/src/zz.ts#L78)</sub>
+<sub>@moishy/steps · [packages/steps/src/zz.ts:79](../packages/steps/src/zz.ts#L79)</sub>
 
 #### `epllLookup`
 
@@ -2605,7 +2644,7 @@ Where ZZ's last-slot steps can take over: the cube upright and at most one slot 
 physically at the front-right. The end condition for the three pairs before them.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:47](../packages/steps/src/zz-last-slot.ts#L47)</sub>
+[packages/steps/src/zz-last-slot.ts:59](../packages/steps/src/zz-last-slot.ts#L59)</sub>
 
 #### `greedyInsertStrategy`
 
@@ -2735,6 +2774,17 @@ The whole last layer oriented — OLL's goal.
 <sub>@moishy/steps ·
 [packages/steps/src/last-layer.ts:50](../packages/steps/src/last-layer.ts#L50)</sub>
 
+#### `mirroredToSlot`
+
+```ts
+function mirroredToSlot(set: AlgSet, slot: F2lSlot): AlgSet;
+```
+
+`set` with every alg carried from the front-right slot onto `slot`.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:175](../packages/steps/src/zz-last-slot.ts#L175)</sub>
+
 #### `ocllLookup`
 
 ```ts
@@ -2767,7 +2817,7 @@ function oclsGoal(s: CubeState): boolean;
 OCLS's goal: F2L, every edge and every corner oriented.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:63](../packages/steps/src/zz-last-slot.ts#L63)</sub>
+[packages/steps/src/zz-last-slot.ts:83](../packages/steps/src/zz-last-slot.ts#L83)</sub>
 
 #### `oclsSignature`
 
@@ -2778,7 +2828,7 @@ function oclsSignature(): (s: CubeState) => string;
 OCLS: the pair, and the twist of every corner it can disturb.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:105](../packages/steps/src/zz-last-slot.ts#L105)</sub>
+[packages/steps/src/zz-last-slot.ts:140](../packages/steps/src/zz-last-slot.ts#L140)</sub>
 
 #### `oclsStep`
 
@@ -2789,7 +2839,7 @@ function oclsStep(ocls: AlgSet, oll: AlgSet, opts?: StepOpts): Step;
 OCLS as a step (ZZ-C): the last pair in and the corners oriented, after three pairs.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:146](../packages/steps/src/zz-last-slot.ts#L146)</sub>
+[packages/steps/src/zz-last-slot.ts:273](../packages/steps/src/zz-last-slot.ts#L273)</sub>
 
 #### `ollLookup`
 
@@ -2812,6 +2862,18 @@ Full OLL as a step: orient the last layer in one alg.
 
 <sub>@moishy/steps ·
 [packages/steps/src/last-layer.ts:176](../packages/steps/src/last-layer.ts#L176)</sub>
+
+#### `oneSlotOpen`
+
+```ts
+function oneSlotOpen(s: CubeState): boolean;
+```
+
+Where ZZ-CT's any-slot TSLE can take over: the cube upright and at most one slot open, wherever it
+is. The end condition for the three pairs before it.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:78](../packages/steps/src/zz-last-slot.ts#L78)</sub>
 
 #### `openSlots`
 
@@ -2947,6 +3009,18 @@ How many of the four slots are solved.
 
 <sub>@moishy/steps · [packages/steps/src/f2l.ts:90](../packages/steps/src/f2l.ts#L90)</sub>
 
+#### `tsleAnySlotGoal`
+
+```ts
+function tsleAnySlotGoal(s: CubeState): boolean;
+```
+
+Any-slot TSLE's goal: every F2L edge in, every corner oriented, and every D-layer corner home but at
+most one — the open slot's, free in the U layer or in any one D-layer slot.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:104](../packages/steps/src/zz-last-slot.ts#L104)</sub>
+
 #### `tsleGoal`
 
 ```ts
@@ -2957,7 +3031,7 @@ TSLE's goal: F2L but for the front-right corner, and every corner oriented — t
 is either home or in the U layer with its D colour up.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:72](../packages/steps/src/zz-last-slot.ts#L72)</sub>
+[packages/steps/src/zz-last-slot.ts:92](../packages/steps/src/zz-last-slot.ts#L92)</sub>
 
 #### `tsleSignature`
 
@@ -2968,12 +3042,12 @@ function tsleSignature(): (s: CubeState) => string;
 TSLE: where the edge is, and the twist of all five free corners. Which corner is where is TTLL's.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:113](../packages/steps/src/zz-last-slot.ts#L113)</sub>
+[packages/steps/src/zz-last-slot.ts:148](../packages/steps/src/zz-last-slot.ts#L148)</sub>
 
 #### `tsleStep`
 
 ```ts
-function tsleStep(tsle: AlgSet, oll: AlgSet, opts?: StepOpts): Step;
+function tsleStep(tsle: AlgSet, oll: AlgSet, opts?: AnySlotOpts): Step;
 ```
 
 TSLE as a step (ZZ-CT): the last edge in and every corner oriented, after three pairs.
@@ -2981,8 +3055,11 @@ TSLE as a step (ZZ-CT): the last edge in and every corner oriented, after three 
 Six of its cases are OCLL (edge in, slot corner untwisted), and the source defers to OCLL for them;
 so does this.
 
+With `anySlot` the open slot may be any of the four: the alg is the front-right one mirrored onto
+it, and `ttllStep` with `anySlot` turns the D layer to finish.
+
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:179](../packages/steps/src/zz-last-slot.ts#L179)</sub>
+[packages/steps/src/zz-last-slot.ts:309](../packages/steps/src/zz-last-slot.ts#L309)</sub>
 
 #### `ttllSignature`
 
@@ -2993,19 +3070,22 @@ function ttllSignature(): (s: CubeState) => string;
 TTLL: which of the five corners and four edges is where.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:117](../packages/steps/src/zz-last-slot.ts#L117)</sub>
+[packages/steps/src/zz-last-slot.ts:152](../packages/steps/src/zz-last-slot.ts#L152)</sub>
 
 #### `ttllStep`
 
 ```ts
-function ttllStep(ttll: AlgSet, pll: AlgSet, opts?: StepOpts): Step;
+function ttllStep(ttll: AlgSet, pll: AlgSet, opts?: AnySlotOpts): Step;
 ```
 
 TTLL as a step (ZZ-CT): the last layer and the slot's corner in one alg, after TSLE. With the corner
 already home it is a PLL.
 
+With `anySlot` the hole may be at any D-layer corner: the alg turns the D layer to bring it to the
+front-right, does the TTLL, and turns it back (`D2 <ttll> D2` for the back-left).
+
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:193](../packages/steps/src/zz-last-slot.ts#L193)</sub>
+[packages/steps/src/zz-last-slot.ts:328](../packages/steps/src/zz-last-slot.ts#L328)</sub>
 
 #### `twoGllStep`
 
@@ -3017,7 +3097,7 @@ function twoGllStep(zbll: AlgSet, pll: AlgSet, opts?: StepOpts): Step;
 — 84 of the 472, plus the four EPLLs for the corners-solved states ZBLL omits.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:207](../packages/steps/src/zz-last-slot.ts#L207)</sub>
+[packages/steps/src/zz-last-slot.ts:344](../packages/steps/src/zz-last-slot.ts#L344)</sub>
 
 #### `variantSlot`
 
@@ -3200,13 +3280,14 @@ raced on cost. Every goal includes the line, and from the first side on the side
 the same step follows EOLine, EOArrow (the missing edge goes in with its side's first square) and
 EOCross (where the square searches are plain pair inserts, the edges being in already).
 
-With `leaveFrontRight` it is F2L-1 for a last-slot set: the right block is its cross edge and the
-back pair, so four strategies (side order, and the left block's square), three searches.
+With `leave` it is F2L-1 for a last-slot set: one block is its cross edge and its square, without
+the other pair, and which one is raced too — four strategies for `["fr"]`, sixteen for all four
+slots, three searches each.
 
 `phaseChaining: false` on every strategy, as for any chain of searches: pooling would multiply the
 pools level over level.
 
-<sub>@moishy/steps · [packages/steps/src/zz.ts:249](../packages/steps/src/zz.ts#L249)</sub>
+<sub>@moishy/steps · [packages/steps/src/zz.ts:252](../packages/steps/src/zz.ts#L252)</sub>
 
 ### Constants
 
@@ -3402,7 +3483,7 @@ const EO_LINE: PieceRegion;
 
 ZZ's line: the DF and DB edges. The part of the cross every EO step solves.
 
-<sub>@moishy/steps · [packages/steps/src/zz.ts:42](../packages/steps/src/zz.ts#L42)</sub>
+<sub>@moishy/steps · [packages/steps/src/zz.ts:43](../packages/steps/src/zz.ts#L43)</sub>
 
 #### `F2L`
 
@@ -3525,7 +3606,7 @@ ZZ F2L's move set: `R U L`. Each preserves edge orientation and the centres, and
 with a line is solvable to the end of F2L within them — the reason ZZ orients edges first. No `D`:
 it would break the line on every use.
 
-<sub>@moishy/steps · [packages/steps/src/zz.ts:172](../packages/steps/src/zz.ts#L172)</sub>
+<sub>@moishy/steps · [packages/steps/src/zz.ts:173](../packages/steps/src/zz.ts#L173)</sub>
 
 ### Interfaces
 
@@ -3556,7 +3637,7 @@ Caps and cost model for an EO search.
 - `maxDepth`
 - `maxNodes`
 
-<sub>@moishy/steps · [packages/steps/src/zz.ts:59](../packages/steps/src/zz.ts#L59)</sub>
+<sub>@moishy/steps · [packages/steps/src/zz.ts:60](../packages/steps/src/zz.ts#L60)</sub>
 
 #### `InsertSequenceOptions`
 
@@ -3587,9 +3668,9 @@ Caps and cost model for ZZ F2L's searches.
 - `maxDepth`
 - `id`
 - `label`
-- `leaveFrontRight`
+- `leave`
 
-<sub>@moishy/steps · [packages/steps/src/zz.ts:185](../packages/steps/src/zz.ts#L185)</sub>
+<sub>@moishy/steps · [packages/steps/src/zz.ts:186](../packages/steps/src/zz.ts#L186)</sub>
 
 ### Types
 
@@ -3807,4 +3888,4 @@ The ZZ method (ZZ-A): EOCross, ZZ F2L, ZBLL.
 Lookahead defaults to depth 1, so the first step weighs the F2L it leaves and F2L the ZBLL it
 leaves.
 
-<sub>@moishy/zz · [packages/zz/src/zz.ts:186](../packages/zz/src/zz.ts#L186)</sub>
+<sub>@moishy/zz · [packages/zz/src/zz.ts:198](../packages/zz/src/zz.ts#L198)</sub>

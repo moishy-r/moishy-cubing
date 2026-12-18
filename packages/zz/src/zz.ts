@@ -46,6 +46,7 @@ import {
   frontRightOpen,
   ocllStep,
   oclsStep,
+  oneSlotOpen,
   pllStep,
   tsleStep,
   ttllStep,
@@ -123,21 +124,27 @@ const collEpll: Replacement = {
 //
 // Each replaces F2L and ZBLL with three pairs, one last-slot alg and a smaller last layer. The
 // last-slot sets are authored for the front-right slot and ZZ cannot rotate one there — a `y`
-// would turn every `R` into a `B` and flip edges — so the three pairs must leave exactly that
-// slot open. Pair the first two in the lookahead scope so the inserts see the last slot coming.
+// would turn every `R` into a `B` and flip edges. For OCLS and CPLS the three pairs therefore
+// leave exactly that slot open. ZZ-CT takes any slot: a mirror or a `y2` keeps edge
+// orientation, so TSLE is mirrored onto the open slot, and a D-layer turn brings that slot's
+// corner round to the front-right for TTLL, undone after it. Pair the first two in the
+// lookahead scope so the inserts see the last slot coming.
 
 /**
- * F2L but the front-right pair, by the `f2l` technique: the other three slots' pairs in every
- * order, or the two blocks with the right one stopping at its back pair.
+ * F2L but one pair, by the `f2l` technique: three slots' pairs in every order, or the two blocks
+ * with one stopping at its square. The pair left out is the front-right one, or with `anySlot`
+ * whichever is cheapest.
  */
-const threePairs = (id: string): Step[] =>
+const threePairs = (id: string, anySlot = false): Step[] =>
   techniqueSteps("f2l", id, "ZZ F2L-1", {
-    pairs: f2lThreePairStep(ZZ_F2L_SLOTS, ZZ_F2L_ANY, {
-      id,
-      slots: ["bl", "br", "fl"],
-      endCondition: frontRightOpen,
-    }),
-    blocks: zzF2lStep({ ...SEARCH, id, leaveFrontRight: true }),
+    pairs: anySlot
+      ? f2lThreePairStep(ZZ_F2L_SLOTS, ZZ_F2L_ANY, { id, endCondition: oneSlotOpen })
+      : f2lThreePairStep(ZZ_F2L_SLOTS, ZZ_F2L_ANY, {
+        id,
+        slots: ["bl", "br", "fl"],
+        endCondition: frontRightOpen,
+      }),
+    blocks: zzF2lStep({ ...SEARCH, id, leave: anySlot ? ["fr", "fl", "bl", "br"] : ["fr"] }),
   });
 
 /** ZZ-C: the last pair in with the corners oriented (OCLS), then PLL. */
@@ -160,14 +167,19 @@ const zzD: Replacement = {
 
 /**
  * ZZ-CT: the last edge in with every corner oriented (TSLE), the slot's corner left free; then
- * TTLL, the last layer and that corner in one alg.
+ * TTLL, the last layer and that corner in one alg. The last slot can be any of the four: TSLE
+ * mirrored onto it, then TTLL between a D-layer turn and its undo (`D2 <ttll> D2` for back-left).
  */
 const zzCT: Replacement = {
   id: "zzCT",
   label: "ZZ-CT (TSLE + TTLL)",
   region: ["zzF2l", "zbll"],
   mode: "force",
-  steps: [...threePairs("zzF2l3ct"), tsleStep(tsleSet, ollSet), ttllStep(ttllSet, pllSet)],
+  steps: [
+    ...threePairs("zzF2l3ct", true),
+    tsleStep(tsleSet, ollSet, { anySlot: true }),
+    ttllStep(ttllSet, pllSet, { anySlot: true }),
+  ],
 };
 
 // --- Colour neutrality ----------------------------------------------------------

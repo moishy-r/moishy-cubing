@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import {
   applyMoves,
+  type CubeState,
   isSolved,
   parseAlg,
   regionSolved,
@@ -17,7 +18,7 @@ import {
   F2L,
   llOriented,
   openSlots,
-  tsleGoal,
+  tsleAnySlotGoal,
 } from "@moishy/steps";
 import { zz, zzDefinition } from "../mod.ts";
 
@@ -153,13 +154,17 @@ Deno.test("ocllPll and collEpll replace ZBLL on every solve, in two looks", asyn
 });
 
 // Three pairs, then a last-slot alg that leaves a smaller last layer. The sets are FR-only and
-// ZZ cannot rotate, so the three pairs must leave exactly the front-right slot open.
+// ZZ cannot rotate, so for OCLS and CPLS the three pairs must leave exactly the front-right slot
+// open. ZZ-CT mirrors TSLE onto whichever slot is open.
 const LAST_SLOT = {
-  zzC: { steps: ["zzF2l3c", "ocls", "pll"], leaves: llOriented },
-  zzD: { steps: ["zzF2l3d", "cpls", "2gll"], leaves: cornersPermutedUpToAUF },
-  zzCT: { steps: ["zzF2l3ct", "tsle", "ttll"], leaves: tsleGoal },
+  zzC: { steps: ["zzF2l3c", "ocls", "pll"], leaves: llOriented, anySlot: false },
+  zzD: { steps: ["zzF2l3d", "cpls", "2gll"], leaves: cornersPermutedUpToAUF, anySlot: false },
+  zzCT: { steps: ["zzF2l3ct", "tsle", "ttll"], leaves: tsleAnySlotGoal, anySlot: true },
 };
-for (const [id, { steps, leaves }] of Object.entries(LAST_SLOT)) {
+/** At most one slot open, and that the front-right unless the variant takes any slot. */
+const leftOpen = (s: CubeState, anySlot: boolean) =>
+  anySlot ? openSlots(s).length <= 1 : openSlots(s).every((x) => x === "fr");
+for (const [id, { steps, leaves, anySlot }] of Object.entries(LAST_SLOT)) {
   for (const n of [0, 1]) {
     Deno.test(`${id} replaces F2L and ZBLL, lookahead ${n}`, async () => {
       for (const scramble of SCRAMBLES.slice(0, 10)) {
@@ -168,7 +173,7 @@ for (const [id, { steps, leaves }] of Object.entries(LAST_SLOT)) {
         assertEquals(res.segments.map((s) => s.unitId), ["eoCross", id, id, id]);
         assertEquals(res.segments.slice(1).map((s) => s.stepId), steps);
         const three = end(res, steps[0]);
-        assert(openSlots(three).every((s) => s === "fr"), `${id} left another slot: "${scramble}"`);
+        assert(leftOpen(three, anySlot), `${id} left another slot: "${scramble}"`);
         assert(allEdgesOriented(three), `${id} F2L-1 flipped an edge: "${scramble}"`);
         const ls = end(res, steps[1]);
         assert(leaves(ls) && allEdgesOriented(ls), `${steps[1]}: "${scramble}"`);
@@ -182,7 +187,7 @@ for (const [id, { steps, leaves }] of Object.entries(LAST_SLOT)) {
 
 // EOLine overlaps no last-slot region: with it on, their F2L-1 is blocks too, the right block
 // stopping at its back pair so front-right stays open for the last-slot alg.
-for (const [id, { steps, leaves }] of Object.entries(LAST_SLOT)) {
+for (const [id, { steps, leaves, anySlot }] of Object.entries(LAST_SLOT)) {
   Deno.test(`EOLine combines with ${id}; its F2L-1 is blocks`, async () => {
     for (const scramble of SCRAMBLES.slice(0, 4)) {
       const res = await zz.solve(scramble, {
@@ -193,12 +198,27 @@ for (const [id, { steps, leaves }] of Object.entries(LAST_SLOT)) {
       assertEquals(res.segments.map((s) => s.stepId), ["eoLine", ...steps]);
       assert(builtAsBlocks(res.segments[1]), `${id} F2L-1 not blocks: "${scramble}"`);
       const three = end(res, steps[0]);
-      assert(openSlots(three).every((s) => s === "fr"), `${id} left another slot: "${scramble}"`);
+      assert(leftOpen(three, anySlot), `${id} left another slot: "${scramble}"`);
       assert(allEdgesOriented(three), `${id} F2L-1 flipped an edge: "${scramble}"`);
       assert(leaves(end(res, steps[1])), `${steps[1]}: "${scramble}"`);
     }
   });
 }
+
+// The point of ZZ-CT's any slot: the three pairs leave whichever slot is cheapest, and the
+// mirrored TSLE and D-turned TTLL finish from there, with no rotation before the last layer.
+Deno.test("zzCT takes the last slot wherever it is", async () => {
+  const seen = new Set<string>();
+  for (const scramble of SCRAMBLES.slice(0, 10)) {
+    const res = await zz.solve(scramble, on("zzCT"));
+    assertSolves(scramble, res, "zzCT");
+    const open = openSlots(end(res, "zzF2l3ct"));
+    seen.add(open[0] ?? "none");
+    const beforeTtll = res.segments.slice(0, 3).flatMap((s) => s.moves);
+    assert(beforeTtll.every((m) => !"xyz".includes(m.family)), `rotated: "${scramble}"`);
+  }
+  assert([...seen].some((s) => s !== "fr" && s !== "none"), `only ${[...seen]} open`);
+});
 
 Deno.test("two last layers at once are a settings error", async () => {
   await assertRejects(

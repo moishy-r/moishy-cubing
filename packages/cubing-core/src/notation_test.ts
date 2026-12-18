@@ -1,11 +1,14 @@
 import { assertEquals, assertThrows } from "@std/assert";
 import {
+  type AxisSigns,
   formatAlg,
   formatMove,
+  invert,
   isDouble,
   isPrime,
   mergeAdjacent,
   mergeAdjacentWithPrefixes,
+  mirrorAlg,
   type Move,
   NotationError,
   parseAlg,
@@ -200,4 +203,27 @@ Deno.test("mergeAdjacentWithPrefixes agrees with mergeAdjacent, and indexes unto
   assertEquals(formatAlg(merged), formatAlg(mergeAdjacent(moves)));
   // Nothing merged, so every split point survives and maps to itself.
   assertEquals(prefix, [0, 1, 2, 3, 4]);
+});
+
+Deno.test("mirrorAlg: left-right, front-back, and y2", () => {
+  const m = (a: string, s: AxisSigns) => formatAlg(mirrorAlg(parseAlg(a), s));
+  assertEquals(m("R U R' U'", [-1, 1, 1]), "L' U' L U");
+  assertEquals(m("F R U r M x y z", [-1, 1, 1]), "F' L' U' l' M x y' z'");
+  assertEquals(m("R U F S B'", [1, 1, -1]), "R' U' B' S F");
+  assertEquals(m("R U R' F M S r", [-1, 1, -1]), "L U L' B M' S' l");
+});
+
+Deno.test("mirrorAlg [-1, 1, -1] is conjugation by y2", () => {
+  const alg = "R U2 r' D F' M S2 E' l b u' x y' z2 B L2";
+  const turned = applyMoves(solvedCube(), parseAlg(`y2 ${alg} y2`));
+  const mirrored = applyMoves(solvedCube(), mirrorAlg(parseAlg(alg), [-1, 1, -1]));
+  assertEquals(mirrored, turned);
+});
+
+Deno.test("mirrorAlg: a reflection twice is the identity, and commutes with invert", () => {
+  const alg = parseAlg("R U2 r' D F' M S2 E' l b u' x y' z2");
+  for (const s of [[-1, 1, 1], [1, -1, 1], [1, 1, -1], [-1, -1, -1]] as AxisSigns[]) {
+    assertEquals(mirrorAlg(mirrorAlg(alg, s), s), alg);
+    assertEquals(mirrorAlg(invert(alg), s), invert(mirrorAlg(alg, s)));
+  }
 });
