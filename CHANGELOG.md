@@ -14,14 +14,23 @@ below, a minor bump was.
 - **`@moishy/zz`**, the ZZ method: `eoCross`, `zzF2l` and `zbll` as core steps (ZZ-A), F2L being
   four pair inserts from the new `zz-f2l` set raced over every pair order. Opt-in replacements:
   `eoLine` over `[eoCross, zzF2l]`, whose F2L is block building searched over `R U L`, and `ocllPll`
-  (ZZ-OP) and `collEpll` over `[zbll]`, all `force`. A demo at `/zz-demo/`. ZZ-C, ZZ-D and ZZ-CT
-  wait on their algsets (OCLS, CPLS, TSLE, TTLL).
+  (ZZ-OP) and `collEpll` over `[zbll]`, and `zzC`, `zzD` and `zzCT` over `[zzF2l, zbll]`: three
+  pairs leaving the front-right slot open, then OCLS + PLL, CPLS + 2GLL, or TSLE + TTLL. All are
+  `force`. There is a demo at `/zz-demo/`.
 - **`@moishy/algsets/zz-f2l`**: EO-preserving F2L, 83 cases in each of the four slots, every one
   with an alg that keeps the cross, edge orientation and every slot the pair is not in. A test walks
   every placement of a pair after an EOCross and finds each solved. The other packages' `algsets`
   ranges move to `^1.1.0` with it.
+- **`@moishy/algsets/ocls`, `/cpls`, `/tsle`, `/ttll`**: ZZ's last-slot and last-layer sets, with
+  502, 114, 98 and 72 cases, transcribed from a ZZ-C sheet, itsrrraven's CPLS sheet, Swagrid's ZZ-CT
+  document, and 𝝅's TTLL sheet merged with that document. Each set was checked by brute force over
+  its whole state space. Every case is present except those the sources leave to OCLL or PLL, and
+  one OCLS case the sheet lacked, which was found by search. Source errors found by running every
+  alg are fixed or dropped; each module's header lists them.
 - `@moishy/steps`: `eoSearch`, `eoCrossStep`, `eoArrowStep`, `eoLineStep`, `zzF2lStep`,
-  `ZZ_F2L_MOVES`, `EO_LINE`, `allEdgesOriented`.
+  `ZZ_F2L_MOVES`, `EO_LINE`, `allEdgesOriented`; `oclsStep`, `cplsStep`, `tsleStep`, `ttllStep`,
+  `twoGllStep`, their goals and signatures, `cornersPermutedUpToAUF` and `frontRightOpen`.
+  `f2lThreePairStep` takes `slots` and an `endCondition` that replaces `lastSlotReachable`.
 - `@moishy/cubing-core`: `eoHeuristic(edges, moves, costModel)`, a pruning table over the whole
   edge-orientation pattern and up to two edges' positions. It is exact for an EOLine goal, which a
   test checks against a blind search.

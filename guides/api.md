@@ -36,8 +36,8 @@ writing this.
 | package               | what it is                                                                                                                                                               | exports |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
 | `@moishy/cubing-core` | Cube state, notation, cost models, the search engines, and the runner that turns a method definition into a solve. Knows nothing about any method.                       | 99      |
-| `@moishy/algsets`     | Algorithm case data (20 sets, one subpath each), `defineAlgSet`, validation, and the adapters that turn a set into a recognizer.                                         | 20      |
-| `@moishy/steps`       | Reusable steps built from the two above: block searches (cross, X/XX/XXX-cross, 2x2x3), F2L, last slot, last layer. Takes case data as arguments; imports no set itself. | 94      |
+| `@moishy/algsets`     | Algorithm case data (24 sets, one subpath each), `defineAlgSet`, validation, and the adapters that turn a set into a recognizer.                                         | 20      |
+| `@moishy/steps`       | Reusable steps built from the two above: block searches (cross, X/XX/XXX-cross, 2x2x3), F2L, last slot, last layer. Takes case data as arguments; imports no set itself. | 108     |
 | `@moishy/apb`         | The APB method, as configuration.                                                                                                                                        | 7       |
 | `@moishy/cfop`        | The CFOP method, as configuration.                                                                                                                                       | 3       |
 | `@moishy/zb`          | The ZB method, as configuration.                                                                                                                                         | 3       |
@@ -263,7 +263,12 @@ Steps: `eoCross` · `zzF2l` (four pair inserts from `zz-f2l`, every order raced)
 | `eoLine`   | replacement | eoCross … zzF2l | force        | EOLine, then F2L as blocks over `R U L` |
 | `ocllPll`  | replacement | zbll            | force        | OCLL + PLL instead of ZBLL (ZZ-OP)      |
 | `collEpll` | replacement | zbll            | force        | COLL + EPLL instead of ZBLL             |
+| `zzC`      | replacement | zzF2l … zbll    | force        | F2L-1, OCLS, PLL (ZZ-C)                 |
+| `zzD`      | replacement | zzF2l … zbll    | force        | F2L-1, CPLS, 2GLL (ZZ-D)                |
+| `zzCT`     | replacement | zzF2l … zbll    | force        | F2L-1, TSLE, TTLL (ZZ-CT)               |
 
+The last-slot sets are authored for the front-right slot. ZZ cannot rotate another slot round to it,
+because a `y` turns every `R` into a `B`, so the three pairs before them leave front-right open.
 Measured costs are in `packages/zz/README.md`.
 
 ---
@@ -491,7 +496,10 @@ fallback?, caps?, costModel?, maxDepth?, maxNodes?, timeBudgetMs? })`;
 **ZZ** — `eoCrossStep`, `eoArrowStep`, `eoLineStep` (searches for the cross edges named plus all
 twelve edges oriented, built on `eoSearch(id, region, opts)`), and `zzF2lStep(opts)`, F2L as left
 and right blocks over `ZZ_F2L_MOVES` (`R U L`). `EO_LINE`, `allEdgesOriented`. The orientation table
-they search with is `cubing-core`'s `eoHeuristic`.
+they search with is `cubing-core`'s `eoHeuristic`. The last-slot variants are `oclsStep`, `cplsStep`
+and `tsleStep`, each with a goal and a signature. Then come `ttllStep` and `twoGllStep` (ZBLL
+filtered by `cornersPermutedUpToAUF`). They follow `f2lThreePairStep` with `frontRightOpen` as its
+`endCondition` and slots `bl`, `br`, `fl`.
 
 **F2L** — `f2lOrderedStep(slotCases, greedyCases)` is the whole step. The pieces:
 `f2lSlotLookups(sets)`, `f2lLookup(sets)`, `insertOrderStrategies`, `greedyInsertStrategy`,

@@ -41,6 +41,10 @@ lookahead worth having.
 | `@moishy/algsets/advanced-f2l`  | 136   | Advanced F2L (all slots)   |
 | `@moishy/algsets/generated-f2l` | 474   | Generated F2L (all slots)  |
 | `@moishy/algsets/zz-f2l`        | 83x4  | ZZ F2L (EO-preserving)     |
+| `@moishy/algsets/ocls`          | 502   | OCLS (ZZ-C)                |
+| `@moishy/algsets/cpls`          | 114   | CPLS (ZZ-D)                |
+| `@moishy/algsets/tsle`          | 98    | TSLE (ZZ-CT)               |
+| `@moishy/algsets/ttll`          | 72    | TTLL (ZZ-CT)               |
 | `@moishy/algsets/dfdb`          | 527   | DF/DB pair (APB block223)  |
 | `@moishy/algsets/zbls`          | 302   | ZBLS                       |
 | `@moishy/algsets/eo-pair`       | 148   | EO Pair                    |

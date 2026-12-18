@@ -9,7 +9,16 @@ import {
   type SolveResult,
   type SolverSettings,
 } from "@moishy/cubing-core";
-import { allEdgesOriented, CROSS, EO_LINE, F2L, llOriented } from "@moishy/steps";
+import {
+  allEdgesOriented,
+  cornersPermutedUpToAUF,
+  CROSS,
+  EO_LINE,
+  F2L,
+  llOriented,
+  openSlots,
+  tsleGoal,
+} from "@moishy/steps";
 import { zz, zzDefinition } from "../mod.ts";
 
 // CFOP's and ZB's twenty, so the methods are comparable.
@@ -58,6 +67,9 @@ Deno.test("the method definition is the shape ZZ describes", () => {
     ["eoLine", ["eoCross", "zzF2l"], "force"],
     ["ocllPll", ["zbll", "zbll"], "force"],
     ["collEpll", ["zbll", "zbll"], "force"],
+    ["zzC", ["zzF2l", "zbll"], "force"],
+    ["zzD", ["zzF2l", "zbll"], "force"],
+    ["zzCT", ["zzF2l", "zbll"], "force"],
   ]);
   assertEquals(zzDefinition.extras, []);
   assertEquals(LOOKAHEAD.depth, 1);
@@ -108,12 +120,45 @@ Deno.test("ocllPll and collEpll replace ZBLL on every solve, in two looks", asyn
   }
 });
 
+// Three pairs, then a last-slot alg that leaves a smaller last layer. The sets are FR-only and
+// ZZ cannot rotate, so the three pairs must leave exactly the front-right slot open.
+const LAST_SLOT = {
+  zzC: { steps: ["zzF2l3c", "ocls", "pll"], leaves: llOriented },
+  zzD: { steps: ["zzF2l3d", "cpls", "2gll"], leaves: cornersPermutedUpToAUF },
+  zzCT: { steps: ["zzF2l3ct", "tsle", "ttll"], leaves: tsleGoal },
+};
+for (const [id, { steps, leaves }] of Object.entries(LAST_SLOT)) {
+  for (const n of [0, 1]) {
+    Deno.test(`${id} replaces F2L and ZBLL, lookahead ${n}`, async () => {
+      for (const scramble of SCRAMBLES.slice(0, 10)) {
+        const res = await zz.solve(scramble, { ...on(id), ...depth(n) });
+        assertSolves(scramble, res, id);
+        assertEquals(res.segments.map((s) => s.unitId), ["eoCross", id, id, id]);
+        assertEquals(res.segments.slice(1).map((s) => s.stepId), steps);
+        const three = end(res, steps[0]);
+        assert(openSlots(three).every((s) => s === "fr"), `${id} left another slot: "${scramble}"`);
+        assert(allEdgesOriented(three), `${id} F2L-1 flipped an edge: "${scramble}"`);
+        const ls = end(res, steps[1]);
+        assert(leaves(ls) && allEdgesOriented(ls), `${steps[1]}: "${scramble}"`);
+        // No rotation before the last layer: a y would flip edges under every later R.
+        const beforeLL = res.segments.slice(0, 3).flatMap((s) => s.moves);
+        assert(beforeLL.every((m) => !"xyz".includes(m.family)), `rotated: "${scramble}"`);
+      }
+    });
+  }
+}
+
 Deno.test("two last layers at once are a settings error", async () => {
   await assertRejects(
     () =>
       zz.solve(SCRAMBLES[0], {
         replacements: { ocllPll: { enabled: true }, collEpll: { enabled: true } },
       }),
+    SettingsError,
+  );
+  await assertRejects(
+    () =>
+      zz.solve(SCRAMBLES[0], { replacements: { zzC: { enabled: true }, zzCT: { enabled: true } } }),
     SettingsError,
   );
 });

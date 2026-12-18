@@ -2002,6 +2002,7 @@ a narrower projection to recognize only a sub-region of the cube.
 | `@moishy/algsets/advanced-f2l`  | 28, 31, 35, 42     | `advancedF2lBl`, `advancedF2lBr`, `advancedF2lBySlot`, `advancedF2lFl`, `advancedF2lFr`      |
 | `@moishy/algsets/br-pair`       | 89                 | `brPair`                                                                                     |
 | `@moishy/algsets/coll-epll`     | 40                 | `collEpll`                                                                                   |
+| `@moishy/algsets/cpls`          | 114                | `cpls`                                                                                       |
 | `@moishy/algsets/dfdb`          | 527                | `dfdb`                                                                                       |
 | `@moishy/algsets/eo-pair`       | 156                | `eoPair`                                                                                     |
 | `@moishy/algsets/eodr`          | 55                 | `eodr`                                                                                       |
@@ -2012,9 +2013,12 @@ a narrower projection to recognize only a sub-region of the cube.
 | `@moishy/algsets/generated-f2l` | 120, 118, 119, 117 | `generatedF2lBl`, `generatedF2lBr`, `generatedF2lBySlot`, `generatedF2lFl`, `generatedF2lFr` |
 | `@moishy/algsets/lxs`           | 116                | `lxs`                                                                                        |
 | `@moishy/algsets/lxs-back-slot` | 116                | `lxsBackSlot`                                                                                |
+| `@moishy/algsets/ocls`          | 502                | `ocls`                                                                                       |
 | `@moishy/algsets/oll`           | 57                 | `oll`                                                                                        |
 | `@moishy/algsets/pll`           | 21                 | `pll`                                                                                        |
 | `@moishy/algsets/sv`            | 27                 | `sv`                                                                                         |
+| `@moishy/algsets/tsle`          | 98                 | `tsle`                                                                                       |
+| `@moishy/algsets/ttll`          | 72                 | `ttll`                                                                                       |
 | `@moishy/algsets/wv`            | 27                 | `wv`                                                                                         |
 | `@moishy/algsets/zbll`          | 472                | `zbll`                                                                                       |
 | `@moishy/algsets/zbls`          | 302                | `zbls`                                                                                       |
@@ -2164,6 +2168,17 @@ Every corner oriented (up to whole-cube rotation).
 <sub>@moishy/steps ·
 [packages/steps/src/last-layer.ts:42](../packages/steps/src/last-layer.ts#L42)</sub>
 
+#### `cornersPermutedUpToAUF`
+
+```ts
+function cornersPermutedUpToAUF(s: CubeState): boolean;
+```
+
+The last-layer corners in a cycle a U turn solves, ignoring their twist: a 2GLL is left.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:56](../packages/steps/src/zz-last-slot.ts#L56)</sub>
+
 #### `cornersSolved`
 
 ```ts
@@ -2191,6 +2206,42 @@ solved. It still rejects the genuine corner-permuting PLLs.
 
 <sub>@moishy/steps ·
 [packages/steps/src/last-layer.ts:68](../packages/steps/src/last-layer.ts#L68)</sub>
+
+#### `cplsGoal`
+
+```ts
+function cplsGoal(s: CubeState): boolean;
+```
+
+CPLS's goal: F2L, every edge oriented, the last-layer corners permuted.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:65](../packages/steps/src/zz-last-slot.ts#L65)</sub>
+
+#### `cplsSignature`
+
+```ts
+function cplsSignature(): (s: CubeState) => string;
+```
+
+CPLS: the pair, and the order of the last-layer corners.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:109](../packages/steps/src/zz-last-slot.ts#L109)</sub>
+
+#### `cplsStep`
+
+```ts
+function cplsStep(cpls: AlgSet, pll: AlgSet, opts?: StepOpts): Step;
+```
+
+CPLS as a step (ZZ-D): the last pair in and the corners permuted, after three pairs.
+
+With the pair already in there is nothing to insert, and the source has no case for it; any
+corner-permuting PLL does the job, keyed here on the same corner order.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:162](../packages/steps/src/zz-last-slot.ts#L162)</sub>
 
 #### `crossPairsSearch`
 
@@ -2479,7 +2530,7 @@ meaningful and about four times less work per recognition.
 function f2lThreePairStep(
   cases: Readonly<Record<F2lSlot, CaseLookup>>,
   greedyCases: CaseLookup,
-  opts?: InsertSequenceOptions & { id?: string; label?: string },
+  opts?: InsertSequenceOptions & { id?: string; label?: string; slots?: readonly F2lSlot[] },
 ): Step;
 ```
 
@@ -2490,8 +2541,23 @@ leave a slot `lastSlotReachable`.
 All 24 orders stay in, including those that leave the BL pair: an insert containing a `y` can leave
 it held somewhere reachable.
 
+`endCondition` replaces that requirement and `slots` narrows which pairs go in — ZZ, which cannot
+rotate, passes `frontRightOpen` and the other three slots.
+
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:252](../packages/steps/src/last-slot.ts#L252)</sub>
+[packages/steps/src/last-slot.ts:255](../packages/steps/src/last-slot.ts#L255)</sub>
+
+#### `frontRightOpen`
+
+```ts
+function frontRightOpen(s: CubeState): boolean;
+```
+
+Where ZZ's last-slot steps can take over: the cube upright and at most one slot open, that one
+physically at the front-right. The end condition for the three pairs before them.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:47](../packages/steps/src/zz-last-slot.ts#L47)</sub>
 
 #### `greedyInsertStrategy`
 
@@ -2643,6 +2709,39 @@ look, or the first half of OCLL + PLL. Seven cases, taken from OLL.
 
 <sub>@moishy/steps ·
 [packages/steps/src/last-layer.ts:205](../packages/steps/src/last-layer.ts#L205)</sub>
+
+#### `oclsGoal`
+
+```ts
+function oclsGoal(s: CubeState): boolean;
+```
+
+OCLS's goal: F2L, every edge and every corner oriented.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:63](../packages/steps/src/zz-last-slot.ts#L63)</sub>
+
+#### `oclsSignature`
+
+```ts
+function oclsSignature(): (s: CubeState) => string;
+```
+
+OCLS: the pair, and the twist of every corner it can disturb.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:105](../packages/steps/src/zz-last-slot.ts#L105)</sub>
+
+#### `oclsStep`
+
+```ts
+function oclsStep(ocls: AlgSet, oll: AlgSet, opts?: StepOpts): Step;
+```
+
+OCLS as a step (ZZ-C): the last pair in and the corners oriented, after three pairs.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:146](../packages/steps/src/zz-last-slot.ts#L146)</sub>
 
 #### `ollLookup`
 
@@ -2800,6 +2899,78 @@ How many of the four slots are solved.
 
 <sub>@moishy/steps · [packages/steps/src/f2l.ts:90](../packages/steps/src/f2l.ts#L90)</sub>
 
+#### `tsleGoal`
+
+```ts
+function tsleGoal(s: CubeState): boolean;
+```
+
+TSLE's goal: F2L but for the front-right corner, and every corner oriented — the free one too, so it
+is either home or in the U layer with its D colour up.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:72](../packages/steps/src/zz-last-slot.ts#L72)</sub>
+
+#### `tsleSignature`
+
+```ts
+function tsleSignature(): (s: CubeState) => string;
+```
+
+TSLE: where the edge is, and the twist of all five free corners. Which corner is where is TTLL's.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:113](../packages/steps/src/zz-last-slot.ts#L113)</sub>
+
+#### `tsleStep`
+
+```ts
+function tsleStep(tsle: AlgSet, oll: AlgSet, opts?: StepOpts): Step;
+```
+
+TSLE as a step (ZZ-CT): the last edge in and every corner oriented, after three pairs.
+
+Six of its cases are OCLL (edge in, slot corner untwisted), and the source defers to OCLL for them;
+so does this.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:179](../packages/steps/src/zz-last-slot.ts#L179)</sub>
+
+#### `ttllSignature`
+
+```ts
+function ttllSignature(): (s: CubeState) => string;
+```
+
+TTLL: which of the five corners and four edges is where.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:117](../packages/steps/src/zz-last-slot.ts#L117)</sub>
+
+#### `ttllStep`
+
+```ts
+function ttllStep(ttll: AlgSet, pll: AlgSet, opts?: StepOpts): Step;
+```
+
+TTLL as a step (ZZ-CT): the last layer and the slot's corner in one alg, after TSLE. With the corner
+already home it is a PLL.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:193](../packages/steps/src/zz-last-slot.ts#L193)</sub>
+
+#### `twoGllStep`
+
+```ts
+function twoGllStep(zbll: AlgSet, pll: AlgSet, opts?: StepOpts): Step;
+```
+
+2GLL as a step (ZZ-D): the ZBLL cases whose corners are already permuted, which is what CPLS leaves
+— 84 of the 472, plus the four EPLLs for the corners-solved states ZBLL omits.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:207](../packages/steps/src/zz-last-slot.ts#L207)</sub>
+
 #### `variantSlot`
 
 ```ts
@@ -2842,7 +3013,7 @@ passes `pll`, and the splice finishes the solve with a PLL step of its own:
 `region: ["zbls", "zbll"]`.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:353](../packages/steps/src/last-slot.ts#L353)</sub>
+[packages/steps/src/last-slot.ts:357](../packages/steps/src/last-slot.ts#L357)</sub>
 
 #### `wvSvSignature`
 
@@ -2864,7 +3035,7 @@ only when the FR pair itself was the last one in: with FL or BR last, 0 of the 2
 solved, even after the alignment `y`.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:321](../packages/steps/src/last-slot.ts#L321)</sub>
+[packages/steps/src/last-slot.ts:325](../packages/steps/src/last-slot.ts#L325)</sub>
 
 #### `xcrossSearch`
 
@@ -2966,7 +3137,7 @@ Two strategies, of which exactly one applies. `zbls` aligns the open slot and in
 ZBLS case, and the edges are oriented with one of EOLL's three algs.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:280](../packages/steps/src/last-slot.ts#L280)</sub>
+[packages/steps/src/last-slot.ts:284](../packages/steps/src/last-slot.ts#L284)</sub>
 
 #### `zzF2lStep`
 
@@ -3582,4 +3753,4 @@ The ZZ method (ZZ-A): EOCross, ZZ F2L, ZBLL.
 Lookahead defaults to depth 1, so the first step weighs the F2L it leaves and F2L the ZBLL it
 leaves.
 
-<sub>@moishy/zz · [packages/zz/src/zz.ts:107](../packages/zz/src/zz.ts#L107)</sub>
+<sub>@moishy/zz · [packages/zz/src/zz.ts:168](../packages/zz/src/zz.ts#L168)</sub>

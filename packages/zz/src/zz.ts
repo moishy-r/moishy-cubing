@@ -6,6 +6,10 @@
 // oriented, so one ZBLL finishes it. Configuration only; every step is assembled in
 // `@moishy/steps`.
 //
+// The variants are Replacements: EOLine for the first two steps, ZZ-OP and COLL+EPLL for the
+// last, and ZZ-C, ZZ-D and ZZ-CT for the last two, each a different way to split the last slot
+// and last layer.
+//
 // **No rotations anywhere.** Edge orientation is relative to the F/B axis, and a `y` would
 // swap that axis for R/L and undo the whole point of the first step. Colour neutrality
 // still picks the orientation up front; after that the cube is held as it is.
@@ -19,20 +23,31 @@ import {
   type Step,
 } from "@moishy/cubing-core";
 import { collEpll as collSet } from "@moishy/algsets/coll-epll";
+import { cpls as cplsSet } from "@moishy/algsets/cpls";
+import { ocls as oclsSet } from "@moishy/algsets/ocls";
 import { oll as ollSet } from "@moishy/algsets/oll";
 import { pll as pllSet } from "@moishy/algsets/pll";
+import { tsle as tsleSet } from "@moishy/algsets/tsle";
+import { ttll as ttllSet } from "@moishy/algsets/ttll";
 import { zbll as zbllSet } from "@moishy/algsets/zbll";
 import { zzF2lBySlot } from "@moishy/algsets/zz-f2l";
 import {
   collStep,
+  cplsStep,
   eoCrossStep,
   eoLineStep,
   epllStep,
   f2lLookup,
   f2lOrderedStep,
   f2lSlotLookups,
+  f2lThreePairStep,
+  frontRightOpen,
   ocllStep,
+  oclsStep,
   pllStep,
+  tsleStep,
+  ttllStep,
+  twoGllStep,
   zbllStep,
   zzF2lStep,
 } from "@moishy/steps";
@@ -50,10 +65,8 @@ const eoCross: Step = eoCrossStep(SEARCH);
 // every placement of a pair in every slot (its tests walk the whole state space), raced over
 // every pair order plus a greedy walk, exactly as CFOP's F2L is. No search behind it.
 const ZZ_F2L_SETS = [zzF2lBySlot];
-const zzF2l: Step = f2lOrderedStep(f2lSlotLookups(ZZ_F2L_SETS), f2lLookup(ZZ_F2L_SETS), {
-  id: "zzF2l",
-  label: "ZZ F2L",
-});
+const ZZ_F2L_SLOTS = f2lSlotLookups(ZZ_F2L_SETS), ZZ_F2L_ANY = f2lLookup(ZZ_F2L_SETS);
+const zzF2l: Step = f2lOrderedStep(ZZ_F2L_SLOTS, ZZ_F2L_ANY, { id: "zzF2l", label: "ZZ F2L" });
 
 const zbll: Step = zbllStep(zbllSet, pllSet);
 
@@ -63,8 +76,10 @@ const zbll: Step = zbllStep(zbllSet, pllSet);
 // building rather than pair inserts — a left and a right block searched over `R U L`, each
 // placing its own cross edge. That is the unit's own step, so it looks ahead from EOLine.
 //
-// All three are `force`: each says how the solver solves, which a cost race would answer
-// for them. The two last-layer ones share a region; enable one at a time.
+// All are `force`: each says how the solver solves, which a cost race would answer for them.
+// Regions overlap, and two enabled force units with overlapping regions are a settings error:
+// the two last-layer ones share `[zbll]`, the three last-slot ones `[zzF2l, zbll]`, and those
+// three overlap EOLine's `[eoCross, zzF2l]` too. Enable one per region.
 
 const eoLine: Replacement = {
   id: "eoLine",
@@ -91,6 +106,52 @@ const collEpll: Replacement = {
   steps: [collStep(collSet, pllSet), epllStep(pllSet)],
 };
 
+// --- Last-slot variants ---------------------------------------------------------
+//
+// Each replaces F2L and ZBLL with three pairs, one last-slot alg and a smaller last layer. The
+// last-slot sets are authored for the front-right slot and ZZ cannot rotate one there — a `y`
+// would turn every `R` into a `B` and flip edges — so the three pairs must leave exactly that
+// slot open. Pair the first two in the lookahead scope so the inserts see the last slot coming.
+
+/** F2L but the front-right pair: the other three slots, in every order. */
+const threePairs = (id: string): Step =>
+  f2lThreePairStep(ZZ_F2L_SLOTS, ZZ_F2L_ANY, {
+    id,
+    label: "ZZ F2L-1",
+    slots: ["bl", "br", "fl"],
+    endCondition: frontRightOpen,
+  });
+
+/** ZZ-C: the last pair in with the corners oriented (OCLS), then PLL. */
+const zzC: Replacement = {
+  id: "zzC",
+  label: "ZZ-C (OCLS + PLL)",
+  region: ["zzF2l", "zbll"],
+  mode: "force",
+  steps: [threePairs("zzF2l3c"), oclsStep(oclsSet, ollSet), pllStep(pllSet)],
+};
+
+/** ZZ-D: the last pair in with the corners permuted (CPLS), then 2GLL. */
+const zzD: Replacement = {
+  id: "zzD",
+  label: "ZZ-D (CPLS + 2GLL)",
+  region: ["zzF2l", "zbll"],
+  mode: "force",
+  steps: [threePairs("zzF2l3d"), cplsStep(cplsSet, pllSet), twoGllStep(zbllSet, pllSet)],
+};
+
+/**
+ * ZZ-CT: the last edge in with every corner oriented (TSLE), the slot's corner left free; then
+ * TTLL, the last layer and that corner in one alg.
+ */
+const zzCT: Replacement = {
+  id: "zzCT",
+  label: "ZZ-CT (TSLE + TTLL)",
+  region: ["zzF2l", "zbll"],
+  mode: "force",
+  steps: [threePairs("zzF2l3ct"), tsleStep(tsleSet, ollSet), ttllStep(ttllSet, pllSet)],
+};
+
 // --- Colour neutrality ----------------------------------------------------------
 
 /** Either bottom colour times the four front faces, the same default as the other methods. */
@@ -109,7 +170,7 @@ export const zzDefinition: MethodDefinition = {
   id: "zz",
   label: "ZZ",
   steps: [eoCross, zzF2l, zbll],
-  replacements: [eoLine, ocllPll, collEpll],
+  replacements: [eoLine, ocllPll, collEpll, zzC, zzD, zzCT],
   extras: [],
   recommendedSettings: {
     moveCostModel: SPEED,
@@ -122,6 +183,12 @@ export const zzDefinition: MethodDefinition = {
         ["zzF2l", "zbll"],
         ["ocll", "pll"],
         ["coll", "epll"],
+        ["zzF2l3c", "ocls"],
+        ["ocls", "pll"],
+        ["zzF2l3d", "cpls"],
+        ["cpls", "2gll"],
+        ["zzF2l3ct", "tsle"],
+        ["tsle", "ttll"],
       ],
     },
   },

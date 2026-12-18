@@ -90,6 +90,13 @@ cross, the line plus DL or DR, or just the line (DF and DB). Each is one search 
 square, then the other pair, racing which side and square go first. It follows any of the three
 first steps, since every goal names only what has to be in by then.
 
+ZZ's last-slot steps are `oclsStep` (ZZ-C), `cplsStep` (ZZ-D) and `tsleStep` (ZZ-CT). Two last-layer
+steps go with them: `ttllStep`, and `twoGllStep`, which is ZBLL filtered to the corners already
+permuted. The sets are front-right only and ZZ cannot rotate, so each follows
+`f2lThreePairStep(..., { slots: ["bl", "br", "fl"], endCondition: frontRightOpen })`. Where the slot
+is already full, each one falls through to the last-layer set its source defers to.
+`zz-last-slot_test.ts` runs every step over its whole state space.
+
 **Last-slot and mid-insert variants** — `zblsReplacement` (two steps: three pairs in a searched
 order, then an alg that inserts the fourth and orients the last-layer edges) and `wvSvExtra`
 (Winter/Summer Variation, spliced part-way through the last insert). For a method where ZBLS is a

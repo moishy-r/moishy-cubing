@@ -75,7 +75,7 @@ function at(moves: string): CubeState {
  * wrong alg then failed the goal and the route was dropped (62 of 302 ZBLS cases solved at FL
  * and at BR). Conjugation carries the orientation along by construction.
  */
-function frontFrame(s: CubeState): CubeState | null {
+export function frontFrame(s: CubeState): CubeState | null {
   const n = normalizeOrientation(s);
   if (openSlots(n).length !== 1) return null;
   for (const [y, yInv] of Y_CONJUGATES) {
@@ -249,23 +249,27 @@ export function lastSlotReachable(s: CubeState): boolean {
  *
  * All 24 orders stay in, including those that leave the BL pair: an insert containing a `y`
  * can leave it held somewhere reachable.
+ *
+ * `endCondition` replaces that requirement and `slots` narrows which pairs go in — ZZ, which
+ * cannot rotate, passes {@link frontRightOpen} and the other three slots.
  */
 export function f2lThreePairStep(
   cases: Readonly<Record<F2lSlot, CaseLookup>>,
   greedyCases: CaseLookup,
-  opts: InsertSequenceOptions & { id?: string; label?: string } = {},
+  opts: InsertSequenceOptions & { id?: string; label?: string; slots?: readonly F2lSlot[] } = {},
 ): Step {
+  const endCondition = opts.endCondition ?? lastSlotReachable;
   return {
     id: opts.id ?? "f2l",
     label: opts.label ?? "F2L-1 (three pairs)",
     strategies: [
       ...insertOrderStrategies(cases, {
         branchVariants: false,
-        endCondition: lastSlotReachable,
         ...opts,
+        endCondition,
         take: 3,
       }),
-      greedyInsertStrategy(greedyCases, "greedy", { pairs: 3, endCondition: lastSlotReachable }),
+      greedyInsertStrategy(greedyCases, "greedy", { pairs: 3, endCondition }),
     ],
   };
 }

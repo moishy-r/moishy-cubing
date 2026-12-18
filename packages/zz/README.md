@@ -1,7 +1,7 @@
 # @moishy/zz
 
-A solver for the **ZZ** method — EOCross, ZZ F2L, ZBLL — producing human-executable solutions ranked
-by turning ergonomics.
+A solver for the **ZZ** method — EOCross, ZZ F2L, ZBLL, with the ZZ-C, ZZ-D, ZZ-CT and ZZ-OP
+variants — producing human-executable solutions ranked by turning ergonomics.
 
 ```sh
 deno add jsr:@moishy/zz    # Deno
@@ -39,36 +39,58 @@ cost model is trangium's algSpeed, as in [`@moishy/cfop`](../cfop) and [`@moishy
 ## Options
 
 All off by default; enable them through `settings.replacements`. Every one is `force`: each says how
-you solve rather than offering a route to race. The two last-layer ones share a region; enable one
-at a time.
+you solve rather than offering a route to race. Regions overlap, and enabling two force options that
+overlap is a `SettingsError`: pick at most one last-layer option, or one last-slot option, and the
+last-slot options also exclude `eoLine`.
 
 | option     | replaces           | with                                       |
 | ---------- | ------------------ | ------------------------------------------ |
 | `eoLine`   | `[eoCross, zzF2l]` | EOLine (DF, DB and EO), then F2L as blocks |
 | `ocllPll`  | `[zbll]`           | OCLL + PLL (ZZ-OP)                         |
 | `collEpll` | `[zbll]`           | COLL + EPLL                                |
+| `zzC`      | `[zzF2l, zbll]`    | F2L-1, OCLS, PLL (ZZ-C)                    |
+| `zzD`      | `[zzF2l, zbll]`    | F2L-1, CPLS, 2GLL (ZZ-D)                   |
+| `zzCT`     | `[zzF2l, zbll]`    | F2L-1, TSLE, TTLL (ZZ-CT)                  |
 
 `eoLine` covers F2L too, because F2L after a line is block building rather than pair inserts: a left
 and a right block, each its cross edge, a 1x2x2 square and the other pair, searched over `R U L`
 with the side and square order raced. These are cost-optimal searches, so that F2L is shorter and
 less human than a person's.
 
+The last-slot options insert three pairs, then run one alg for the last slot, then a smaller last
+layer:
+
+- **ZZ-C**: OCLS inserts the pair and orients the corners. PLL follows.
+- **ZZ-D**: CPLS inserts the pair and permutes the corners. 2GLL follows, which is the 84 ZBLLs with
+  the corners already permuted.
+- **ZZ-CT**: TSLE inserts the edge, leaving the slot's corner anywhere, and orients every corner.
+  TTLL then solves the last layer and that corner together.
+
+All three sets are authored for the front-right slot, and ZZ cannot rotate another slot round to it:
+after a `y`, every `R` would be a `B` and flip edges. So the three pairs always leave front-right
+open. Each set covers every state its step can meet. `@moishy/steps`' `zz-last-slot_test.ts` runs
+each step over its whole state space. The states with nothing left to insert fall through to OCLL,
+to a corner-permuting PLL, or to PLL, as the sources do.
+
 ## Speed
 
 Measured on 40 random scrambles at lookahead 1, all solved. The first solve in a process also builds
 the pruning tables, about 0.3 s; the times below are after that.
 
-| route      | moves | cost  | s/solve (mean) | slowest | first step | F2L   | last layer |
-| ---------- | ----- | ----- | -------------- | ------- | ---------- | ----- | ---------- |
-| **ZZ-A**   | 40.90 | 53.10 | 0.034          | 0.042   | 7.55       | 22.65 | 12.50      |
-| `eoLine`   | 40.40 | 55.03 | 0.156          | 0.276   | 6.35       | 21.98 | 12.57      |
-| `ocllPll`  | 44.65 | 57.54 | 0.036          | 0.044   | 7.55       | 23.52 | 14.96      |
-| `collEpll` | 42.90 | 56.67 | 0.035          | 0.043   | 7.55       | 23.32 | 13.45      |
+| route      | moves | cost  | s/solve (mean) | slowest |
+| ---------- | ----- | ----- | -------------- | ------- |
+| **ZZ-A**   | 41.63 | 53.96 | 0.035          | 0.052   |
+| `eoLine`   | 41.83 | 56.94 | 0.183          | 0.338   |
+| `ocllPll`  | 44.38 | 57.88 | 0.036          | 0.054   |
+| `collEpll` | 43.45 | 57.28 | 0.036          | 0.052   |
+| `zzC`      | 47.02 | 60.42 | 0.036          | 0.047   |
+| `zzD`      | 44.08 | 57.10 | 0.039          | 0.049   |
+| `zzCT`     | 45.15 | 58.90 | 0.029          | 0.040   |
 
 ## Not yet
 
-- **ZZ-C, ZZ-D and ZZ-CT** (`[zzF2l, zbll]` replaced by F2L-1 + OCLS + PLL, F2L-1 + CPLS + 2GLL, and
-  F2L minus the last edge + TSLE + TTLL). They wait on the OCLS, CPLS, TSLE and TTLL algsets.
 - **Extras.** None yet; they will be shared with CFOP where they apply to both.
+- **EOLine with a last-slot option.** The regions overlap, so the two cannot be combined yet. That
+  needs a block-building F2L-1 that leaves the front-right slot open.
 
 This package follows semver.

@@ -46,7 +46,8 @@ Two things that look like bugs when sweeping the settings space and are not:
 - **Two enabled `force`- or `prefer`-mode Replacements with overlapping regions throw
   `SettingsError`** — by design. `ocllPll` and `collEpll` both cover `[zbll]`, so enabling both in
   force mode is a hard conflict, and CFOP's `xcross`, `xxcross` and `xxxcross` all cover `[cross]`.
-  Sweep them one at a time, or use `compete`.
+  ZZ's `zzC`, `zzD` and `zzCT` all cover `[zzF2l, zbll]`, which also overlaps `eoLine`. Sweep them
+  one at a time, or use `compete`.
 - **The `oll` extra fires on ~0 random scrambles.** Its boundary trigger wants F2L already solved,
   which in APB only happens for last-layer-only inputs. There is a test covering that case.
 
@@ -225,6 +226,11 @@ Two things to check whenever you touch a set:
   post-three-insert states: solvable at BR by `y` (17), at FL by `y'` (20), at FR with no rotation
   (17), plus 8 more where a mid-insert rotation had already drifted the open slot onto BR/FL/FR — 45
   of 88 within one `y`, against 22 if you require the open pair to be cubie-FR.
+
+  **Except in ZZ.** There a `y` turns every `R` of the alg into a `B` and flips four edges, so ZZ's
+  last-slot steps (OCLS, CPLS, TSLE) need the open slot physically at FR, and the three pairs before
+  them end on `frontRightOpen`. A test that builds an FL-open case by conjugating with `y` passes
+  and proves nothing: the conjugation re-labels edge orientation, which a real solve does not do.
 
   **Do not read a recognition failure as "no alg applies".** That mistake was made here, in this
   file, and was wrong by a factor of two: the cubie-keyed `lastSlotSignature("fr")` matches none of

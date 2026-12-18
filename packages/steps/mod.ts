@@ -83,6 +83,23 @@ export {
 } from "./src/last-slot.ts";
 
 export {
+  cornersPermutedUpToAUF,
+  cplsGoal,
+  cplsSignature,
+  cplsStep,
+  frontRightOpen,
+  oclsGoal,
+  oclsSignature,
+  oclsStep,
+  tsleGoal,
+  tsleSignature,
+  tsleStep,
+  ttllSignature,
+  ttllStep,
+  twoGllStep,
+} from "./src/zz-last-slot.ts";
+
+export {
   collLookup,
   collStep,
   cornersOriented,
