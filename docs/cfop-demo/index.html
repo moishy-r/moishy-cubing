@@ -279,6 +279,52 @@
       String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
     const DEF = cfopDefinition;
+    // A step a method does more than one way (a technique, e.g. ZZ's F2L by pairs or by blocks,
+    // or whether a last-slot set is mirrored) is listed once per way, under one id, tagged with the value of
+    // each technique it follows. The solver keeps the version for the active values: the
+    // method's default, the caller's choice for a choosable one, or what an enabled force
+    // replacement `sets`.
+    const ver = (step) =>
+      step.technique ? Object.entries(step.technique).map(([k, v]) => `${k}=${v}`).join(",") : "";
+    const tag = (step) => (step.technique ? { "data-tech": ver(step) } : {});
+    function activeTechniques() {
+      const active = {}, by = {};
+      for (const [k, t] of Object.entries(DEF.techniques ?? {})) active[k] = t.default;
+      for (const sel of document.querySelectorAll(".tech-choose")) {
+        if (sel.value !== DEF.techniques[sel.dataset.key].default) {
+          active[sel.dataset.key] = sel.value;
+          by[sel.dataset.key] = "chosen";
+        }
+      }
+      for (const r of DEF.replacements ?? []) {
+        const on = document.querySelector(`.rep-en[data-id="${r.id}"]`)?.checked;
+        if (!on || !r.sets) continue;
+        for (const [k, v] of Object.entries(r.sets)) {
+          active[k] = v;
+          by[k] = `set by ${r.label ?? r.id}`;
+        }
+      }
+      return { active, by };
+    }
+    const matches = (tech, active) =>
+      !tech || tech.split(",").every((kv) => {
+        const [k, v] = kv.split("=");
+        return active[k] === v;
+      });
+    const inUse = (step) => matches(ver(step), activeTechniques().active);
+    // Show only the versions in use, and say which technique is in effect and why.
+    function refreshTechniques() {
+      const { active, by } = activeTechniques();
+      document.querySelectorAll("[data-tech]").forEach((n) => {
+        n.style.display = matches(n.dataset.tech, active) ? "" : "none";
+      });
+      const note = document.getElementById("techNote");
+      if (note) {
+        note.textContent = Object.entries(active).map(([k, v]) =>
+          `${DEF.techniques[k].label ?? k}: ${v} (${by[k] ?? "default"})`
+        ).join(" · ");
+      }
+    }
     const REC = DEF.recommendedSettings ?? {};
     const REC_CN = REC.colorNeutrality; // the 8-orientation dual-CN set (Move[][])
     const REC_LA = REC.lookahead ?? { depth: 0 }; // recommended lookahead
@@ -406,18 +452,35 @@
       ),
     );
 
+    // Choosable techniques, e.g. a last-slot set's mirroring: off (front-right only, turning
+    // another slot there with a `y` where the method can), left (front-left mirrored too), or all.
+    for (const [k, t] of Object.entries(DEF.techniques ?? {})) {
+      if (!t.choosable) continue;
+      const sel = el(
+        "select",
+        { class: "tech-choose", "data-key": k },
+        ...t.values.map((v) => el("option", { value: v }, v)),
+      );
+      sel.value = t.default;
+      sel.addEventListener("change", () => refreshTechniques());
+      global.append(el("div", { class: "field inline" }, el("label", {}, t.label ?? k), sel));
+    }
+
     form.append(global);
 
     // Per-step options --------------------------------------------------------
     const stepsBox = el("details", { open: true });
     stepsBox.append(el("summary", {}, "Per-step strategy & phase-chaining"));
+    if (DEF.techniques) stepsBox.append(el("p", { class: "hint", id: "techNote" }));
     for (const step of DEF.steps) {
-      const unit = el("div", { class: "unit" });
+      const unit = el("div", { class: "unit", ...tag(step) });
       unit.append(
         el(
           "div",
           { class: "unit-title" },
-          `${step.label ?? step.id} `,
+          `${step.label ?? step.id}${
+            step.technique ? ` — ${Object.values(step.technique).join(", ")}` : ""
+          } `,
           el("span", { class: "unit-meta" }, `(step id: ${step.id})`),
         ),
       );
@@ -425,14 +488,12 @@
       // forceStrategy
       const force = el(
         "select",
-        { class: "st-force", "data-step": step.id },
+        { class: "st-force", "data-step": step.id, "data-v": ver(step) },
         el("option", { value: "" }, "Auto (race enabled strategies)"),
       );
       for (const s of step.strategies) {
         force.append(el("option", { value: s.id }, `Force: ${s.label ?? s.id}`));
       }
-      // Default: block223 forces fbDfdb (proven fast); others auto.
-      if (step.id === "block223") force.value = "fbDfdb";
 
       // enabledStrategies (only matters in Auto)
       const stratWrap = el("div", { class: "inline" });
@@ -443,6 +504,7 @@
           checked: on,
           class: "st-enabled",
           "data-step": step.id,
+          "data-v": ver(step),
           "data-strat": s.id,
         });
         stratWrap.append(
@@ -461,6 +523,7 @@
         checked: true,
         class: "st-pc",
         "data-step": step.id,
+        "data-v": ver(step),
       });
       const pcSlack = el("input", {
         type: "number",
@@ -469,6 +532,7 @@
         value: "2",
         class: "st-slack",
         "data-step": step.id,
+        "data-v": ver(step),
         style: "width:4.5rem",
       });
 
@@ -502,7 +566,12 @@
         const enabled = el("input", { type: "checkbox", class: `${cls}-en`, "data-id": u.id });
         // A checkpoint extra splices into the step's chosen alg and always races that
         // against finishing normally, so "compete" is its only mode (others are rejected).
-        const modes = u.trigger?.kind === "checkpoint" ? ["compete"] : ["compete", "force", "prefer"];
+        // One that sets a technique is fixed before the solve starts, so it can only be forced.
+        const modes = u.trigger?.kind === "checkpoint"
+          ? ["compete"]
+          : u.sets
+          ? ["force"]
+          : ["compete", "force", "prefer"];
         const mode = el(
           "select",
           { class: `${cls}-mode`, "data-id": u.id },
@@ -511,14 +580,29 @@
         mode.value = u.mode ?? "compete";
         const region = Array.isArray(u.region) ? `${u.region[0]} … ${u.region[1]}` : "";
         const trig = u.trigger?.kind ? `, trigger: ${u.trigger.kind}` : "";
-        const steps = u.steps.map((s) => s.label ?? s.id).join(" → ");
+        const steps = [...new Map(u.steps.map((s) => [s.id, s.label ?? s.id])).values()].join(" → ");
+        const sets = u.sets
+          ? ` · sets ${Object.entries(u.sets).map(([k, v]) => `${k}: ${v}`).join(", ")}`
+          : "";
         // A unit's own steps are steps like any other: one with a choice of strategies gets
         // the same Auto/Force select as a core step (UnitOptions.stepOptions).
         const picks = u.steps.filter((s) => s.strategies.length > 1).map((s) => {
           const pick = el(
             "select",
-            { class: `${cls}-force`, "data-id": u.id, "data-step": s.id },
-            el("option", { value: "" }, `${s.label ?? s.id}: Auto`),
+            {
+              class: `${cls}-force`,
+              "data-id": u.id,
+              "data-step": s.id,
+              "data-v": ver(s),
+              ...tag(s),
+            },
+            el(
+              "option",
+              { value: "" },
+              `${s.label ?? s.id}${
+                s.technique ? ` (${Object.values(s.technique).join(", ")})` : ""
+              }: Auto`,
+            ),
           );
           for (const x of s.strategies) {
             pick.append(el("option", { value: x.id }, `Force: ${x.label ?? x.id}`));
@@ -530,7 +614,11 @@
             "div",
             { class: "unit inline" },
             el("label", { class: "chk inline" }, enabled, el("strong", {}, u.label ?? u.id)),
-            el("span", { class: "unit-meta" }, `[${u.id}] steps ${steps} · region ${region}${trig}`),
+            el(
+              "span",
+              { class: "unit-meta" },
+              `[${u.id}] steps ${steps} · region ${region}${trig}${sets}`,
+            ),
             el("label", {}, "mode"),
             mode,
             ...picks,
@@ -543,6 +631,9 @@
       form.append(buildUnitToggles(DEF.replacements, "rep", "Replacements"));
     }
     if (DEF.extras?.length) form.append(buildUnitToggles(DEF.extras, "ext", "Extras"));
+    document.querySelectorAll(".rep-en,.ext-en").forEach((c) =>
+      c.addEventListener("change", refreshTechniques)
+    );
 
     // Per-call solve options --------------------------------------------------
     const callBox = el("details", {});
@@ -598,7 +689,7 @@
       // Steps: auto everywhere, default-enabled strategies, phase-chaining on.
       document.querySelectorAll(".st-force").forEach((s) => (s.value = ""));
       document.querySelectorAll(".st-enabled").forEach((c) => {
-        const step = DEF.steps.find((x) => x.id === c.dataset.step);
+        const step = DEF.steps.find((x) => x.id === c.dataset.step && ver(x) === c.dataset.v);
         const strat = step.strategies.find((x) => x.id === c.dataset.strat);
         c.checked = strat.enabledByDefault ?? true;
       });
@@ -606,15 +697,16 @@
       document.querySelectorAll(".st-slack").forEach((i) => (i.value = "2"));
       document.querySelectorAll(".rep-en,.ext-en").forEach((c) => (c.checked = false));
       document.querySelectorAll(".rep-force,.ext-force").forEach((s) => (s.value = ""));
+      document.querySelectorAll(".tech-choose").forEach((s) => {
+        s.value = DEF.techniques[s.dataset.key].default;
+      });
+      refreshTechniques();
       oMaxDepth.value = "";
       oTime.value = "";
     }
     function applyFastDefaults() {
       applyRecommended();
       cnSel.value = "fixed"; // fixed frame — keeps the demo snappy
-      // APB's 2x2x3 only; this page is shared in shape with the APB demo.
-      const block = document.querySelector('.st-force[data-step="block223"]');
-      if (block) block.value = "fbDfdb";
     }
 
     // --- Collect settings from the form --------------------------------------
@@ -650,19 +742,27 @@
 
       // stepOptions
       const stepOptions = {};
-      for (const step of DEF.steps) {
+      for (const step of DEF.steps.filter(inUse)) {
         const o = {};
-        const force = document.querySelector(`.st-force[data-step="${step.id}"]`).value;
+        const at = `[data-step="${step.id}"][data-v="${ver(step)}"]`;
+        const force = document.querySelector(`.st-force${at}`).value;
         if (force) o.forceStrategy = force;
-        const enabled = [...document.querySelectorAll(`.st-enabled[data-step="${step.id}"]`)]
+        const enabled = [...document.querySelectorAll(`.st-enabled${at}`)]
           .filter((c) => c.checked).map((c) => c.dataset.strat);
         if (enabled.length && enabled.length !== step.strategies.length) o.enabledStrategies = enabled;
-        const pcEnabled = document.querySelector(`.st-pc[data-step="${step.id}"]`).checked;
-        const slack = Number(document.querySelector(`.st-slack[data-step="${step.id}"]`).value);
+        const pcEnabled = document.querySelector(`.st-pc${at}`).checked;
+        const slack = Number(document.querySelector(`.st-slack${at}`).value);
         o.phaseChaining = { enabled: pcEnabled, slack };
         stepOptions[step.id] = o;
       }
       settings.stepOptions = stepOptions;
+
+      // choosable techniques
+      const techniques = {};
+      for (const sel of document.querySelectorAll(".tech-choose")) {
+        techniques[sel.dataset.key] = sel.value;
+      }
+      if (Object.keys(techniques).length) settings.techniques = techniques;
 
       // replacements / extras
       const collectUnits = (list, cls) => {
@@ -673,6 +773,7 @@
           out[u.id] = { enabled: en, mode };
           const stepOptions = {};
           for (const s of document.querySelectorAll(`.${cls}-force[data-id="${u.id}"]`)) {
+            if (!matches(s.dataset.tech, activeTechniques().active)) continue;
             if (s.value) stepOptions[s.dataset.step] = { forceStrategy: s.value };
           }
           if (Object.keys(stepOptions).length) out[u.id].stepOptions = stepOptions;
@@ -693,9 +794,8 @@
     // --- Solve (in a worker) -------------------------------------------------
     //
     // The search is a long synchronous computation. Run on the main thread it
-    // froze the tab for its whole duration — a couple of seconds normally, since
-    // F2L races 24 pair orders, and much longer with ZBLS forced (which races 24
-    // three-pair orders of its own). In a worker the page stays responsive,
+    // froze the tab for its whole duration — under a second normally, many seconds
+    // with XXcross. In a worker the page stays responsive,
     // an elapsed counter can tick, and cancelling is just terminating the worker.
     //
     // One worker is reused across solves so its pruning tables (built on first

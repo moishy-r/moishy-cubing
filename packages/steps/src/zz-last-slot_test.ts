@@ -8,6 +8,7 @@ import { tsle } from "@moishy/algsets/tsle";
 import { ttll } from "@moishy/algsets/ttll";
 import { zbll } from "@moishy/algsets/zbll";
 import { F2L_SLOT, F2L_SLOTS } from "./f2l.ts";
+import { openWithin } from "./mirror.ts";
 import {
   adfFor,
   cornersPermutedUpToAUF,
@@ -15,7 +16,6 @@ import {
   cplsStep,
   oclsGoal,
   oclsStep,
-  oneSlotOpen,
   tsleAnySlotGoal,
   tsleGoal,
   tsleStep,
@@ -165,6 +165,39 @@ Deno.test("adfFor: the D turn that brings each slot's corner to the front-right"
   assertEquals(F2L_SLOTS.map(adfFor), ["", "D", "D2", "D'"]);
 });
 
+/** {@link lastSlotStates} with the open slot at `slot`. */
+function lastSlotStatesAt(slot: string, orders: boolean): CubeState[] {
+  const out: CubeState[] = [];
+  for (let c = 0; c < 5; c++) {
+    for (let e = 0; e < 5; e++) {
+      for (const ll of orders ? perms([0, 1, 2, 3]) : [[0, 1, 2, 3]]) {
+        for (const tw of orders ? TWISTS.filter((t) => t.every((x, i) => i === c || !x)) : TWISTS) {
+          out.push(stateAt(slot, placed(ll, 4, c), tw, placed([0, 1, 2, 3], 8, e)));
+        }
+      }
+    }
+  }
+  return out;
+}
+
+for (const slot of F2L_SLOTS) {
+  Deno.test(`OCLS mirrored to all: every state with the ${slot} slot free ends oriented`, () => {
+    coverage(oclsStep(ocls, oll, { mirror: "all" }), lastSlotStatesAt(slot, false), oclsGoal);
+  });
+  Deno.test(`CPLS mirrored to all: every state with the ${slot} slot free ends permuted`, () => {
+    coverage(cplsStep(cpls, pll, { mirror: "all" }), lastSlotStatesAt(slot, true), cplsGoal);
+  });
+}
+
+Deno.test("mirroring left takes the front slots and no back one", () => {
+  const step = tsleStep(tsle, oll, { mirror: "left" });
+  const front = lastSlotStatesAt("fl", false), back = lastSlotStatesAt("bl", false);
+  coverage(step, front, tsleAnySlotGoal);
+  // A back slot is out of reach: only the states with nothing to insert (OCLL) solve.
+  const solved = back.filter((s) => solves(step, s, tsleAnySlotGoal));
+  assert(solved.length > 0 && solved.length < back.length / 10, `${solved.length} solved`);
+});
+
 for (const slot of F2L_SLOTS) {
   Deno.test(`TSLE any slot: every state with the ${slot} slot free ends with every corner oriented`, () => {
     const states: CubeState[] = [];
@@ -175,8 +208,8 @@ for (const slot of F2L_SLOTS) {
         }
       }
     }
-    assert(states.every(oneSlotOpen));
-    coverage(tsleStep(tsle, oll, { anySlot: true }), states, tsleAnySlotGoal);
+    assert(states.every(openWithin(F2L_SLOTS)));
+    coverage(tsleStep(tsle, oll, { mirror: "all" }), states, tsleAnySlotGoal);
   });
 
   Deno.test(`TTLL any slot: every post-TSLE state with the ${slot} corner free is solved`, () => {
@@ -189,6 +222,6 @@ for (const slot of F2L_SLOTS) {
       }
     }
     assertEquals(states.length, 1440);
-    coverage(ttllStep(ttll, pll, { anySlot: true }), states, isSolved);
+    coverage(ttllStep(ttll, pll, { mirror: "all" }), states, isSolved);
   });
 }

@@ -36,9 +36,11 @@ import {
   epllStep,
   f2lLookup,
   f2lSlotLookups,
-  f2lThreePairStep,
+  MIRRORS,
+  mirrorSteps,
   ocllStep,
   pllStep,
+  threePairsFor,
   wvSvExtra,
   zbllStep,
   zblsStep,
@@ -60,13 +62,27 @@ const cross: Step = {
   }],
 };
 
-// Three pairs, raced over every choice and order of them. The step guarantees the slot it
-// leaves open is at most one `y` from the front-right, where ZBLS is authored, so ZBLS always
-// has an alg — including with lookahead off, when nothing here can see ZBLS coming.
+// Three pairs, raced over every choice and order of them, then ZBLS. ZBLS is authored for the
+// front-right slot, and its mirroring (the choosable `zblsMirror` technique) says how another slot is
+// taken: `off` turns it there with a `y` (so the back-left is out), `left` mirrors it onto the
+// front-left, `all` onto any slot, with no rotation. The three pairs guarantee to leave a slot
+// that mirror takes, so ZBLS always has an alg — including with lookahead off, when nothing here
+// can see ZBLS coming.
 const F2L_SETS = [f2lBySlot, advancedF2lBySlot, generatedF2lBySlot];
-const f2l = f2lThreePairStep(f2lSlotLookups(F2L_SETS), f2lLookup(F2L_SETS));
+const F2L_CASES = f2lSlotLookups(F2L_SETS), F2L_ANY = f2lLookup(F2L_SETS);
+const f2l: Step[] = mirrorSteps(
+  "zblsMirror",
+  "f2l",
+  "F2L-1 (three pairs)",
+  (r) => threePairsFor(r, F2L_CASES, F2L_ANY),
+);
 
-const zbls = zblsStep(zblsSet, eollSet);
+const zbls: Step[] = mirrorSteps(
+  "zblsMirror",
+  "zbls",
+  "ZBLS",
+  (mirror) => zblsStep(zblsSet, eollSet, { mirror }),
+);
 
 const zbll: Step = zbllStep(zbllSet, pllSet);
 
@@ -124,6 +140,7 @@ const xxcross = crossPairs(2, "xxcross", "XXcross");
 const winterSummerVariation: Extra = wvSvExtra(wvSet, svSet, {
   region: ["zbls", "zbll"],
   pll: pllSet,
+  technique: "wvSvMirror",
 });
 
 // --- Colour neutrality ----------------------------------------------------------
@@ -144,7 +161,11 @@ const DUAL_CN_BOTTOM: Move[][] = ["", "y", "y2", "y'", "z2", "z2 y", "z2 y2", "z
 export const zbDefinition: MethodDefinition = {
   id: "zb",
   label: "ZB",
-  steps: [cross, f2l, zbls, zbll],
+  techniques: {
+    zblsMirror: { label: "ZBLS mirroring", values: [...MIRRORS], default: "off", choosable: true },
+    wvSvMirror: { label: "WV/SV mirroring", values: [...MIRRORS], default: "off", choosable: true },
+  },
+  steps: [cross, ...f2l, ...zbls, zbll],
   replacements: [xcross, xxcross, ocllPll, collEpll],
   extras: [winterSummerVariation],
   recommendedSettings: {

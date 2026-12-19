@@ -134,6 +134,7 @@ interface SolverSettings {
   replacements?: Record<replacementId, UnitOptions>;
   extras?: Record<extraId, UnitOptions>;
   lookahead?: { depth: number; scope?: [fromId, toId][] };
+  techniques?: Record<techniqueKey, string>; // a value for each choosable technique
 }
 ```
 
@@ -298,7 +299,7 @@ interface Step {
   id: string;
   label?: string;
   strategies: Strategy[]; // raced on cost; the cheapest (with lookahead) wins
-  technique?: { key: string; value: string }; // one version of a step done more than one way
+  technique?: Record<string, string>; // one version of a step done more than one way
 }
 
 interface Strategy {
@@ -370,10 +371,17 @@ interface Extra {
 **Techniques** are for a step a method does more than one way, such as ZZ's F2L by pair inserts or
 by blocks. Declare `techniques: { f2l: { values: ["pairs", "blocks"], default: "pairs" } }`, list
 the step once per value with `techniqueSteps("f2l", "zzF2l", "ZZ F2L", { pairs, blocks })`, in the
-core or in any unit, and let a `force` Replacement `sets: { f2l: "blocks" }`. Before solving, each
-such step is resolved to its version for the active value, so the choice depends on the settings
-alone. `method.techniques(settings)` reports it. A setter in another mode, two setters that
-disagree, and a step lacking a version are `SettingsError`s.
+core or in any unit, and let a `force` Replacement `sets: { f2l: "blocks" }`. Mark one
+`choosable: true` and the caller sets it in `SolverSettings.techniques` instead. A step two
+techniques shape is listed per combination: pass `techniqueSteps` a list of versions already split
+by the other key. Before solving, each such step is resolved to its version for the active values,
+so the choice depends on the settings alone. `method.techniques(settings)` reports it. A setter in
+another mode, two setters that disagree, a choice a setter contradicts, choosing a non-choosable
+technique, and a step lacking a version are `SettingsError`s.
+
+The choosable techniques shipped are last-slot **mirroring**: ZZ's `oclsMirror`, `cplsMirror`,
+`tsleMirror`, and ZB's and CFOP's `zblsMirror`, `wvSvMirror`, each `off`, `left` or `all` (see
+`mirror.ts` in `@moishy/steps`).
 
 Nothing a method author defines is on by default except core steps and their default-enabled
 strategies. By convention (DESIGN.md, not enforced), `recommendedSettings` may switch on a `compete`
@@ -510,11 +518,16 @@ and right blocks over `ZZ_F2L_MOVES` (`R U L`); `leave` stops it one pair short,
 given slots open, for a block-built F2L-1. `EO_LINE`, `allEdgesOriented`. The orientation table they
 search with is `cubing-core`'s `eoHeuristic`. The last-slot variants are `oclsStep`, `cplsStep` and
 `tsleStep`, each with a goal and a signature. Then come `ttllStep` and `twoGllStep` (ZBLL filtered
-by `cornersPermutedUpToAUF`). They follow `f2lThreePairStep` with `frontRightOpen` as its
-`endCondition` and slots `bl`, `br`, `fl`. `tsleStep` and `ttllStep` with `anySlot` take any open
-slot instead, after `oneSlotOpen`: `mirroredToSlot(set, slot)` reflects a front-right set onto
-another slot, and `adjustedToSlot(set, slot)` conjugates one by the D-layer turn that brings that
-slot's corner to the front-right. `cubing-core`'s `mirrorAlg(moves, signs)` does the reflecting.
+by `cornersPermutedUpToAUF`). Each takes a `mirror` (`Mirror`: `off`, `left`, `all`; so does
+`zblsStep`), which fixes the slots it may find open, `MIRROR_SLOTS[mirror]`. At `off` they follow
+`f2lThreePairStep` with `frontRightOpen` as its `endCondition` and slots `bl`, `br`, `fl`; mirrored,
+the three pairs end on `openWithin(MIRROR_SLOTS[mirror])` (`threePairsFor(mirror, ...)` builds
+either for ZBLS). Off the front-right the set is mirrored: `mirroredToSlot(set, slot)` reflects a
+front-right set onto another slot, `mirroredLookup` recognizes it on the slot open as the cube is
+held (`heldOpenSlot`), and `adjustedToSlot(set, slot)` conjugates TTLL by the D-layer turn that
+brings that slot's corner to the front-right. `cubing-core`'s `mirrorAlg(moves, signs)` does the
+reflecting. `mirrorSteps(key, id, label, make)` lists a step once per `Mirror` value, for a
+technique.
 
 **F2L** — `f2lOrderedStep(slotCases, greedyCases)` is the whole step. The pieces:
 `f2lSlotLookups(sets)`, `f2lLookup(sets)`, `insertOrderStrategies`, `greedyInsertStrategy`,

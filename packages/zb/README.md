@@ -22,11 +22,22 @@ Four core steps:
 
 - **`cross`** — the four D-layer edges, by search.
 - **`f2l`** (F2L-1) — three pairs. Every choice of three and every order is raced on real cost, plus
-  a greedy any-order walk. The slot it leaves open is always at most one `y` from the front-right,
-  where ZBLS is authored; never a `y2`.
+  a greedy any-order walk. It always leaves a slot ZBLS can take (see mirroring below).
 - **`zbls`** — the last pair, with an alg that also orients the last-layer edges. If the fourth pair
   went in by itself, the edges are oriented with EOLL instead.
 - **`zbll`** — the whole last layer in one alg.
+
+ZBLS is authored for the front-right slot. Its **mirroring**, the choosable technique `zblsMirror`,
+says how another slot is taken: `off` (the default) turns it to the front-right with a `y`, so
+back-left is never left open; `left` mirrors the alg onto the front-left instead, and `all` onto any
+slot, with no rotation. `wvSvMirror` is the same choice for Winter/Summer Variation.
+
+```ts
+await zb.solve(scramble, { techniques: { zblsMirror: "all" } });
+```
+
+Over 40 scrambles (moves at lookahead 1 / cost / moves at lookahead 0): `off` 44.27 / 60.49 / 46.95,
+`left` 44.58 / 59.71 / 46.50, `all` 44.50 / 59.75 / 46.67.
 
 The package is configuration only. Every step is assembled in [`@moishy/steps`](../steps), and the
 cost model (trangium's algSpeed), colour neutrality and treatment of rotations are the same as in

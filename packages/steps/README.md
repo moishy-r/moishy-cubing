@@ -93,14 +93,17 @@ leaving one of the given slots open for a last-slot set.
 
 ZZ's last-slot steps are `oclsStep` (ZZ-C), `cplsStep` (ZZ-D) and `tsleStep` (ZZ-CT). Two last-layer
 steps go with them: `ttllStep`, and `twoGllStep`, which is ZBLL filtered to the corners already
-permuted. The sets are front-right only and ZZ cannot rotate, so each follows
-`f2lThreePairStep(..., { slots: ["bl", "br", "fl"], endCondition: frontRightOpen })`. Except that
-`tsleStep` and `ttllStep` take `anySlot`: TSLE mirrored onto whichever slot is open
-(`mirroredToSlot`; a mirror keeps edge orientation, a `y` does not), then TTLL conjugated by the
-D-layer turn that brings that slot's corner to the front-right (`adjustedToSlot`). Those follow
-three pairs ending on `oneSlotOpen`. Where the slot is already full, each one falls through to the
-last-layer set its source defers to. `zz-last-slot_test.ts` runs every step over its whole state
-space.
+permuted. The sets are authored for the front-right and ZZ cannot rotate, so each takes a `mirror`
+(`Mirror`). At `off` it follows
+`f2lThreePairStep(..., { slots: ["bl", "br", "fl"], endCondition: frontRightOpen })`. At `left`
+(front-right or front-left) and `all` (any slot) the three pairs end on
+`openWithin(MIRROR_SLOTS[mirror])` and the alg is mirrored onto the open slot (`mirroredToSlot`; a
+mirror keeps edge orientation, a `y` does not), recognized on the slot as the cube is held
+(`mirroredLookup`, `heldOpenSlot`). TTLL off the front-right is conjugated by the D-layer turn that
+brings that slot's corner there (`adjustedToSlot`). `zblsStep` and `wvSvExtra` take the same
+`mirror`, where `off` aligns with a `y` instead, and `mirrorSteps` lists a step once per value for a
+technique. Where the slot is already full, each one falls through to the last-layer set its source
+defers to. `zz-last-slot_test.ts` runs every step over its whole state space.
 
 **Last-slot and mid-insert variants** — `zblsReplacement` (two steps: three pairs in a searched
 order, then an alg that inserts the fourth and orients the last-layer edges) and `wvSvExtra`

@@ -8,11 +8,11 @@
 // All three sets are authored for the front-right slot, and in ZZ that slot has to be the one
 // left open: **no `y` to bring another round.** Edge orientation is relative to the F/B axis,
 // and after a `y` every `R` of the alg is a `B` and flips four edges. (CFOP's and ZB's last-slot
-// steps can align with a `y`; these cannot.) So OCLS and CPLS follow {@link f2lThreePairStep}
-// with {@link frontRightOpen} as its end condition. TSLE and TTLL can take any slot with
-// `anySlot`, by mirroring rather than rotating; see "Any slot" below. Recognition reads the case in the front-right
-// frame ({@link frontFrame}) like the other last-slot sets; with the slot already there that is
-// the state as it stands.
+// steps can align with a `y`; these cannot.) So with `mirror: "off"`, the default, each follows
+// {@link f2lThreePairStep} with {@link frontRightOpen} as its end condition. With `"left"` or
+// `"all"` it mirrors instead ({@link mirroredToSlot}): the front-left slot too, or every slot.
+// Recognition reads the case in the front-right frame ({@link frontFrame}) like the other
+// last-slot sets; with the slot already there that is the state as it stands.
 //
 // Each set covers every state its step can meet, proved by brute force over the whole state space
 // in `zz-last-slot_test.ts`, except for the states with nothing left in the slot to insert. Those
@@ -23,14 +23,12 @@ import { type AlgSet, aufInvariantLookup, defineAlgSet } from "@moishy/algsets";
 import {
   type AlgorithmicPhase,
   applyMoves,
-  type AxisSigns,
   type CaseLookup,
   type CubeState,
   fallThrough,
   formatAlg,
   invert,
   isSolved,
-  mirrorAlg,
   normalizeOrientation,
   parseAlg,
   regionSolvedAndEO,
@@ -39,18 +37,23 @@ import {
 } from "@moishy/cubing-core";
 import { cornersSolvedUpToAUF, ocllLookup, pllLookup } from "./last-layer.ts";
 import { frontFrame } from "./last-slot.ts";
-import { F2L, F2L_SLOT, F2L_SLOTS, type F2lSlot, openSlots, slotAt } from "./f2l.ts";
+import { F2L, F2L_SLOT, F2L_SLOTS, type F2lSlot } from "./f2l.ts";
+import {
+  bySlot,
+  type Mirror,
+  MIRROR_SLOTS,
+  mirroredToSlot,
+  onlyOpen,
+  openWithin,
+} from "./mirror.ts";
 
 const FR_CORNER = 4, FR_EDGE = 8;
 /** The five corner positions a last-slot alg moves: the U layer and the slot's own. */
 const FIVE = [0, 1, 2, 3, 4];
 
 type StepOpts = { id?: string; label?: string };
-/**
- * `anySlot`: take the last slot wherever it is, not only at the front-right (ZZ-CT; see
- * {@link tsleStep}). Default false.
- */
-type AnySlotOpts = StepOpts & { anySlot?: boolean };
+/** `mirror`: which slots the step takes the last slot in (see {@link Mirror}). Default off. */
+type MirrorOpts = StepOpts & { mirror?: Mirror };
 
 // --- Goals ---------------------------------------------------------------------
 
@@ -58,11 +61,7 @@ type AnySlotOpts = StepOpts & { anySlot?: boolean };
  * Where ZZ's last-slot steps can take over: the cube upright and at most one slot open, that
  * one physically at the front-right. The end condition for the three pairs before them.
  */
-export function frontRightOpen(s: CubeState): boolean {
-  if (s.cn[0] !== 0) return false;
-  const open = openSlots(s);
-  return open.length === 0 || (open.length === 1 && slotAt(s, open[0]) === "fr");
-}
+export const frontRightOpen: (s: CubeState) => boolean = openWithin(["fr"]);
 
 const allCornersOriented = (s: CubeState) => normalizeOrientation(s).co.every((o) => o === 0);
 
@@ -73,14 +72,6 @@ export function cornersPermutedUpToAUF(s: CubeState): boolean {
 }
 
 const f2lAndEO = regionSolvedAndEO(F2L);
-/**
- * Where ZZ-CT's any-slot TSLE can take over: the cube upright and at most one slot open,
- * wherever it is. The end condition for the three pairs before it.
- */
-export function oneSlotOpen(s: CubeState): boolean {
-  return s.cn[0] === 0 && openSlots(s).length <= 1;
-}
-
 /** OCLS's goal: F2L, every edge and every corner oriented. */
 export const oclsGoal = (s: CubeState): boolean => f2lAndEO(s) && allCornersOriented(s);
 /** CPLS's goal: F2L, every edge oriented, the last-layer corners permuted. */
@@ -100,8 +91,8 @@ function hole(n: CubeState): number | null {
   return out.length === 1 ? out[0] : null;
 }
 /**
- * Any-slot TSLE's goal: every F2L edge in, every corner oriented, and every D-layer corner home
- * but at most one — the open slot's, free in the U layer or in any one D-layer slot.
+ * TSLE's goal when mirrored: every F2L edge in, every corner oriented, and every D-layer
+ * corner home but at most one — the open slot's, free in the U layer or in any one D-layer slot.
  */
 export const tsleAnySlotGoal = (s: CubeState): boolean => {
   const n = normalizeOrientation(s);
@@ -113,8 +104,11 @@ export const tsleAnySlotGoal = (s: CubeState): boolean => {
 
 /** Where the open pair's corner and edge are, read in the front-right frame. */
 function pair(t: CubeState): string {
-  const cs = t.cp.indexOf(FR_CORNER);
-  return `${cs}.${t.co[cs]}/${t.ep.indexOf(FR_EDGE)}`;
+  return pairAt(t, FR_CORNER, FR_EDGE);
+}
+function pairAt(t: CubeState, corner: number, edge: number): string {
+  const cs = t.cp.indexOf(corner);
+  return `${cs}.${t.co[cs]}/${t.ep.indexOf(edge)}`;
 }
 
 function inFrontFrame(read: (t: CubeState) => string): (s: CubeState) => string {
@@ -129,10 +123,10 @@ function inFrontFrame(read: (t: CubeState) => string): (s: CubeState) => string 
  * a U turn of the corners alone tells apart are the same CPLS case: what the alg has to fix is the
  * corners' order round the layer, not which of them is at the front.
  */
-function cornerCycle(t: CubeState, positions: readonly number[]): string {
+function cornerCycle(t: CubeState, positions: readonly number[], slotCorner = FR_CORNER): string {
   let best = "";
   for (let k = 0; k < 4; k++) {
-    const key = positions.map((p) => t.cp[p] === FR_CORNER ? "x" : String((t.cp[p] + k) % 4))
+    const key = positions.map((p) => t.cp[p] === slotCorner ? "x" : String((t.cp[p] + k) % 4))
       .join("");
     if (!best || key < best) best = key;
   }
@@ -155,37 +149,12 @@ export const tsleSignature = (): (s: CubeState) => string =>
 export const ttllSignature = (): (s: CubeState) => string =>
   inFrontFrame((t) => `${FIVE.map((p) => t.cp[p]).join("")}/${t.ep.slice(0, 4).join("")}`);
 
-// --- Any slot (ZZ-CT) --------------------------------------------------------------
+// --- Other slots -----------------------------------------------------------------
 //
-// TSLE and TTLL are authored for the front-right slot, and ZZ cannot rotate another slot there.
-// But it can mirror: a left-right or front-back reflection, or a `y2`, keeps every edge's
-// orientation (the F/B axis stays where it is), unlike a `y`. So TSLE for the front-left slot is
-// TSLE reflected left-right, for the back-right front-back, for the back-left both — a `y2`.
-// After it the open slot's corner is the only piece out of F2L, and a D-layer turn brings its
+// The sets are carried onto another slot by a mirror ({@link mirroredToSlot}). After TSLE on
+// another slot that slot's corner is the only piece out of F2L, and a D-layer turn brings its
 // slot round to the front-right: TTLL is then the front-right TTLL conjugated by that turn,
-// `D2 <ttll> D2` for the back-left. Each set below is derived from the source set's algs, and
-// its recognition derived from them in turn, as for any set.
-
-/** The axis signs that carry the front-right slot onto each slot. */
-const TO_SLOT: Record<F2lSlot, AxisSigns> = {
-  fr: [1, 1, 1],
-  fl: [-1, 1, 1],
-  br: [1, 1, -1],
-  bl: [-1, 1, -1],
-};
-
-/** `set` with every alg carried from the front-right slot onto `slot`. */
-export function mirroredToSlot(set: AlgSet, slot: F2lSlot): AlgSet {
-  if (slot === "fr") return set;
-  return defineAlgSet({
-    id: `${set.id}-${slot}`,
-    name: `${set.name ?? set.id} (${slot})`,
-    cases: set.cases.map((c) => ({
-      id: c.id,
-      algs: c.algs.map((v) => formatAlg(mirrorAlg(v.moves, TO_SLOT[slot]))),
-    })),
-  });
-}
+// `D2 <ttll> D2` for the back-left.
 
 /** The D-layer turn that brings `slot`'s corner position round to the front-right. */
 export function adfFor(slot: F2lSlot): string {
@@ -209,6 +178,18 @@ export function adjustedToSlot(set: AlgSet, slot: F2lSlot): AlgSet {
   });
 }
 
+/** OCLS at `slot`, read where it stands: the pair, and the twist of the five free corners. */
+const oclsAt = (slot: F2lSlot) => (t: CubeState) => {
+  const c = F2L_SLOT[slot].corners[0], e = F2L_SLOT[slot].edges[0];
+  return `${pairAt(t, c, e)}/${[0, 1, 2, 3, c].map((p) => t.co[p]).join("")}`;
+};
+
+/** CPLS at `slot`, read where it stands: the pair, and the order of the last-layer corners. */
+const cplsAt = (slot: F2lSlot) => (t: CubeState) => {
+  const c = F2L_SLOT[slot].corners[0], e = F2L_SLOT[slot].edges[0];
+  return `${pairAt(t, c, e)}/${cornerCycle(t, [0, 1, 2, 3, c], c)}`;
+};
+
 /** TSLE at `slot`, read where it stands: the slot's edge, and the twist of the five free corners. */
 const tsleAt = (slot: F2lSlot) => (t: CubeState) => {
   const c = F2L_SLOT[slot].corners[0], e = F2L_SLOT[slot].edges[0];
@@ -221,27 +202,6 @@ const ttllAt = (slot: F2lSlot) => (t: CubeState) => {
   return `${[0, 1, 2, 3, c].map((p) => t.cp[p]).join("")}/${t.ep.slice(0, 4).join("")}`;
 };
 
-/** One lookup per slot, asked only for states `which` says belong to that slot. */
-function bySlot(
-  make: (slot: F2lSlot) => CaseLookup,
-  which: (n: CubeState) => F2lSlot | null,
-): CaseLookup {
-  const lookups = Object.fromEntries(F2L_SLOTS.map((s) => [s, make(s)])) as Record<
-    F2lSlot,
-    CaseLookup
-  >;
-  return {
-    find(s) {
-      const slot = which(normalizeOrientation(s));
-      return slot ? lookups[slot].find(s) : null;
-    },
-  };
-}
-
-const onlyOpen = (n: CubeState): F2lSlot | null => {
-  const open = openSlots(n);
-  return open.length === 1 ? open[0] : null;
-};
 const holeSlot = (n: CubeState): F2lSlot | null => {
   const p = hole(n);
   return p === null ? null : F2L_SLOTS.find((s) => F2L_SLOT[s].corners[0] === p)!;
@@ -272,30 +232,57 @@ function lastSlotStep(
   };
 }
 
-/** OCLS as a step (ZZ-C): the last pair in and the corners oriented, after three pairs. */
-export function oclsStep(ocls: AlgSet, oll: AlgSet, opts: StepOpts = {}): Step {
+/**
+ * The set's lookup at `mirror`: as authored for `off`, else one mirrored lookup per slot the
+ * mirror takes, chosen by `which` slot the state has open.
+ */
+function mirroredAt(
+  mirror: Mirror | undefined,
+  front: CaseLookup,
+  at: (slot: F2lSlot) => CaseLookup,
+  which: (n: CubeState) => F2lSlot | null,
+): CaseLookup {
+  return !mirror || mirror === "off" ? front : bySlot(MIRROR_SLOTS[mirror], at, which);
+}
+
+/**
+ * OCLS as a step (ZZ-C): the last pair in and the corners oriented, after three pairs. With
+ * `mirror`, on the front-left slot too, or any slot, by mirroring.
+ */
+export function oclsStep(ocls: AlgSet, oll: AlgSet, opts: MirrorOpts = {}): Step {
   return lastSlotStep(
     opts.id ?? "ocls",
     opts.label ?? "OCLS",
     oclsGoal,
-    aufInvariantLookup(ocls, oclsSignature()),
+    mirroredAt(
+      opts.mirror,
+      aufInvariantLookup(ocls, oclsSignature()),
+      (slot) => aufInvariantLookup(mirroredToSlot(ocls, slot), oclsAt(slot)),
+      onlyOpen,
+    ),
     ocllLookup(oll),
   );
 }
 
 /**
- * CPLS as a step (ZZ-D): the last pair in and the corners permuted, after three pairs.
+ * CPLS as a step (ZZ-D): the last pair in and the corners permuted, after three pairs. With
+ * `mirror`, on the front-left slot too, or any slot, by mirroring.
  *
  * With the pair already in there is nothing to insert, and the source has no case for it; any
  * corner-permuting PLL does the job, keyed here on the same corner order.
  */
-export function cplsStep(cpls: AlgSet, pll: AlgSet, opts: StepOpts = {}): Step {
+export function cplsStep(cpls: AlgSet, pll: AlgSet, opts: MirrorOpts = {}): Step {
   const order = (s: CubeState) => cornerCycle(normalizeOrientation(s), [0, 1, 2, 3]);
   return lastSlotStep(
     opts.id ?? "cpls",
     opts.label ?? "CPLS",
     cplsGoal,
-    aufInvariantLookup(cpls, cplsSignature()),
+    mirroredAt(
+      opts.mirror,
+      aufInvariantLookup(cpls, cplsSignature()),
+      (slot) => aufInvariantLookup(mirroredToSlot(cpls, slot), cplsAt(slot)),
+      onlyOpen,
+    ),
     aufInvariantLookup(pll, order, (c) => !cornersSolvedUpToAUF(pll.recognitionState(c.id))),
   );
 }
@@ -306,17 +293,21 @@ export function cplsStep(cpls: AlgSet, pll: AlgSet, opts: StepOpts = {}): Step {
  * Six of its cases are OCLL (edge in, slot corner untwisted), and the source defers to OCLL for
  * them; so does this.
  *
- * With `anySlot` the open slot may be any of the four: the alg is the front-right one mirrored
- * onto it, and {@link ttllStep} with `anySlot` turns the D layer to finish.
+ * With `mirror` the open slot may be the front-left too, or any slot: the alg is the front-right
+ * one mirrored onto it, and {@link ttllStep} at the same mirror turns the D layer to finish.
  */
-export function tsleStep(tsle: AlgSet, oll: AlgSet, opts: AnySlotOpts = {}): Step {
+export function tsleStep(tsle: AlgSet, oll: AlgSet, opts: MirrorOpts = {}): Step {
+  const front = !opts.mirror || opts.mirror === "off";
   return lastSlotStep(
     opts.id ?? "tsle",
     opts.label ?? "TSLE",
-    opts.anySlot ? tsleAnySlotGoal : tsleGoal,
-    opts.anySlot
-      ? bySlot((slot) => aufInvariantLookup(mirroredToSlot(tsle, slot), tsleAt(slot)), onlyOpen)
-      : aufInvariantLookup(tsle, tsleSignature()),
+    front ? tsleGoal : tsleAnySlotGoal,
+    mirroredAt(
+      opts.mirror,
+      aufInvariantLookup(tsle, tsleSignature()),
+      (slot) => aufInvariantLookup(mirroredToSlot(tsle, slot), tsleAt(slot)),
+      onlyOpen,
+    ),
     ocllLookup(oll),
   );
 }
@@ -325,17 +316,20 @@ export function tsleStep(tsle: AlgSet, oll: AlgSet, opts: AnySlotOpts = {}): Ste
  * TTLL as a step (ZZ-CT): the last layer and the slot's corner in one alg, after TSLE. With the
  * corner already home it is a PLL.
  *
- * With `anySlot` the hole may be at any D-layer corner: the alg turns the D layer to bring it
+ * With `mirror` the hole may be at another D-layer corner: the alg turns the D layer to bring it
  * to the front-right, does the TTLL, and turns it back (`D2 <ttll> D2` for the back-left).
  */
-export function ttllStep(ttll: AlgSet, pll: AlgSet, opts: AnySlotOpts = {}): Step {
+export function ttllStep(ttll: AlgSet, pll: AlgSet, opts: MirrorOpts = {}): Step {
   return lastSlotStep(
     opts.id ?? "ttll",
     opts.label ?? "TTLL",
     isSolved,
-    opts.anySlot
-      ? bySlot((slot) => aufInvariantLookup(adjustedToSlot(ttll, slot), ttllAt(slot)), holeSlot)
-      : aufInvariantLookup(ttll, ttllSignature()),
+    mirroredAt(
+      opts.mirror,
+      aufInvariantLookup(ttll, ttllSignature()),
+      (slot) => aufInvariantLookup(adjustedToSlot(ttll, slot), ttllAt(slot)),
+      holeSlot,
+    ),
     pllLookup(pll),
   );
 }

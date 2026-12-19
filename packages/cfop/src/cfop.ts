@@ -52,6 +52,7 @@ import {
   f2lLookup,
   f2lOrderedStep,
   f2lSlotLookups,
+  MIRRORS,
   ocllStep,
   ollStep,
   pllStep,
@@ -140,7 +141,9 @@ const pll = pllStep(pllSet);
  * `replacements: { zbls: { enabled: true, mode: "force" } }` to see it regardless; it is
  * correct, just not cheaper.
  */
-const zbls = zblsReplacement(zblsSet, eollSet, F2L_CASES, f2lLookup(F2L_SETS));
+const zbls = zblsReplacement(zblsSet, eollSet, F2L_CASES, f2lLookup(F2L_SETS), {
+  technique: "zblsMirror",
+});
 
 /**
  * X-cross, XXcross and XXXcross over `[cross, cross]`: the cross and one, two or three F2L
@@ -261,7 +264,10 @@ const collEpll: Extra = {
  * WV needs the last-layer edges already oriented, which happens on about 1 solve in 8,
  * and the data is FR-authored so the last slot must be there or a single `y` away.
  */
-const winterSummerVariation = wvSvExtra(wvSet, svSet, { region: ["f2l", "oll"] });
+const winterSummerVariation = wvSvExtra(wvSet, svSet, {
+  region: ["f2l", "oll"],
+  technique: "wvSvMirror",
+});
 
 /**
  * Two-look OLL over `[oll, oll]`: orient the edges (EOLL, 3 cases), then the corners
@@ -312,6 +318,12 @@ const DUAL_CN_BOTTOM: Move[][] = [
 export const cfopDefinition: MethodDefinition = {
   id: "cfop",
   label: "CFOP",
+  // How ZBLS and WV/SV, authored for the front-right slot, take another: `off` turns it there
+  // with a `y`, `left` and `all` mirror the alg onto the front-left or any slot, no rotation.
+  techniques: {
+    zblsMirror: { label: "ZBLS mirroring", values: [...MIRRORS], default: "off", choosable: true },
+    wvSvMirror: { label: "WV/SV mirroring", values: [...MIRRORS], default: "off", choosable: true },
+  },
   steps: [cross, f2l, oll, pll],
   replacements: [xcross, xxcross, xxxcross, zbls, twoLookOll],
   extras: [zbll, collEpll, winterSummerVariation],

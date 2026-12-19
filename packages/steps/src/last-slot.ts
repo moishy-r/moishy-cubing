@@ -47,6 +47,7 @@ import {
   type InsertSequenceOptions,
 } from "./f2l-order.ts";
 import { F2L, F2L_SLOT, type F2lSlot, openSlots, slotAt } from "./f2l.ts";
+import { type Mirror, MIRROR_SLOTS, mirroredLookup, mirrorSteps, openWithin } from "./mirror.ts";
 
 // Each y-power paired with its inverse, as states. Conjugating by one of these turns the
 // whole case round the U-D axis: positions, cubie identities and edge orientations together.
@@ -109,6 +110,15 @@ export function lastSlotSignature(): (s: CubeState) => string {
     const t = frontFrame(s);
     if (!t) return "?"; // not a last-slot state; matches no case
     const cs = t.cp.indexOf(FR_CORNER), es = t.ep.indexOf(FR_EDGE);
+    return `${cs}.${t.co[cs]}/${es}.${t.eo[es]}/${t.eo.join("")}`;
+  };
+}
+
+/** {@link lastSlotSignature} for the pair of `slot`, read on a state already in its frame. */
+function lastSlotSignatureAt(slot: F2lSlot): (t: CubeState) => string {
+  const c = F2L_SLOT[slot].corners[0], e = F2L_SLOT[slot].edges[0];
+  return (t) => {
+    const cs = t.cp.indexOf(c), es = t.ep.indexOf(e);
     return `${cs}.${t.co[cs]}/${es}.${t.eo[es]}/${t.eo.join("")}`;
   };
 }
@@ -202,14 +212,24 @@ export function zblsReplacement(
   eoll: AlgSet,
   f2lCases: Readonly<Record<F2lSlot, CaseLookup>>,
   greedyCases: CaseLookup,
-  opts: { id?: string; region?: [string, string] } = {},
+  opts: { id?: string; region?: [string, string]; technique?: string } = {},
 ): Replacement {
+  const key = opts.technique;
   return {
     id: opts.id ?? "zbls",
     label: "ZBLS",
     region: opts.region ?? ["f2l", "f2l"],
     mode: "compete",
-    steps: [f2lThreePairStep(f2lCases, greedyCases), zblsStep(zbls, eoll)],
+    // With `technique`, both Steps are listed once per mirror under that key, which the
+    // method declares (values `MIRRORS`); see `mirror.ts`.
+    steps: key
+      ? [
+        ...mirrorSteps(key, "f2l", "F2L-1 (three pairs)", (r) =>
+          threePairsFor(r, f2lCases, greedyCases)),
+        ...mirrorSteps(key, "zbls", "ZBLS", (mirror) =>
+          zblsStep(zbls, eoll, { mirror })),
+      ]
+      : [f2lThreePairStep(f2lCases, greedyCases), zblsStep(zbls, eoll)],
   };
 }
 
@@ -275,23 +295,57 @@ export function f2lThreePairStep(
 }
 
 /**
+ * {@link f2lThreePairStep} leaving a slot a last-slot step at `mirror` can take: within a `y` of
+ * the front for `"off"` (the step aligns), else one of the mirror's slots as the cube is held.
+ */
+export function threePairsFor(
+  mirror: Mirror,
+  cases: Readonly<Record<F2lSlot, CaseLookup>>,
+  greedyCases: CaseLookup,
+  opts: { id?: string; label?: string } = {},
+): Step {
+  return f2lThreePairStep(cases, greedyCases, {
+    ...opts,
+    endCondition: mirror === "off" ? lastSlotReachable : openWithin(MIRROR_SLOTS[mirror]),
+  });
+}
+
+/**
  * ZBLS as a core Step: the last slot in and every edge oriented, after
  * {@link f2lThreePairStep}.
  *
  * Two strategies, of which exactly one applies. `zbls` aligns the open slot and inserts the
  * pair. `eoll` is for the fourth pair having gone in by itself: there is no slot to insert
  * into and so no ZBLS case, and the edges are oriented with one of EOLL's three algs.
+ *
+ * With `mirror` `"left"` or `"all"` it does not rotate: the alg is mirrored onto the open slot
+ * as the cube is held, the front-left only or any of the four (see `mirror.ts`). Follow it with
+ * {@link threePairsFor} at the same mirror.
  */
 export function zblsStep(
   zbls: AlgSet,
   eoll: AlgSet,
-  opts: { id?: string; label?: string } = {},
+  opts: { id?: string; label?: string; mirror?: Mirror } = {},
 ): Step {
+  const mirrored = opts.mirror && opts.mirror !== "off";
   return {
     id: opts.id ?? "zbls",
     label: opts.label ?? "ZBLS",
     strategies: [
-      { id: "zbls", label: "ZBLS", phases: [alignOpenSlotToFront(), zblsPhase(zbls)] },
+      mirrored
+        ? {
+          id: "zbls",
+          label: "ZBLS",
+          phases: [{
+            kind: "algorithmic",
+            id: "zbls",
+            goal: regionSolvedAndEO(F2L),
+            cases: mirroredLookup(zbls, MIRROR_SLOTS[opts.mirror!], lastSlotSignatureAt),
+            auf: ["U"],
+            frameRelative: true,
+          }],
+        }
+        : { id: "zbls", label: "ZBLS", phases: [alignOpenSlotToFront(), zblsPhase(zbls)] },
       {
         id: "eoll",
         label: "EOLL (last pair already in)",
@@ -358,9 +412,47 @@ export function wvSvSignature(): (s: CubeState) => string {
 export function wvSvExtra(
   wv: AlgSet,
   sv: AlgSet,
-  opts: { id?: string; region?: [string, string]; pll?: AlgSet } = {},
+  opts: { id?: string; region?: [string, string]; pll?: AlgSet; technique?: string } = {},
 ): Extra {
   const sig = wvSvSignature();
+  const goal = (s: CubeState) => regionSolved(F2L)(s) && llOriented(s);
+  const orientation = orientationSignature();
+  const sigAt = (slot: F2lSlot) => {
+    const pair = pieceSignature(F2L_SLOT[slot].corners, F2L_SLOT[slot].edges);
+    return (t: CubeState) => `${orientation(t)}/${pair(t)}`;
+  };
+  /** The WV/SV step at `mirror`: aligned by a `y` for off, else mirrored with no rotation. */
+  const wvSvAt = (mirror: Mirror): Step => ({
+    id: "wvSv",
+    label: "WV/SV",
+    strategies: [{
+      id: "wvSv",
+      phases: mirror === "off"
+        ? [
+          alignOpenSlotToFront("wvSvAlign"),
+          {
+            kind: "algorithmic",
+            id: "wvSv",
+            // The pair goes in AND the last layer ends fully oriented, so the next
+            // thing is PLL.
+            goal,
+            cases: fallThrough(aufInvariantLookup(wv, sig), aufInvariantLookup(sv, sig)),
+            auf: ["U"],
+          },
+        ]
+        : [{
+          kind: "algorithmic",
+          id: "wvSv",
+          goal,
+          cases: fallThrough(
+            mirroredLookup(wv, MIRROR_SLOTS[mirror], sigAt),
+            mirroredLookup(sv, MIRROR_SLOTS[mirror], sigAt),
+          ),
+          auf: ["U"],
+          frameRelative: true,
+        }],
+    }],
+  });
   return {
     id: opts.id ?? "winterSummerVariation",
     label: "Winter/Summer Variation",
@@ -371,29 +463,10 @@ export function wvSvExtra(
     // repay. Forced, it fired and made a measured solve worse (55.75 -> 58.58).
     mode: "compete",
     trigger: { kind: "checkpoint" },
+    // With `technique`, the WV/SV step is listed once per mirror under that key, which the
+    // method declares (values `MIRRORS`); see `mirror.ts`.
     steps: [
-      {
-        id: "wvSv",
-        label: "WV/SV",
-        strategies: [{
-          id: "wvSv",
-          phases: [
-            alignOpenSlotToFront("wvSvAlign"),
-            {
-              kind: "algorithmic",
-              id: "wvSv",
-              // The pair goes in AND the last layer ends fully oriented, so the next
-              // thing is PLL.
-              goal: (s) => regionSolved(F2L)(s) && llOriented(s),
-              cases: fallThrough(
-                aufInvariantLookup(wv, sig),
-                aufInvariantLookup(sv, sig),
-              ),
-              auf: ["U"],
-            },
-          ],
-        }],
-      },
+      ...(opts.technique ? mirrorSteps(opts.technique, "wvSv", "WV/SV", wvSvAt) : [wvSvAt("off")]),
       ...(opts.pll ? [pllStep(opts.pll)] : []),
     ],
   };

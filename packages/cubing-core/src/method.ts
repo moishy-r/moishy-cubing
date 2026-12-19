@@ -84,7 +84,8 @@ export interface Replacement {
  * pair inserts or by block building. The method declares it under a key, and each step it
  * affects is listed once per value, as Steps sharing an id and carrying
  * `technique: { key, value }` (see {@link techniqueSteps}). Before solving, the solver keeps
- * each such step's version for the active value: the default, unless an enabled Replacement
+ * each such step's version for the active value: the default, unless the caller chooses
+ * another (`SolverSettings.techniques`, for a `choosable` technique) or an enabled Replacement
  * `sets` it. So it is decided by the settings and nothing else, never by the cube.
  *
  * Only a `force` Replacement may set a technique. `prefer` and `compete` units do not
@@ -96,26 +97,39 @@ export interface Technique {
   label?: string;
   /** The ways the method offers, e.g. `["pairs", "blocks"]`. */
   values: string[];
-  /** The one used unless an enabled Replacement sets another. */
+  /** The one used unless the caller chooses or an enabled Replacement sets another. */
   default: string;
+  /**
+   * Whether the caller may choose it directly, in `SolverSettings.techniques`. Default false:
+   * a technique that follows from another option (ZZ's F2L by blocks after an EOLine) is set
+   * by that option alone. A caller's choice and a Replacement that `sets` another value is a
+   * {@link SettingsError}.
+   */
+  choosable?: boolean;
 }
 
 /**
  * One Step per value of technique `key`, under one `id` and `label`, ready to spread into a
  * step list: `techniqueSteps("f2l", "zzF2l", "ZZ F2L", { pairs, blocks })`.
+ *
+ * A value may map to a list of versions already split by another technique, for a step two
+ * techniques shape: `techniqueSteps("ocls", id, label, { front: techniqueSteps("f2l", ...),
+ * ... })` tags each with both keys.
  */
 export function techniqueSteps(
   key: string,
   id: string,
   label: string | undefined,
-  by: Record<string, Step>,
+  by: Record<string, Step | Step[]>,
 ): Step[] {
-  return Object.entries(by).map(([value, step]) => ({
-    ...step,
-    id,
-    ...(label ?? step.label) !== undefined ? { label: label ?? step.label } : {},
-    technique: { key, value },
-  }));
+  return Object.entries(by).flatMap(([value, steps]) =>
+    (Array.isArray(steps) ? steps : [steps]).map((step) => ({
+      ...step,
+      id,
+      ...(label ?? step.label) !== undefined ? { label: label ?? step.label } : {},
+      technique: { ...step.technique, [key]: value },
+    }))
+  );
 }
 
 /** Context passed to a boundary trigger. */
@@ -291,6 +305,11 @@ export interface SolverSettings {
   extras?: Record<string, UnitOptions>;
   /** Lookahead. Defaults to disabled unless the Method recommends otherwise. */
   lookahead?: LookaheadOptions;
+  /**
+   * The value of each `choosable` technique the method declares, by key, e.g.
+   * `{ cpls: "left" }`. Unset keys keep the method's default.
+   */
+  techniques?: Record<string, string>;
 }
 
 /** Per-call solver options: how hard to try, rather than what to solve with. */
@@ -1577,6 +1596,18 @@ function resolveTechniques(
     }
   };
 
+  const chosen: Record<string, true> = {};
+  for (const [key, value] of Object.entries(settings.techniques ?? {})) {
+    checkValue(key, value, "settings.techniques");
+    if (!declared[key].choosable) {
+      throw new SettingsError(
+        `technique ${q(key)} is not choosable: it follows from the method's other options`,
+      );
+    }
+    active[key] = value;
+    chosen[key] = true;
+  }
+
   const rec = def.recommendedSettings ?? {};
   const setBy: Record<string, string> = {};
   for (const r of def.replacements ?? []) {
@@ -1593,6 +1624,12 @@ function resolveTechniques(
     }
     for (const [key, value] of Object.entries(r.sets)) {
       checkValue(key, value, `replacement ${q(r.id)}`);
+      if (chosen[key] && active[key] !== value) {
+        throw new SettingsError(
+          `technique ${q(key)} is chosen as ${q(active[key])}, but replacement ${q(r.id)} ` +
+            `sets it to ${q(value)}`,
+        );
+      }
       if (setBy[key] !== undefined && active[key] !== value) {
         throw new SettingsError(
           `replacements ${q(setBy[key])} and ${q(r.id)} set technique ${q(key)} to ` +
@@ -1629,37 +1666,49 @@ function resolveTechniques(
           `${where}: step ${q(id)} is listed both with and without a technique`,
         );
       }
-      const key = tagged[0].technique!.key;
-      const values = new Set<string>();
+      const keys = Object.keys(tagged[0].technique!).sort();
+      const combo = (t: Record<string, string>) => keys.map((k) => t[k]).join("|");
+      const name = (t: Record<string, string>) =>
+        keys.length === 1 ? q(t[keys[0]]) : keys.map((k) => `${k}=${t[k]}`).join(", ");
+      const seen = new Set<string>();
       for (const st of tagged) {
         const t = st.technique!;
-        if (t.key !== key) {
+        const own = Object.keys(t).sort();
+        if (own.join() !== keys.join()) {
           throw new SettingsError(
-            `${where}: step ${q(id)} has versions for techniques ${q(key)} and ${q(t.key)}`,
+            `${where}: step ${q(id)} has versions for techniques ${q(keys)} and ${q(own)}`,
           );
         }
-        checkValue(t.key, t.value, `${where}: step ${q(id)}`);
-        if (values.has(t.value)) {
-          throw new SettingsError(`${where}: step ${q(id)} has two versions for ${q(t.value)}`);
+        for (const k of keys) checkValue(k, t[k], `${where}: step ${q(id)}`);
+        if (seen.has(combo(t))) {
+          throw new SettingsError(`${where}: step ${q(id)} has two versions for ${name(t)}`);
         }
-        values.add(t.value);
+        seen.add(combo(t));
       }
-      const missing = declared[key].values.filter((v) => !values.has(v));
-      if (missing.length > 0) {
+      // Every combination of the keys' values needs a version.
+      let combos: Record<string, string>[] = [{}];
+      for (const k of keys) {
+        combos = combos.flatMap((c) => declared[k].values.map((v) => ({ ...c, [k]: v })));
+      }
+      const missing = combos.find((c) => !seen.has(combo(c)));
+      if (missing) {
         throw new SettingsError(
-          `${where}: step ${q(id)} has no version for technique ${q(key)} = ${q(missing[0])}`,
+          `${where}: step ${q(id)} has no version for ` +
+            keys.map((k) => `technique ${q(k)} = ${q(missing[k])}`).join(" and "),
         );
       }
-      const chosen = tagged.find((st) => st.technique!.value === active[key])!;
+      const chosen = tagged.find((st) => keys.every((k) => st.technique![k] === active[k]))!;
       const own = new Set(chosen.strategies.map((x) => x.id));
       for (const sid of optsFor(id).flatMap(pinned)) {
         if (own.has(sid)) continue;
         const other = tagged.find((st) => st.strategies.some((x) => x.id === sid));
         if (other) {
+          const now = keys.filter((k) => other.technique![k] !== active[k]).map((k) =>
+            `technique ${q(k)} is ${q(active[k])}${setBy[k] ? ` (set by ${q(setBy[k])})` : ""}`
+          );
           throw new SettingsError(
             `${where}: strategy ${q(sid)} of step ${q(id)} belongs to its ` +
-              `${q(other.technique!.value)} version, but technique ${q(key)} is ` +
-              `${q(active[key])}${setBy[key] ? ` (set by ${q(setBy[key])})` : ""}`,
+              `${name(other.technique!)} version, but ${now.join(" and ")}`,
           );
         }
       }

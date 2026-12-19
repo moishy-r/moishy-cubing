@@ -9,7 +9,15 @@ import {
   type SolveResult,
   type SolverSettings,
 } from "@moishy/cubing-core";
-import { CROSS, F2L, lastSlotReachable, llOriented, solvedSlotCount } from "@moishy/steps";
+import {
+  CROSS,
+  F2L,
+  heldOpenSlot,
+  lastSlotReachable,
+  llOriented,
+  MIRROR_SLOTS,
+  solvedSlotCount,
+} from "@moishy/steps";
 import { zb, zbDefinition } from "../mod.ts";
 
 // CFOP's twenty, fixed so a failure is reproducible and the two methods are comparable.
@@ -55,8 +63,13 @@ const segment = (res: SolveResult, id: string) => res.segments.find((s) => s.uni
 
 Deno.test("the method definition is the shape ZB describes", () => {
   assertEquals(zbDefinition.id, "zb");
-  // ZBLS and ZBLL are core steps here, and separate ones. In CFOP they are opt-ins.
-  assertEquals(zbDefinition.steps.map((s) => s.id), ["cross", "f2l", "zbls", "zbll"]);
+  // ZBLS and ZBLL are core steps here, and separate ones. In CFOP they are opt-ins. F2L-1 and
+  // ZBLS are listed once per value of the `zblsMirror` technique; a solve keeps one of each.
+  assertEquals(
+    [...new Set(zbDefinition.steps.map((s) => s.id))],
+    ["cross", "f2l", "zbls", "zbll"],
+  );
+  assertEquals(zb.techniques(), { zblsMirror: "off", wvSvMirror: "off" });
   assertEquals(zbDefinition.replacements?.map((r) => [r.id, r.mode]), [
     ["xcross", "prefer"],
     ["xxcross", "prefer"],
@@ -156,3 +169,25 @@ Deno.test("Winter/Summer Variation finishes the solve when it is cheaper, and on
     assert(with_.cost <= off.cost + 1e-9, `WV/SV made "${scramble}" dearer`);
   }
 });
+
+// ZBLS mirroring: at `left` and `all` it mirrors the alg onto the open slot rather than turning the
+// cube, so no `y` appears between the cross and ZBLL's own alg, and F2L-1 leaves only a slot the
+// mirror takes.
+for (const mirror of ["left", "all"] as const) {
+  Deno.test(`ZBLS mirrored ${mirror} instead of rotating`, async () => {
+    const seen = new Set<string>();
+    for (const scramble of SCRAMBLES.slice(0, 10)) {
+      const res = await zb.solve(scramble, { techniques: { zblsMirror: mirror } });
+      assertSolves(scramble, res, `zbls ${mirror}`);
+      const f2l = segment(res, "f2l")!, zbls = segment(res, "zbls")!;
+      const held = heldOpenSlot(f2l.phases.at(-1)!.endState);
+      if (held) {
+        assert(MIRROR_SLOTS[mirror].includes(held.slot), `${held.slot} open: "${scramble}"`);
+        seen.add(held.slot);
+      }
+      assert(zbls.phases.every((p) => p.phaseId !== "align"), `aligned: "${scramble}"`);
+      assert(zblsDone(zbls.phases.at(-1)!.endState), `ZBLS unfinished: "${scramble}"`);
+    }
+    assert([...seen].some((s) => s !== "fr"), `only ${[...seen]} open`);
+  });
+}

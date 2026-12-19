@@ -3,6 +3,7 @@ import {
   applyMoves,
   compose,
   type CubeState,
+  normalizeOrientation,
   parseAlg,
   type Phase,
   regionSolvedAndEO,
@@ -15,6 +16,7 @@ import { sv } from "@moishy/algsets/sv";
 import { wv } from "@moishy/algsets/wv";
 import { zbls } from "@moishy/algsets/zbls";
 import { F2L, openSlots, slotAt } from "./f2l.ts";
+import { mirroredToSlot } from "./mirror.ts";
 import { lastSlotReachable, wvSvExtra, zblsPhase, zblsStep } from "./last-slot.ts";
 
 const at = (m: string): CubeState => applyMoves(solvedCube(), parseAlg(m));
@@ -122,4 +124,62 @@ Deno.test("lastSlotReachable is one open slot within a y of the front, or none",
   assert(lastSlotReachable(at("L U L' y")), "BL pair, held at a side");
   assert(!lastSlotReachable(at("R U R' L' U L")), "two open");
   assert(!lastSlotReachable(at("R U R' x")), "not held upright");
+});
+
+// --- Mirroring ------------------------------------------------------------------------
+//
+// At mirror `all` nothing rotates: the alg is mirrored onto the open slot as the cube is held.
+// ZBLS covers every last-slot state, so every case at every slot must solve — and so must the
+// same states held turned by a quarter `y`, where the slot's pair sits at another physical
+// position. (The phase runs as held and only offers the set's algs, so it adds no rotation.)
+
+function assertMirroredAtEverySlot(set: AlgSet, phase: Phase) {
+  for (const [slot, toSlot, back] of SLOTS) {
+    for (const held of ["", "y", "y2"]) {
+      let solved = 0;
+      for (const c of set.cases) {
+        const r = set.recognitionState(c.id);
+        const placed = toSlot ? compose(compose(at(toSlot), r), at(back)) : r;
+        const s = held ? applyMoves(placed, parseAlg(held)) : placed;
+        if (runPhase(phase, s)) solved++;
+      }
+      assertEquals(solved, set.cases.length, `${set.id} at ${slot}, held ${held || "home"}`);
+    }
+  }
+}
+
+Deno.test("zbls mirrored solves every case at every slot, as held", () => {
+  assertMirroredAtEverySlot(zbls, zblsStep(zbls, eoll, { mirror: "all" }).strategies[0].phases[0]);
+});
+
+// WV and SV are not whole state spaces, only the 27 cases each of a right-hand insert, so a
+// front-right case merely turned onto another slot is not one of their mirrored cases: that slot
+// takes the case reflected onto it (a left-hand insert at front-left). Every mirrored case must be
+// found and solved where it stands, with no rotation added.
+Deno.test("wv and sv mirrored solve every case reflected onto every slot", () => {
+  const step = wvSvExtra(wv, sv, { technique: "wvSvMirror" }).steps.find((s) =>
+    s.technique?.wvSvMirror === "all"
+  )!;
+  const phase = step.strategies[0].phases[0];
+  for (const set of [wv, sv]) {
+    for (const slot of ["fr", "fl", "br", "bl"] as const) {
+      const m = mirroredToSlot(set, slot);
+      const solved = m.cases.filter((c) => {
+        const r = m.recognitionState(c.id);
+        return openSlots(normalizeOrientation(r))[0] === slot && runPhase(phase, r) !== null;
+      }).length;
+      assertEquals(solved, set.cases.length, `${set.id} at ${slot}`);
+    }
+  }
+});
+
+Deno.test("mirroring left takes the front-left and not the back slots", () => {
+  const phase = zblsStep(zbls, eoll, { mirror: "left" }).strategies[0].phases[0];
+  for (const [slot, toSlot, back] of SLOTS) {
+    const solved = zbls.cases.filter((c) => {
+      const r = zbls.recognitionState(c.id);
+      return runPhase(phase, toSlot ? compose(compose(at(toSlot), r), at(back)) : r) !== null;
+    }).length;
+    assertEquals(solved, slot === "fr" || slot === "fl" ? zbls.cases.length : 0, slot);
+  }
 });

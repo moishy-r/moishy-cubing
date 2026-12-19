@@ -75,6 +75,7 @@ export {
   f2lThreePairStep,
   lastSlotReachable,
   lastSlotSignature,
+  threePairsFor,
   wvSvExtra,
   wvSvSignature,
   zblsPhase,
@@ -89,11 +90,9 @@ export {
   cplsSignature,
   cplsStep,
   frontRightOpen,
-  mirroredToSlot,
   oclsGoal,
   oclsSignature,
   oclsStep,
-  oneSlotOpen,
   tsleAnySlotGoal,
   tsleGoal,
   tsleSignature,
@@ -102,6 +101,19 @@ export {
   ttllStep,
   twoGllStep,
 } from "./src/zz-last-slot.ts";
+
+export {
+  bySlot,
+  heldOpenSlot,
+  type Mirror,
+  MIRROR_SLOTS,
+  mirroredLookup,
+  mirroredToSlot,
+  MIRRORS,
+  mirrorSteps,
+  onlyOpen,
+  openWithin,
+} from "./src/mirror.ts";
 
 export {
   collLookup,

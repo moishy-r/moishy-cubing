@@ -39,7 +39,7 @@ their own packages (e.g. `@moishy/apb`) and construct/subclass this.
   `SettingsError` as a solve would.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:975](../packages/cubing-core/src/method.ts#L975)</sub>
+[packages/cubing-core/src/method.ts:994](../packages/cubing-core/src/method.ts#L994)</sub>
 
 #### `NotationError`
 
@@ -71,7 +71,7 @@ report a success they cannot use. See `walkOne`.
 - `new SettingsError(message: string)`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:325](../packages/cubing-core/src/method.ts#L325)</sub>
+[packages/cubing-core/src/method.ts:344](../packages/cubing-core/src/method.ts#L344)</sub>
 
 ### Functions
 
@@ -95,7 +95,7 @@ function allOrientations(): Move[][];
 The 24 cube orientations as shortest rotation sequences (BFS over x/y/z).
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:937](../packages/cubing-core/src/method.ts#L937)</sub>
+[packages/cubing-core/src/method.ts:956](../packages/cubing-core/src/method.ts#L956)</sub>
 
 #### `applyAlg`
 
@@ -150,7 +150,7 @@ only where more than one family is asked for, since the option count is 4^famili
 Identity stays first so `runPhase`'s zero-move "skip" candidate is still seeded before any turning.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:357](../packages/cubing-core/src/step.ts#L357)</sub>
+[packages/cubing-core/src/step.ts:358](../packages/cubing-core/src/step.ts#L358)</sub>
 
 #### `axisCanonical`
 
@@ -308,7 +308,7 @@ the corners-already-solved case, which the 472-case ZBLL set deliberately does n
 /DESIGN.md, SPEC ZBLL).
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:821](../packages/cubing-core/src/step.ts#L821)</sub>
+[packages/cubing-core/src/step.ts:822](../packages/cubing-core/src/step.ts#L822)</sub>
 
 #### `formatAlg`
 
@@ -708,7 +708,7 @@ the phase cannot reach its goal.
   post-AUF, keeping the cheapest combination that meets the goal.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:502](../packages/cubing-core/src/step.ts#L502)</sub>
+[packages/cubing-core/src/step.ts:503](../packages/cubing-core/src/step.ts#L503)</sub>
 
 #### `scoreAlg`
 
@@ -843,15 +843,20 @@ function techniqueSteps(
   key: string,
   id: string,
   label: string | undefined,
-  by: Record<string, Step>,
+  by: Record<string, Step | Step[]>,
 ): Step[];
 ```
 
 One Step per value of technique `key`, under one `id` and `label`, ready to spread into a step list:
 `techniqueSteps("f2l", "zzF2l", "ZZ F2L", { pairs, blocks })`.
 
+A value may map to a list of versions already split by another technique, for a step two techniques
+shape: `techniqueSteps("ocls", id, label, { front: techniqueSteps("f2l", ...),
+... })` tags each
+with both keys.
+
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:106](../packages/cubing-core/src/method.ts#L106)</sub>
+[packages/cubing-core/src/method.ts:118](../packages/cubing-core/src/method.ts#L118)</sub>
 
 #### `toFacelets`
 
@@ -999,7 +1004,7 @@ Evaluated once at the start of the Extra's region: is the shortcut available?
 - `test`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:126](../packages/cubing-core/src/method.ts#L126)</sub>
+[packages/cubing-core/src/method.ts:140](../packages/cubing-core/src/method.ts#L140)</sub>
 
 #### `CaseLookup`
 
@@ -1049,7 +1054,7 @@ normal finish by cost.
 - `label`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:140](../packages/cubing-core/src/method.ts#L140)</sub>
+[packages/cubing-core/src/method.ts:154](../packages/cubing-core/src/method.ts#L154)</sub>
 
 #### `CubeState`
 
@@ -1105,7 +1110,7 @@ the region; "recognizes a case there" means they can be solved from it.
 - `trigger`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:156](../packages/cubing-core/src/method.ts#L156)</sub>
+[packages/cubing-core/src/method.ts:170](../packages/cubing-core/src/method.ts#L170)</sub>
 
 #### `ExtraContext`
 
@@ -1118,7 +1123,7 @@ Context passed to a boundary trigger.
 - `prevMove`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:121](../packages/cubing-core/src/method.ts#L121)</sub>
+[packages/cubing-core/src/method.ts:135](../packages/cubing-core/src/method.ts#L135)</sub>
 
 #### `LookaheadOptions`
 
@@ -1132,7 +1137,7 @@ Lookahead controls (solve-global; spans step and algorithmic-phase boundaries).
 - `scope`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:236](../packages/cubing-core/src/method.ts#L236)</sub>
+[packages/cubing-core/src/method.ts:250](../packages/cubing-core/src/method.ts#L250)</sub>
 
 #### `MethodDefaults`
 
@@ -1150,7 +1155,7 @@ Method-recommended default settings (override library defaults; caller overrides
 - `moveCostModel`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:168](../packages/cubing-core/src/method.ts#L168)</sub>
+[packages/cubing-core/src/method.ts:182](../packages/cubing-core/src/method.ts#L182)</sub>
 
 #### `MethodDefinition`
 
@@ -1169,7 +1174,7 @@ Everything needed to describe a method.
 - `recommendedSettings`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:183](../packages/cubing-core/src/method.ts#L183)</sub>
+[packages/cubing-core/src/method.ts:197](../packages/cubing-core/src/method.ts#L197)</sub>
 
 #### `Move`
 
@@ -1228,7 +1233,7 @@ Phase-chaining controls (a `SearchPhase` feeding downstream phases).
 - `slack`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:228](../packages/cubing-core/src/method.ts#L228)</sub>
+[packages/cubing-core/src/method.ts:242](../packages/cubing-core/src/method.ts#L242)</sub>
 
 #### `PhaseSegment`
 
@@ -1252,7 +1257,7 @@ The result of running one phase: the moves chosen and rich metadata.
 - `nodesVisited`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:288](../packages/cubing-core/src/step.ts#L288)</sub>
+[packages/cubing-core/src/step.ts:289](../packages/cubing-core/src/step.ts#L289)</sub>
 
 #### `PieceRegion`
 
@@ -1406,7 +1411,7 @@ Solve-time context threaded through phases by the pipeline runner.
 - `maxDepth`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/step.ts:274](../packages/cubing-core/src/step.ts#L274)</sub>
+[packages/cubing-core/src/step.ts:275](../packages/cubing-core/src/step.ts#L275)</sub>
 
 #### `SolveOptions`
 
@@ -1421,7 +1426,7 @@ Per-call solver options: how hard to try, rather than what to solve with.
 - `timeBudgetMs`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:296](../packages/cubing-core/src/method.ts#L296)</sub>
+[packages/cubing-core/src/method.ts:315](../packages/cubing-core/src/method.ts#L315)</sub>
 
 #### `SolveResult`
 
@@ -1441,7 +1446,7 @@ The full result of a solve.
 - `finalState`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:358](../packages/cubing-core/src/method.ts#L358)</sub>
+[packages/cubing-core/src/method.ts:377](../packages/cubing-core/src/method.ts#L377)</sub>
 
 #### `SolverSettings`
 
@@ -1457,9 +1462,10 @@ Per-solve settings (all optional; sensible defaults applied).
 - `replacements`
 - `extras`
 - `lookahead`
+- `techniques`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:277](../packages/cubing-core/src/method.ts#L277)</sub>
+[packages/cubing-core/src/method.ts:291](../packages/cubing-core/src/method.ts#L291)</sub>
 
 #### `SolveSegment`
 
@@ -1480,7 +1486,7 @@ Extra contributes one segment per Step of its own, each with its `unitId`.
 - `alternatives`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:339](../packages/cubing-core/src/method.ts#L339)</sub>
+[packages/cubing-core/src/method.ts:358](../packages/cubing-core/src/method.ts#L358)</sub>
 
 #### `Step`
 
@@ -1513,7 +1519,7 @@ Per-Step strategy selection + phase-chaining. See /DESIGN.md "Solver settings".
 - `searchTimeBudgetMs`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:202](../packages/cubing-core/src/method.ts#L202)</sub>
+[packages/cubing-core/src/method.ts:216](../packages/cubing-core/src/method.ts#L216)</sub>
 
 #### `Strategy`
 
@@ -1543,8 +1549,8 @@ A way of doing some step that a method offers more than one way of, such as ZZ's
 or by block building. The method declares it under a key, and each step it affects is listed once
 per value, as Steps sharing an id and carrying `technique: { key, value }` (see `techniqueSteps`).
 Before solving, the solver keeps each such step's version for the active value: the default, unless
-an enabled Replacement `sets` it. So it is decided by the settings and nothing else, never by the
-cube.
+the caller chooses another (`SolverSettings.techniques`, for a `choosable` technique) or an enabled
+Replacement `sets` it. So it is decided by the settings and nothing else, never by the cube.
 
 Only a `force` Replacement may set a technique. `prefer` and `compete` units do not always run, and
 a technique has to be known before the solve starts. It is a `SettingsError` for a setter to be in
@@ -1554,9 +1560,10 @@ of its key.
 - `label`
 - `values`
 - `default`
+- `choosable`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:94](../packages/cubing-core/src/method.ts#L94)</sub>
+[packages/cubing-core/src/method.ts:95](../packages/cubing-core/src/method.ts#L95)</sub>
 
 #### `UnitOptions`
 
@@ -1573,7 +1580,7 @@ Per-unit (Replacement or Extra) opt-in. `enabled` always defaults to `false`.
 - `searchTimeBudgetMs`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:249](../packages/cubing-core/src/method.ts#L249)</sub>
+[packages/cubing-core/src/method.ts:263](../packages/cubing-core/src/method.ts#L263)</sub>
 
 ### Types
 
@@ -1597,7 +1604,7 @@ type ColorNeutrality = "fixed" | "full" | Move[][];
 Color-neutrality choice: fixed frame, all 24 orientations, or a custom set.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:199](../packages/cubing-core/src/method.ts#L199)</sub>
+[packages/cubing-core/src/method.ts:213](../packages/cubing-core/src/method.ts#L213)</sub>
 
 #### `ExtraTrigger`
 
@@ -1608,7 +1615,7 @@ type ExtraTrigger = BoundaryTrigger | CheckpointTrigger;
 What gates an `Extra`: a test at its region's start, or a split point mid-alg.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:146](../packages/cubing-core/src/method.ts#L146)</sub>
+[packages/cubing-core/src/method.ts:160](../packages/cubing-core/src/method.ts#L160)</sub>
 
 #### `MccMode`
 
@@ -2115,7 +2122,7 @@ function adjustedToSlot(set: AlgSet, slot: F2lSlot): AlgSet;
 `set` with every alg conjugated by the D-layer turn for `slot` (`adfFor`).
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:195](../packages/steps/src/zz-last-slot.ts#L195)</sub>
+[packages/steps/src/zz-last-slot.ts:166](../packages/steps/src/zz-last-slot.ts#L166)</sub>
 
 #### `alignOpenSlotToFront`
 
@@ -2130,7 +2137,7 @@ It yields no candidate at all when the slot is diagonally opposite, dropping its
 race rather than spending a `y2`.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:133](../packages/steps/src/last-slot.ts#L133)</sub>
+[packages/steps/src/last-slot.ts:143](../packages/steps/src/last-slot.ts#L143)</sub>
 
 #### `alignSlotToFront`
 
@@ -2141,7 +2148,7 @@ function alignSlotToFront(slot: F2lSlot, id?: string): AlgorithmicPhase;
 Bring a _named_ slot round to the physical front-right, in at most a single `y`.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:148](../packages/steps/src/last-slot.ts#L148)</sub>
+[packages/steps/src/last-slot.ts:158](../packages/steps/src/last-slot.ts#L158)</sub>
 
 #### `allEdgesOriented`
 
@@ -2210,6 +2217,21 @@ fast), whereas tracking the whole 5-edge block would force the loose, slow-to-bu
 table. It stays admissible — tracking a subset of the goal's pieces is always a valid lower bound.
 
 <sub>@moishy/steps · [packages/steps/src/blocks.ts:152](../packages/steps/src/blocks.ts#L152)</sub>
+
+#### `bySlot`
+
+```ts
+function bySlot(
+  slots: readonly F2lSlot[],
+  make: (slot: F2lSlot) => CaseLookup,
+  which: (n: CubeState) => F2lSlot | null,
+): CaseLookup;
+```
+
+One lookup per slot in `slots`, each asked only for the states `which` assigns to its slot (read on
+the normalized state); any other state finds nothing.
+
+<sub>@moishy/steps · [packages/steps/src/mirror.ts:96](../packages/steps/src/mirror.ts#L96)</sub>
 
 #### `collLookup`
 
@@ -2303,7 +2325,7 @@ function cplsGoal(s: CubeState): boolean;
 CPLS's goal: F2L, every edge oriented, the last-layer corners permuted.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:85](../packages/steps/src/zz-last-slot.ts#L85)</sub>
+[packages/steps/src/zz-last-slot.ts:77](../packages/steps/src/zz-last-slot.ts#L77)</sub>
 
 #### `cplsSignature`
 
@@ -2314,21 +2336,22 @@ function cplsSignature(): (s: CubeState) => string;
 CPLS: the pair, and the order of the last-layer corners.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:144](../packages/steps/src/zz-last-slot.ts#L144)</sub>
+[packages/steps/src/zz-last-slot.ts:140](../packages/steps/src/zz-last-slot.ts#L140)</sub>
 
 #### `cplsStep`
 
 ```ts
-function cplsStep(cpls: AlgSet, pll: AlgSet, opts?: StepOpts): Step;
+function cplsStep(cpls: AlgSet, pll: AlgSet, opts?: MirrorOpts): Step;
 ```
 
-CPLS as a step (ZZ-D): the last pair in and the corners permuted, after three pairs.
+CPLS as a step (ZZ-D): the last pair in and the corners permuted, after three pairs. With `mirror`,
+on the front-left slot too, or any slot, by mirroring.
 
 With the pair already in there is nothing to insert, and the source has no case for it; any
 corner-permuting PLL does the job, keyed here on the same corner order.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:289](../packages/steps/src/zz-last-slot.ts#L289)</sub>
+[packages/steps/src/zz-last-slot.ts:273](../packages/steps/src/zz-last-slot.ts#L273)</sub>
 
 #### `crossPairsSearch`
 
@@ -2632,19 +2655,7 @@ it held somewhere reachable.
 rotate, passes `frontRightOpen` and the other three slots.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:255](../packages/steps/src/last-slot.ts#L255)</sub>
-
-#### `frontRightOpen`
-
-```ts
-function frontRightOpen(s: CubeState): boolean;
-```
-
-Where ZZ's last-slot steps can take over: the cube upright and at most one slot open, that one
-physically at the front-right. The end condition for the three pairs before them.
-
-<sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:59](../packages/steps/src/zz-last-slot.ts#L59)</sub>
+[packages/steps/src/last-slot.ts:275](../packages/steps/src/last-slot.ts#L275)</sub>
 
 #### `greedyInsertStrategy`
 
@@ -2666,6 +2677,19 @@ targeted, and a count goal does not, so there are states the orders cannot finis
 
 <sub>@moishy/steps ·
 [packages/steps/src/f2l-order.ts:269](../packages/steps/src/f2l-order.ts#L269)</sub>
+
+#### `heldOpenSlot`
+
+```ts
+function heldOpenSlot(s: CubeState): { slot: F2lSlot; view: CubeState } | null;
+```
+
+The one open slot as the cube is **held**, and the state relabelled so that what sits at each
+physical position reads as that position's own pieces: what an alg applied as held acts on. In ZB
+and CFOP an insert with a `y` in it can leave the pair of one slot held at another; in ZZ, with no
+rotations, the two coincide. Null unless the cube is upright with one slot open.
+
+<sub>@moishy/steps · [packages/steps/src/mirror.ts:129](../packages/steps/src/mirror.ts#L129)</sub>
 
 #### `insertOrderStrategies`
 
@@ -2736,7 +2760,7 @@ Upright, because a few inserts end with the cube tipped over, where no `y` bring
 front. One of 120 solves with lookahead off stopped there before this asked.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:238](../packages/steps/src/last-slot.ts#L238)</sub>
+[packages/steps/src/last-slot.ts:258](../packages/steps/src/last-slot.ts#L258)</sub>
 
 #### `lastSlotSignature`
 
@@ -2761,7 +2785,7 @@ whether it runs before or after the alignment rotation. The alignment's job is t
 rotation for execution, not to make recognition work.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:106](../packages/steps/src/last-slot.ts#L106)</sub>
+[packages/steps/src/last-slot.ts:107](../packages/steps/src/last-slot.ts#L107)</sub>
 
 #### `llOriented`
 
@@ -2774,16 +2798,52 @@ The whole last layer oriented — OLL's goal.
 <sub>@moishy/steps ·
 [packages/steps/src/last-layer.ts:50](../packages/steps/src/last-layer.ts#L50)</sub>
 
+#### `mirroredLookup`
+
+```ts
+function mirroredLookup(
+  set: AlgSet,
+  slots: readonly F2lSlot[],
+  sigAt: (slot: F2lSlot) => (s: CubeState) => string,
+): CaseLookup;
+```
+
+`set` recognized and solved on whichever of `slots` is open as the cube is held: the set mirrored
+onto that slot (`mirroredToSlot`), keyed by `sigAt(slot)` on the held view (`heldOpenSlot`). Its
+phase runs `frameRelative`, so it never adds a rotation.
+
+Cases are indexed on the same held view, not on the normalized state as `aufInvariantLookup` does: a
+case whose alg turns the cube derives a state held turned, and only the held view reads that the
+same way as a live state with the same pieces in front of the solver.
+
+<sub>@moishy/steps · [packages/steps/src/mirror.ts:151](../packages/steps/src/mirror.ts#L151)</sub>
+
 #### `mirroredToSlot`
 
 ```ts
 function mirroredToSlot(set: AlgSet, slot: F2lSlot): AlgSet;
 ```
 
-`set` with every alg carried from the front-right slot onto `slot`.
+`set` with every alg carried from the front-right slot onto `slot`, by a mirror or a `y2`.
 
-<sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:175](../packages/steps/src/zz-last-slot.ts#L175)</sub>
+<sub>@moishy/steps · [packages/steps/src/mirror.ts:68](../packages/steps/src/mirror.ts#L68)</sub>
+
+#### `mirrorSteps`
+
+```ts
+function mirrorSteps(
+  key: string,
+  id: string,
+  label: string | undefined,
+  make: (mirror: Mirror) => Step | Step[],
+): Step[];
+```
+
+One version of a step per `Mirror` value, for a method's mirror technique `key` (see
+`techniqueSteps` in cubing-core): `make` builds the step, or the versions another technique already
+split it into, for each mirror.
+
+<sub>@moishy/steps · [packages/steps/src/mirror.ts:43](../packages/steps/src/mirror.ts#L43)</sub>
 
 #### `ocllLookup`
 
@@ -2817,7 +2877,7 @@ function oclsGoal(s: CubeState): boolean;
 OCLS's goal: F2L, every edge and every corner oriented.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:83](../packages/steps/src/zz-last-slot.ts#L83)</sub>
+[packages/steps/src/zz-last-slot.ts:75](../packages/steps/src/zz-last-slot.ts#L75)</sub>
 
 #### `oclsSignature`
 
@@ -2828,18 +2888,19 @@ function oclsSignature(): (s: CubeState) => string;
 OCLS: the pair, and the twist of every corner it can disturb.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:140](../packages/steps/src/zz-last-slot.ts#L140)</sub>
+[packages/steps/src/zz-last-slot.ts:136](../packages/steps/src/zz-last-slot.ts#L136)</sub>
 
 #### `oclsStep`
 
 ```ts
-function oclsStep(ocls: AlgSet, oll: AlgSet, opts?: StepOpts): Step;
+function oclsStep(ocls: AlgSet, oll: AlgSet, opts?: MirrorOpts): Step;
 ```
 
-OCLS as a step (ZZ-C): the last pair in and the corners oriented, after three pairs.
+OCLS as a step (ZZ-C): the last pair in and the corners oriented, after three pairs. With `mirror`,
+on the front-left slot too, or any slot, by mirroring.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:273](../packages/steps/src/zz-last-slot.ts#L273)</sub>
+[packages/steps/src/zz-last-slot.ts:251](../packages/steps/src/zz-last-slot.ts#L251)</sub>
 
 #### `ollLookup`
 
@@ -2863,17 +2924,15 @@ Full OLL as a step: orient the last layer in one alg.
 <sub>@moishy/steps ·
 [packages/steps/src/last-layer.ts:176](../packages/steps/src/last-layer.ts#L176)</sub>
 
-#### `oneSlotOpen`
+#### `onlyOpen`
 
 ```ts
-function oneSlotOpen(s: CubeState): boolean;
+function onlyOpen(n: CubeState): F2lSlot | null;
 ```
 
-Where ZZ-CT's any-slot TSLE can take over: the cube upright and at most one slot open, wherever it
-is. The end condition for the three pairs before it.
+The one open slot, if exactly one.
 
-<sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:78](../packages/steps/src/zz-last-slot.ts#L78)</sub>
+<sub>@moishy/steps · [packages/steps/src/mirror.ts:111](../packages/steps/src/mirror.ts#L111)</sub>
 
 #### `openSlots`
 
@@ -2884,6 +2943,17 @@ function openSlots(s: CubeState): F2lSlot[];
 The slots still open, in fixed order.
 
 <sub>@moishy/steps · [packages/steps/src/f2l.ts:97](../packages/steps/src/f2l.ts#L97)</sub>
+
+#### `openWithin`
+
+```ts
+function openWithin(slots: readonly F2lSlot[]): (s: CubeState) => boolean;
+```
+
+The cube upright and at most one slot open, that one physically among `slots`: where a last-slot
+step of that mirror can take over, and so the end condition for the pairs before it.
+
+<sub>@moishy/steps · [packages/steps/src/mirror.ts:84](../packages/steps/src/mirror.ts#L84)</sub>
 
 #### `pllLookup`
 
@@ -3009,17 +3079,34 @@ How many of the four slots are solved.
 
 <sub>@moishy/steps · [packages/steps/src/f2l.ts:90](../packages/steps/src/f2l.ts#L90)</sub>
 
+#### `threePairsFor`
+
+```ts
+function threePairsFor(
+  mirror: Mirror,
+  cases: Readonly<Record<F2lSlot, CaseLookup>>,
+  greedyCases: CaseLookup,
+  opts?: { id?: string; label?: string },
+): Step;
+```
+
+`f2lThreePairStep` leaving a slot a last-slot step at `mirror` can take: within a `y` of the front
+for `"off"` (the step aligns), else one of the mirror's slots as the cube is held.
+
+<sub>@moishy/steps ·
+[packages/steps/src/last-slot.ts:300](../packages/steps/src/last-slot.ts#L300)</sub>
+
 #### `tsleAnySlotGoal`
 
 ```ts
 function tsleAnySlotGoal(s: CubeState): boolean;
 ```
 
-Any-slot TSLE's goal: every F2L edge in, every corner oriented, and every D-layer corner home but at
-most one — the open slot's, free in the U layer or in any one D-layer slot.
+TSLE's goal when mirrored: every F2L edge in, every corner oriented, and every D-layer corner home
+but at most one — the open slot's, free in the U layer or in any one D-layer slot.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:104](../packages/steps/src/zz-last-slot.ts#L104)</sub>
+[packages/steps/src/zz-last-slot.ts:96](../packages/steps/src/zz-last-slot.ts#L96)</sub>
 
 #### `tsleGoal`
 
@@ -3031,7 +3118,7 @@ TSLE's goal: F2L but for the front-right corner, and every corner oriented — t
 is either home or in the U layer with its D colour up.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:92](../packages/steps/src/zz-last-slot.ts#L92)</sub>
+[packages/steps/src/zz-last-slot.ts:84](../packages/steps/src/zz-last-slot.ts#L84)</sub>
 
 #### `tsleSignature`
 
@@ -3042,12 +3129,12 @@ function tsleSignature(): (s: CubeState) => string;
 TSLE: where the edge is, and the twist of all five free corners. Which corner is where is TTLL's.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:148](../packages/steps/src/zz-last-slot.ts#L148)</sub>
+[packages/steps/src/zz-last-slot.ts:144](../packages/steps/src/zz-last-slot.ts#L144)</sub>
 
 #### `tsleStep`
 
 ```ts
-function tsleStep(tsle: AlgSet, oll: AlgSet, opts?: AnySlotOpts): Step;
+function tsleStep(tsle: AlgSet, oll: AlgSet, opts?: MirrorOpts): Step;
 ```
 
 TSLE as a step (ZZ-CT): the last edge in and every corner oriented, after three pairs.
@@ -3055,11 +3142,11 @@ TSLE as a step (ZZ-CT): the last edge in and every corner oriented, after three 
 Six of its cases are OCLL (edge in, slot corner untwisted), and the source defers to OCLL for them;
 so does this.
 
-With `anySlot` the open slot may be any of the four: the alg is the front-right one mirrored onto
-it, and `ttllStep` with `anySlot` turns the D layer to finish.
+With `mirror` the open slot may be the front-left too, or any slot: the alg is the front-right one
+mirrored onto it, and `ttllStep` at the same mirror turns the D layer to finish.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:309](../packages/steps/src/zz-last-slot.ts#L309)</sub>
+[packages/steps/src/zz-last-slot.ts:298](../packages/steps/src/zz-last-slot.ts#L298)</sub>
 
 #### `ttllSignature`
 
@@ -3070,22 +3157,22 @@ function ttllSignature(): (s: CubeState) => string;
 TTLL: which of the five corners and four edges is where.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:152](../packages/steps/src/zz-last-slot.ts#L152)</sub>
+[packages/steps/src/zz-last-slot.ts:148](../packages/steps/src/zz-last-slot.ts#L148)</sub>
 
 #### `ttllStep`
 
 ```ts
-function ttllStep(ttll: AlgSet, pll: AlgSet, opts?: AnySlotOpts): Step;
+function ttllStep(ttll: AlgSet, pll: AlgSet, opts?: MirrorOpts): Step;
 ```
 
 TTLL as a step (ZZ-CT): the last layer and the slot's corner in one alg, after TSLE. With the corner
 already home it is a PLL.
 
-With `anySlot` the hole may be at any D-layer corner: the alg turns the D layer to bring it to the
-front-right, does the TTLL, and turns it back (`D2 <ttll> D2` for the back-left).
+With `mirror` the hole may be at another D-layer corner: the alg turns the D layer to bring it to
+the front-right, does the TTLL, and turns it back (`D2 <ttll> D2` for the back-left).
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:328](../packages/steps/src/zz-last-slot.ts#L328)</sub>
+[packages/steps/src/zz-last-slot.ts:321](../packages/steps/src/zz-last-slot.ts#L321)</sub>
 
 #### `twoGllStep`
 
@@ -3097,7 +3184,7 @@ function twoGllStep(zbll: AlgSet, pll: AlgSet, opts?: StepOpts): Step;
 — 84 of the 472, plus the four EPLLs for the corners-solved states ZBLL omits.
 
 <sub>@moishy/steps ·
-[packages/steps/src/zz-last-slot.ts:344](../packages/steps/src/zz-last-slot.ts#L344)</sub>
+[packages/steps/src/zz-last-slot.ts:340](../packages/steps/src/zz-last-slot.ts#L340)</sub>
 
 #### `variantSlot`
 
@@ -3115,7 +3202,7 @@ The slot and case id a chosen variant came from (see `anySlotLookup`).
 function wvSvExtra(
   wv: AlgSet,
   sv: AlgSet,
-  opts?: { id?: string; region?: [string, string]; pll?: AlgSet },
+  opts?: { id?: string; region?: [string, string]; pll?: AlgSet; technique?: string },
 ): Extra;
 ```
 
@@ -3141,7 +3228,7 @@ passes `pll`, and the splice finishes the solve with a PLL step of its own:
 `region: ["zbls", "zbll"]`.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:357](../packages/steps/src/last-slot.ts#L357)</sub>
+[packages/steps/src/last-slot.ts:411](../packages/steps/src/last-slot.ts#L411)</sub>
 
 #### `wvSvSignature`
 
@@ -3163,7 +3250,7 @@ only when the FR pair itself was the last one in: with FL or BR last, 0 of the 2
 solved, even after the alignment `y`.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:325](../packages/steps/src/last-slot.ts#L325)</sub>
+[packages/steps/src/last-slot.ts:379](../packages/steps/src/last-slot.ts#L379)</sub>
 
 #### `xcrossSearch`
 
@@ -3210,7 +3297,7 @@ function zblsPhase(set: AlgSet, id?: string): AlgorithmicPhase;
 The ZBLS phase itself: last slot in, every edge oriented.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:162](../packages/steps/src/last-slot.ts#L162)</sub>
+[packages/steps/src/last-slot.ts:172](../packages/steps/src/last-slot.ts#L172)</sub>
 
 #### `zblsReplacement`
 
@@ -3220,7 +3307,7 @@ function zblsReplacement(
   eoll: AlgSet,
   f2lCases: Readonly<Record<F2lSlot, CaseLookup>>,
   greedyCases: CaseLookup,
-  opts?: { id?: string; region?: [string, string] },
+  opts?: { id?: string; region?: [string, string]; technique?: string },
 ): Replacement;
 ```
 
@@ -3250,12 +3337,16 @@ open is decided by the three inserts, not by the last one. Its Steps are `f2l` a
 in the lookahead scope for the first to weigh the second.
 
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:199](../packages/steps/src/last-slot.ts#L199)</sub>
+[packages/steps/src/last-slot.ts:209](../packages/steps/src/last-slot.ts#L209)</sub>
 
 #### `zblsStep`
 
 ```ts
-function zblsStep(zbls: AlgSet, eoll: AlgSet, opts?: { id?: string; label?: string }): Step;
+function zblsStep(
+  zbls: AlgSet,
+  eoll: AlgSet,
+  opts?: { id?: string; label?: string; mirror?: Mirror },
+): Step;
 ```
 
 ZBLS as a core Step: the last slot in and every edge oriented, after `f2lThreePairStep`.
@@ -3264,8 +3355,12 @@ Two strategies, of which exactly one applies. `zbls` aligns the open slot and in
 `eoll` is for the fourth pair having gone in by itself: there is no slot to insert into and so no
 ZBLS case, and the edges are oriented with one of EOLL's three algs.
 
+With `mirror` `"left"` or `"all"` it does not rotate: the alg is mirrored onto the open slot as the
+cube is held, the front-left only or any of the four (see `mirror.ts`). Follow it with
+`threePairsFor` at the same mirror.
+
 <sub>@moishy/steps ·
-[packages/steps/src/last-slot.ts:284](../packages/steps/src/last-slot.ts#L284)</sub>
+[packages/steps/src/last-slot.ts:324](../packages/steps/src/last-slot.ts#L324)</sub>
 
 #### `zzF2lStep`
 
@@ -3562,6 +3657,38 @@ The front 2x2x2 of the bottom-left block: corner DLF, edges DF, DL, FL.
 
 <sub>@moishy/steps · [packages/steps/src/blocks.ts:93](../packages/steps/src/blocks.ts#L93)</sub>
 
+#### `frontRightOpen`
+
+```ts
+const frontRightOpen: (s: CubeState) => boolean;
+```
+
+Where ZZ's last-slot steps can take over: the cube upright and at most one slot open, that one
+physically at the front-right. The end condition for the three pairs before them.
+
+<sub>@moishy/steps ·
+[packages/steps/src/zz-last-slot.ts:63](../packages/steps/src/zz-last-slot.ts#L63)</sub>
+
+#### `MIRROR_SLOTS`
+
+```ts
+const MIRROR_SLOTS: Readonly<Record<Mirror, readonly F2lSlot[]>>;
+```
+
+The slots each mirror takes.
+
+<sub>@moishy/steps · [packages/steps/src/mirror.ts:53](../packages/steps/src/mirror.ts#L53)</sub>
+
+#### `MIRRORS`
+
+```ts
+const MIRRORS: readonly Mirror[];
+```
+
+Every `Mirror` value, in order: the values of a method's mirror technique.
+
+<sub>@moishy/steps · [packages/steps/src/mirror.ts:36](../packages/steps/src/mirror.ts#L36)</sub>
+
 #### `ROUX_FB`
 
 ```ts
@@ -3684,6 +3811,16 @@ The four F2L slots, named by their home position in the fixed frame.
 
 <sub>@moishy/steps · [packages/steps/src/f2l.ts:42](../packages/steps/src/f2l.ts#L42)</sub>
 
+#### `Mirror`
+
+```ts
+type Mirror = "off" | "left" | "all";
+```
+
+Whether a last-slot step mirrors, and onto which slots: see the module comment.
+
+<sub>@moishy/steps · [packages/steps/src/mirror.ts:33](../packages/steps/src/mirror.ts#L33)</sub>
+
 ## `@moishy/apb`
 
 Version 2.0.0.
@@ -3799,7 +3936,7 @@ Lookahead defaults to depth 1 across every adjacent pair of core steps. Across `
 the order race minimises F2L plus the OLL it leaves, and will knowingly take a dearer F2L for a
 cheaper OLL.
 
-<sub>@moishy/cfop · [packages/cfop/src/cfop.ts:311](../packages/cfop/src/cfop.ts#L311)</sub>
+<sub>@moishy/cfop · [packages/cfop/src/cfop.ts:317](../packages/cfop/src/cfop.ts#L317)</sub>
 
 #### `VERSION`
 
@@ -3849,7 +3986,7 @@ Lookahead defaults to depth 1, as in every method here, so each step weighs the 
 far ahead to look is the caller's choice, and it matters more in ZB than in CFOP; see the README for
 what each depth, and none, measures at.
 
-<sub>@moishy/zb · [packages/zb/src/zb.ts:143](../packages/zb/src/zb.ts#L143)</sub>
+<sub>@moishy/zb · [packages/zb/src/zb.ts:160](../packages/zb/src/zb.ts#L160)</sub>
 
 ## `@moishy/zz`
 
@@ -3888,4 +4025,4 @@ The ZZ method (ZZ-A): EOCross, ZZ F2L, ZBLL.
 Lookahead defaults to depth 1, so the first step weighs the F2L it leaves and F2L the ZBLL it
 leaves.
 
-<sub>@moishy/zz · [packages/zz/src/zz.ts:198](../packages/zz/src/zz.ts#L198)</sub>
+<sub>@moishy/zz · [packages/zz/src/zz.ts:214](../packages/zz/src/zz.ts#L214)</sub>

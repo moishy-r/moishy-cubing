@@ -43,10 +43,13 @@ import {
   f2lOrderedStep,
   f2lSlotLookups,
   f2lThreePairStep,
-  frontRightOpen,
+  type Mirror,
+  MIRROR_SLOTS,
+  MIRRORS,
+  mirrorSteps,
   ocllStep,
   oclsStep,
-  oneSlotOpen,
+  openWithin,
   pllStep,
   tsleStep,
   ttllStep,
@@ -123,29 +126,34 @@ const collEpll: Replacement = {
 // --- Last-slot variants ---------------------------------------------------------
 //
 // Each replaces F2L and ZBLL with three pairs, one last-slot alg and a smaller last layer. The
-// last-slot sets are authored for the front-right slot and ZZ cannot rotate one there — a `y`
-// would turn every `R` into a `B` and flip edges. For OCLS and CPLS the three pairs therefore
-// leave exactly that slot open. ZZ-CT takes any slot: a mirror or a `y2` keeps edge
-// orientation, so TSLE is mirrored onto the open slot, and a D-layer turn brings that slot's
-// corner round to the front-right for TTLL, undone after it. Pair the first two in the
-// lookahead scope so the inserts see the last slot coming.
+// last-slot sets are authored for the front-right slot and ZZ cannot rotate another slot there —
+// a `y` would turn every `R` into a `B` and flip edges. It can mirror, which keeps edge
+// orientation, so each set has a choosable technique of its own, its mirroring:
+//
+// - `off`: the three pairs leave the front-right slot open.
+// - `left`: the front-right or the front-left, the alg mirrored left-right for the latter.
+// - `all`: any slot, mirrored front-back for back-right and both ways (a `y2`) for back-left.
+//
+// TSLE leaves the slot's corner out, and off the front-right TTLL turns the D layer to bring it
+// round and turns it back. The defaults are what cubers use: OCLS and TSLE mirrored to the left,
+// CPLS on the front-right only, its mirrored recognition being the hard one. Pair the first two
+// steps in the lookahead scope so the inserts see the last slot coming.
 
 /**
  * F2L but one pair, by the `f2l` technique: three slots' pairs in every order, or the two blocks
- * with one stopping at its square. The pair left out is the front-right one, or with `anySlot`
- * whichever is cheapest.
+ * with one stopping at its square, leaving open a slot `mirror` takes.
  */
-const threePairs = (id: string, anySlot = false): Step[] =>
-  techniqueSteps("f2l", id, "ZZ F2L-1", {
-    pairs: anySlot
-      ? f2lThreePairStep(ZZ_F2L_SLOTS, ZZ_F2L_ANY, { id, endCondition: oneSlotOpen })
-      : f2lThreePairStep(ZZ_F2L_SLOTS, ZZ_F2L_ANY, {
-        id,
-        slots: ["bl", "br", "fl"],
-        endCondition: frontRightOpen,
-      }),
-    blocks: zzF2lStep({ ...SEARCH, id, leave: anySlot ? ["fr", "fl", "bl", "br"] : ["fr"] }),
+const threePairs = (id: string, mirror: Mirror): Step[] => {
+  const slots = MIRROR_SLOTS[mirror];
+  return techniqueSteps("f2l", id, "ZZ F2L-1", {
+    pairs: f2lThreePairStep(ZZ_F2L_SLOTS, ZZ_F2L_ANY, {
+      id,
+      ...(mirror === "off" ? { slots: ["bl", "br", "fl"] } : {}),
+      endCondition: openWithin(slots),
+    }),
+    blocks: zzF2lStep({ ...SEARCH, id, leave: slots }),
   });
+};
 
 /** ZZ-C: the last pair in with the corners oriented (OCLS), then PLL. */
 const zzC: Replacement = {
@@ -153,7 +161,11 @@ const zzC: Replacement = {
   label: "ZZ-C (OCLS + PLL)",
   region: ["zzF2l", "zbll"],
   mode: "force",
-  steps: [...threePairs("zzF2l3c"), oclsStep(oclsSet, ollSet), pllStep(pllSet)],
+  steps: [
+    ...mirrorSteps("oclsMirror", "zzF2l3c", "ZZ F2L-1", (r) => threePairs("zzF2l3c", r)),
+    ...mirrorSteps("oclsMirror", "ocls", "OCLS", (mirror) => oclsStep(oclsSet, ollSet, { mirror })),
+    pllStep(pllSet),
+  ],
 };
 
 /** ZZ-D: the last pair in with the corners permuted (CPLS), then 2GLL. */
@@ -162,13 +174,17 @@ const zzD: Replacement = {
   label: "ZZ-D (CPLS + 2GLL)",
   region: ["zzF2l", "zbll"],
   mode: "force",
-  steps: [...threePairs("zzF2l3d"), cplsStep(cplsSet, pllSet), twoGllStep(zbllSet, pllSet)],
+  steps: [
+    ...mirrorSteps("cplsMirror", "zzF2l3d", "ZZ F2L-1", (r) => threePairs("zzF2l3d", r)),
+    ...mirrorSteps("cplsMirror", "cpls", "CPLS", (mirror) => cplsStep(cplsSet, pllSet, { mirror })),
+    twoGllStep(zbllSet, pllSet),
+  ],
 };
 
 /**
  * ZZ-CT: the last edge in with every corner oriented (TSLE), the slot's corner left free; then
- * TTLL, the last layer and that corner in one alg. The last slot can be any of the four: TSLE
- * mirrored onto it, then TTLL between a D-layer turn and its undo (`D2 <ttll> D2` for back-left).
+ * TTLL, the last layer and that corner in one alg, between a D-layer turn and its undo when the
+ * slot is not the front-right (`D2 <ttll> D2` for back-left).
  */
 const zzCT: Replacement = {
   id: "zzCT",
@@ -176,9 +192,9 @@ const zzCT: Replacement = {
   region: ["zzF2l", "zbll"],
   mode: "force",
   steps: [
-    ...threePairs("zzF2l3ct", true),
-    tsleStep(tsleSet, ollSet, { anySlot: true }),
-    ttllStep(ttllSet, pllSet, { anySlot: true }),
+    ...mirrorSteps("tsleMirror", "zzF2l3ct", "ZZ F2L-1", (r) => threePairs("zzF2l3ct", r)),
+    ...mirrorSteps("tsleMirror", "tsle", "TSLE", (mirror) => tsleStep(tsleSet, ollSet, { mirror })),
+    ...mirrorSteps("tsleMirror", "ttll", "TTLL", (mirror) => ttllStep(ttllSet, pllSet, { mirror })),
   ],
 };
 
@@ -201,6 +217,9 @@ export const zzDefinition: MethodDefinition = {
   label: "ZZ",
   techniques: {
     f2l: { label: "F2L", values: ["pairs", "blocks"], default: "pairs" },
+    oclsMirror: { label: "OCLS mirroring", values: [...MIRRORS], default: "left", choosable: true },
+    cplsMirror: { label: "CPLS mirroring", values: [...MIRRORS], default: "off", choosable: true },
+    tsleMirror: { label: "TSLE mirroring", values: [...MIRRORS], default: "left", choosable: true },
   },
   steps: [eoCross, ...zzF2l, zbll],
   replacements: [eoLine, ocllPll, collEpll, zzC, zzD, zzCT],

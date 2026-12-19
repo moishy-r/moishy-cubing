@@ -67,8 +67,8 @@ function def(extra: Partial<MethodDefinition> = {}): MethodDefinition {
 
 Deno.test("techniqueSteps lists one Step per value under one id and label", () => {
   assertEquals(ll.map((s) => [s.id, s.label, s.technique]), [
-    ["ll", "Last layer", { key: "ll", value: "pairs" }],
-    ["ll", "Last layer", { key: "ll", value: "blocks" }],
+    ["ll", "Last layer", { ll: "pairs" }],
+    ["ll", "Last layer", { ll: "blocks" }],
   ]);
 });
 
@@ -167,5 +167,79 @@ Deno.test("technique: pinning a strategy of the version not in use says so", asy
       }),
     SettingsError,
     `belongs to its "pairs" version, but technique "ll" is "blocks" (set by "line")`,
+  );
+});
+
+const choosable = (): MethodDefinition =>
+  def({ techniques: { ll: { values: ["pairs", "blocks"], default: "pairs", choosable: true } } });
+
+Deno.test("technique: the caller chooses a choosable one in settings.techniques", async () => {
+  const m = new Method(choosable());
+  const settings = { techniques: { ll: "blocks" } };
+  assertEquals(m.techniques(settings), { ll: "blocks" });
+  const r = await m.solve(SEXY, settings);
+  assertEquals(r.segments.map((s) => s.strategyId), ["first-noop", "alg"]);
+});
+
+Deno.test("technique: only a choosable one can be chosen, and only with a value it offers", async () => {
+  await assertRejects(
+    () => new Method(def()).solve(SEXY, { techniques: { ll: "blocks" } }),
+    SettingsError,
+    "not choosable",
+  );
+  await assertRejects(
+    () => new Method(choosable()).solve(SEXY, { techniques: { ll: "rows" } }),
+    SettingsError,
+    `offers ["pairs","blocks"]`,
+  );
+  await assertRejects(
+    () => new Method(choosable()).solve(SEXY, { techniques: { nope: "x" } }),
+    SettingsError,
+    `undeclared technique "nope"`,
+  );
+});
+
+Deno.test("technique: a choice and a setter must agree", async () => {
+  const m = new Method(choosable());
+  const on = { line: { enabled: true } };
+  await assertRejects(
+    () => m.solve(SEXY, { techniques: { ll: "pairs" }, replacements: on }),
+    SettingsError,
+    `chosen as "pairs", but replacement "line" sets it to "blocks"`,
+  );
+  // The same value is no conflict.
+  assertEquals(m.techniques({ techniques: { ll: "blocks" }, replacements: on }), { ll: "blocks" });
+});
+
+Deno.test("technique: a step two techniques shape has a version per combination", async () => {
+  const versions = (tag: string) =>
+    techniqueSteps("ll", "ll", "Last layer", {
+      pairs: { id: "x", strategies: [{ ...search, id: `search-${tag}` }] },
+      blocks: { id: "x", strategies: [{ ...alg, id: `alg-${tag}` }] },
+    });
+  const both = techniqueSteps("reach", "ll", undefined, {
+    near: versions("near"),
+    far: versions("far"),
+  });
+  assertEquals(both.map((s) => s.technique), [
+    { ll: "pairs", reach: "near" },
+    { ll: "blocks", reach: "near" },
+    { ll: "pairs", reach: "far" },
+    { ll: "blocks", reach: "far" },
+  ]);
+  const techniques = {
+    ll: { values: ["pairs", "blocks"], default: "pairs" },
+    reach: { values: ["near", "far"], default: "near", choosable: true },
+  };
+  const m = new Method(def({ techniques, steps: [noop("first"), ...both] }));
+  const r = await m.solve(SEXY, {
+    techniques: { reach: "far" },
+    replacements: { line: { enabled: true } },
+  });
+  assertEquals(r.segments.map((s) => s.strategyId), ["line-noop", "alg-far"]);
+  assertThrows(
+    () => new Method(def({ techniques, steps: [noop("first"), ...both.slice(1)] })).techniques(),
+    SettingsError,
+    `no version for technique "ll" = "pairs" and technique "reach" = "near"`,
   );
 });

@@ -327,10 +327,12 @@ happens to leave the cross solved would silently switch to pairs.
 So a step that a method does more than one way is a **technique**. The method declares a key and its
 values, `techniques: { f2l: { values: ["pairs", "blocks"], default: "pairs" } }`. Each step it
 affects is listed once per value, as whole Steps sharing an id, each tagged
-`technique: { key, value }` (`techniqueSteps` builds them). A Replacement may
-`sets: { f2l: "blocks" }`. Before solving, one pass works out the active value per key and keeps
-each step's version for it, in the core list and in every unit. Everything after that pass sees
-plain Steps, so the runner, lookahead, scope pairs and `stepOptions` are untouched.
+`technique: { f2l: "pairs" }` (`techniqueSteps` builds them). A step two techniques shape is listed
+once per combination, tagged with both: ZZ-C's F2L-1 has a version for every pairing of `f2l` and
+OCLS mirroring. A Replacement may `sets: { f2l: "blocks" }`. Before solving, one pass works out the
+active value per key and keeps each step's version for it, in the core list and in every unit.
+Everything after that pass sees plain Steps, so the runner, lookahead, scope pairs and `stepOptions`
+are untouched.
 
 - **Only `force` units may set one.** A `prefer` or `compete` unit does not always run, so the value
   would only be known mid-solve. Carrying it through the solve and the compete race is the cost of
@@ -341,8 +343,20 @@ plain Steps, so the runner, lookahead, scope pairs and `stepOptions` are untouch
 - **Static completeness.** A step without a version for some value of its key is a `SettingsError`
   whatever the settings, as are an undeclared key and two enabled setters that disagree. Pinning a
   strategy of a version not in use is reported as exactly that.
-- **No user setting.** A technique follows from the units enabled. A caller who wants blocks enables
-  the unit that implies them.
+- **Chosen only where it is a choice.** A technique that follows from another option (ZZ's F2L by
+  blocks after an EOLine) has no user setting: the caller enables the unit that implies it. One the
+  method marks `choosable` is set directly in `SolverSettings.techniques`, and a choice that
+  disagrees with a unit that `sets` it is a `SettingsError`.
+
+The choosable ones so far are last-slot **mirroring**. Every last-slot set is authored for the
+front-right slot. A method can take another slot by turning the cube (`off`: CFOP's and ZB's `y`
+alignment, or in ZZ, which cannot rotate, leaving the front-right open), or by mirroring the alg
+onto it, which keeps edge orientation (`left`: the front-left too; `all`: any slot). Which slots the
+three pairs may leave open depends on it, and that has to be in their own goal rather than left to
+lookahead, which is why mirroring is a technique on F2L-1 and the last-slot step together, and not a
+strategy choice on the last-slot step. Each set has its own key, named for what it chooses
+(`cplsMirror`, not `cpls`), because cubers mirror some sets and not others: ZZ's defaults are OCLS
+and TSLE `left`, CPLS `off`; ZBLS and WV/SV default to `off`.
 
 ### Overlapping Regions
 

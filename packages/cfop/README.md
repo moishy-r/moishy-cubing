@@ -48,11 +48,15 @@ All off by default; enable them through `settings.replacements` / `settings.extr
   planned in inspection — see `src/cfop.ts`.
 - **`zbls`** — insert three pairs, then the last with an alg that orients the last-layer edges.
   `compete`; measured under MCC it never paid for itself alone, since full OLL was already cheap.
+  Its mirroring is the choosable technique `zblsMirror`: `off` (default) turns the open slot to the
+  front-right with a `y`; `left` and `all` mirror the alg onto the front-left or any slot instead.
+  Forced, over 40 scrambles (moves / cost at lookahead 1): `off` 49.85 / 66.53, `left` 50.23 /
+  65.83, `all` 49.08 / 64.88.
 - **`zbll`** — the whole last layer in one alg, when the edges are oriented. With `zbls`, this is
   ZB.
 - **`collEpll`** — corners in one alg, then an edge permutation; same condition as `zbll`.
 - **`winterSummerVariation`** — Winter/Summer Variation: finish the last pair and orient the corners
-  together.
+  together. Its mirroring is the choosable technique `wvSvMirror`, as for `zbls`.
 - **`twoLookOll`** — two-look OLL: orient the edges (3 cases), then the corners (7), instead of one
   of 57. `force`, since it describes what you know rather than a route to race. Measured over 40
   random scrambles: OLL 7.8 → 14.6 moves, the whole solve 50.3 → 58.4.

@@ -281,32 +281,49 @@
       String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
     const DEF = zzDefinition;
-    // A step a method does more than one way (a technique, e.g. ZZ's F2L by pairs or by blocks)
-    // is listed once per way, under one id. The solver keeps the version for the active
-    // technique: the method's default, or what an enabled force replacement `sets`.
-    const ver = (step) => step.technique?.value ?? "";
+    // A step a method does more than one way (a technique, e.g. ZZ's F2L by pairs or by blocks,
+    // or whether a last-slot set is mirrored) is listed once per way, under one id, tagged with the value of
+    // each technique it follows. The solver keeps the version for the active values: the
+    // method's default, the caller's choice for a choosable one, or what an enabled force
+    // replacement `sets`.
+    const ver = (step) =>
+      step.technique ? Object.entries(step.technique).map(([k, v]) => `${k}=${v}`).join(",") : "";
+    const tag = (step) => (step.technique ? { "data-tech": ver(step) } : {});
     function activeTechniques() {
       const active = {}, by = {};
       for (const [k, t] of Object.entries(DEF.techniques ?? {})) active[k] = t.default;
+      for (const sel of document.querySelectorAll(".tech-choose")) {
+        if (sel.value !== DEF.techniques[sel.dataset.key].default) {
+          active[sel.dataset.key] = sel.value;
+          by[sel.dataset.key] = "chosen";
+        }
+      }
       for (const r of DEF.replacements ?? []) {
         const on = document.querySelector(`.rep-en[data-id="${r.id}"]`)?.checked;
         if (!on || !r.sets) continue;
-        for (const [k, v] of Object.entries(r.sets)) (active[k] = v), (by[k] = r.label ?? r.id);
+        for (const [k, v] of Object.entries(r.sets)) {
+          active[k] = v;
+          by[k] = `set by ${r.label ?? r.id}`;
+        }
       }
       return { active, by };
     }
-    const inUse = (step) =>
-      !step.technique || activeTechniques().active[step.technique.key] === step.technique.value;
+    const matches = (tech, active) =>
+      !tech || tech.split(",").every((kv) => {
+        const [k, v] = kv.split("=");
+        return active[k] === v;
+      });
+    const inUse = (step) => matches(ver(step), activeTechniques().active);
     // Show only the versions in use, and say which technique is in effect and why.
     function refreshTechniques() {
       const { active, by } = activeTechniques();
-      document.querySelectorAll("[data-tkey]").forEach((n) => {
-        n.style.display = active[n.dataset.tkey] === n.dataset.ver ? "" : "none";
+      document.querySelectorAll("[data-tech]").forEach((n) => {
+        n.style.display = matches(n.dataset.tech, active) ? "" : "none";
       });
       const note = document.getElementById("techNote");
       if (note) {
         note.textContent = Object.entries(active).map(([k, v]) =>
-          `${DEF.techniques[k].label ?? k}: ${v}${by[k] ? ` (set by ${by[k]})` : " (default)"}`
+          `${DEF.techniques[k].label ?? k}: ${v} (${by[k] ?? "default"})`
         ).join(" · ");
       }
     }
@@ -437,6 +454,20 @@
       ),
     );
 
+    // Choosable techniques, e.g. a last-slot set's mirroring: off (front-right only, turning
+    // another slot there with a `y` where the method can), left (front-left mirrored too), or all.
+    for (const [k, t] of Object.entries(DEF.techniques ?? {})) {
+      if (!t.choosable) continue;
+      const sel = el(
+        "select",
+        { class: "tech-choose", "data-key": k },
+        ...t.values.map((v) => el("option", { value: v }, v)),
+      );
+      sel.value = t.default;
+      sel.addEventListener("change", () => refreshTechniques());
+      global.append(el("div", { class: "field inline" }, el("label", {}, t.label ?? k), sel));
+    }
+
     form.append(global);
 
     // Per-step options --------------------------------------------------------
@@ -444,13 +475,14 @@
     stepsBox.append(el("summary", {}, "Per-step strategy & phase-chaining"));
     if (DEF.techniques) stepsBox.append(el("p", { class: "hint", id: "techNote" }));
     for (const step of DEF.steps) {
-      const tech = step.technique ? { "data-tkey": step.technique.key, "data-ver": ver(step) } : {};
-      const unit = el("div", { class: "unit", ...tech });
+      const unit = el("div", { class: "unit", ...tag(step) });
       unit.append(
         el(
           "div",
           { class: "unit-title" },
-          `${step.label ?? step.id}${step.technique ? ` — ${step.technique.value}` : ""} `,
+          `${step.label ?? step.id}${
+            step.technique ? ` — ${Object.values(step.technique).join(", ")}` : ""
+          } `,
           el("span", { class: "unit-meta" }, `(step id: ${step.id})`),
         ),
       );
@@ -564,9 +596,15 @@
               "data-id": u.id,
               "data-step": s.id,
               "data-v": ver(s),
-              ...(s.technique ? { "data-tkey": s.technique.key, "data-ver": ver(s) } : {}),
+              ...tag(s),
             },
-            el("option", { value: "" }, `${s.label ?? s.id}${s.technique ? ` (${ver(s)})` : ""}: Auto`),
+            el(
+              "option",
+              { value: "" },
+              `${s.label ?? s.id}${
+                s.technique ? ` (${Object.values(s.technique).join(", ")})` : ""
+              }: Auto`,
+            ),
           );
           for (const x of s.strategies) {
             pick.append(el("option", { value: x.id }, `Force: ${x.label ?? x.id}`));
@@ -595,7 +633,7 @@
       form.append(buildUnitToggles(DEF.replacements, "rep", "Replacements"));
     }
     if (DEF.extras?.length) form.append(buildUnitToggles(DEF.extras, "ext", "Extras"));
-    document.querySelectorAll(".rep-en").forEach((c) =>
+    document.querySelectorAll(".rep-en,.ext-en").forEach((c) =>
       c.addEventListener("change", refreshTechniques)
     );
 
@@ -661,6 +699,9 @@
       document.querySelectorAll(".st-slack").forEach((i) => (i.value = "2"));
       document.querySelectorAll(".rep-en,.ext-en").forEach((c) => (c.checked = false));
       document.querySelectorAll(".rep-force,.ext-force").forEach((s) => (s.value = ""));
+      document.querySelectorAll(".tech-choose").forEach((s) => {
+        s.value = DEF.techniques[s.dataset.key].default;
+      });
       refreshTechniques();
       oMaxDepth.value = "";
       oTime.value = "";
@@ -718,6 +759,13 @@
       }
       settings.stepOptions = stepOptions;
 
+      // choosable techniques
+      const techniques = {};
+      for (const sel of document.querySelectorAll(".tech-choose")) {
+        techniques[sel.dataset.key] = sel.value;
+      }
+      if (Object.keys(techniques).length) settings.techniques = techniques;
+
       // replacements / extras
       const collectUnits = (list, cls) => {
         const out = {};
@@ -727,7 +775,7 @@
           out[u.id] = { enabled: en, mode };
           const stepOptions = {};
           for (const s of document.querySelectorAll(`.${cls}-force[data-id="${u.id}"]`)) {
-            if (s.dataset.tkey && activeTechniques().active[s.dataset.tkey] !== s.dataset.ver) continue;
+            if (!matches(s.dataset.tech, activeTechniques().active)) continue;
             if (s.value) stepOptions[s.dataset.step] = { forceStrategy: s.value };
           }
           if (Object.keys(stepOptions).length) out[u.id].stepOptions = stepOptions;

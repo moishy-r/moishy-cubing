@@ -71,20 +71,47 @@ layer:
   TTLL then solves the last layer and that corner together.
 
 All three sets are authored for the front-right slot, and ZZ cannot rotate another slot round to it:
-after a `y`, every `R` would be a `B` and flip edges. So for ZZ-C and ZZ-D the three pairs leave
-front-right open. ZZ-CT takes the last slot wherever it is. A mirror keeps edge orientation where a
-`y` does not, so TSLE is the front-right alg reflected onto the open slot: left-right for
-front-left, front-back for back-right, both (a `y2`) for back-left. Then only that slot's corner is
-out, and a D-layer turn brings its slot to the front-right for TTLL, undone after it: back-left is
-`D2 <ttll> D2`. Over the 40 solves below the last slot was front-right 13 times, and another slot
-27. Each set covers every state its step can meet. `@moishy/steps`' `zz-last-slot_test.ts` runs each
-step over its whole state space. The states with nothing left to insert fall through to OCLL, to a
-corner-permuting PLL, or to PLL, as the sources do.
+after a `y`, every `R` would be a `B` and flip edges. It can mirror, though: a reflection keeps edge
+orientation. So each set's **mirroring** is a technique you choose in `settings.techniques`:
+
+| mirror | last slot                                                                      |
+| ------ | ------------------------------------------------------------------------------ |
+| `off`  | front-right only; the three pairs leave it open                                |
+| `left` | front-right, or front-left with the alg mirrored left-right                    |
+| `all`  | any slot: mirrored front-back for back-right, both ways (a `y2`) for back-left |
+
+```ts
+await zz.solve(scramble, {
+  replacements: { zzD: { enabled: true } },
+  techniques: { cplsMirror: "left" },
+});
+```
+
+The keys are `oclsMirror`, `cplsMirror` and `tsleMirror`, and the defaults are what cubers do: OCLS
+and TSLE `left`, CPLS `off`. Off the front-right, TSLE leaves that slot's corner out, and a D-layer
+turn brings its slot to the front-right for TTLL, undone after it: back-left is `D2 <ttll> D2`. Each
+set covers every state its step can meet, at every slot. `@moishy/steps`' `zz-last-slot_test.ts`
+runs each step over its whole state space at each one. The states with nothing left to insert fall
+through to OCLL, to a corner-permuting PLL, or to PLL, as the sources do.
+
+Each value, 40 scrambles (moves at lookahead 1 / cost / moves at lookahead 0; how often each slot
+was last):
+
+| option | `off`                 | `left`                | `all`                 |
+| ------ | --------------------- | --------------------- | --------------------- |
+| `zzC`  | 47.02 / 60.42 / 49.55 | 46.08 / 60.31 / 50.38 | 45.92 / 59.49 / 49.63 |
+| `zzD`  | 44.08 / 57.10 / 49.92 | 44.38 / 57.81 / 49.45 | 43.77 / 56.33 / 48.25 |
+| `zzCT` | 45.15 / 58.90 / 49.60 | 46.17 / 60.17 / 49.90 | 45.50 / 59.62 / 49.23 |
+
+At `left` the front-left was last about half the time for OCLS and TSLE (19 and 17 of 40) and 8
+times for CPLS. The mirrored algs are left-handed, which algSpeed prices higher, so mirroring onto
+more slots is not always cheaper.
 
 ## Speed
 
-Measured on 40 random scrambles, all solved. The first solve in a process also builds the pruning
-tables, about 0.3 s; the times below are after that, at lookahead 1.
+Measured on 40 random scrambles, all solved, each last-slot set at its default mirroring. The first
+solve in a process also builds the pruning tables, about 0.3 s; the times below are after that, at
+lookahead 1.
 
 | route           | moves (lookahead 1) | cost  | s/solve (mean) | slowest | moves (lookahead 0) |
 | --------------- | ------------------- | ----- | -------------- | ------- | ------------------- |
@@ -92,12 +119,12 @@ tables, about 0.3 s; the times below are after that, at lookahead 1.
 | `eoLine`        | 42.23               | 58.26 | 0.188          | 0.347   | 45.80               |
 | `ocllPll`       | 44.38               | 57.88 | 0.036          | 0.054   | 51.85               |
 | `collEpll`      | 43.45               | 57.28 | 0.036          | 0.052   | 49.33               |
-| `zzC`           | 47.02               | 60.42 | 0.036          | 0.047   | 49.55               |
+| `zzC`           | 46.08               | 60.31 | 0.048          | 0.063   | 50.38               |
 | `zzD`           | 44.08               | 57.10 | 0.039          | 0.049   | 49.92               |
-| `zzCT`          | 45.50               | 59.62 | 0.043          | 0.060   | 49.23               |
-| `eoLine`+`zzC`  | 44.58               | 59.90 | 0.027          | 0.042   | 49.70               |
-| `eoLine`+`zzD`  | 43.48               | 58.81 | 0.028          | 0.040   | 48.60               |
-| `eoLine`+`zzCT` | 44.88               | 59.51 | 0.114          | 0.218   | 48.73               |
+| `zzCT`          | 46.17               | 60.17 | 0.040          | 0.053   | 49.90               |
+| `eoLine`+`zzC`  | 44.20               | 59.56 | 0.063          | 0.116   | 48.65               |
+| `eoLine`+`zzD`  | 43.48               | 58.81 | 0.034          | 0.046   | 48.60               |
+| `eoLine`+`zzCT` | 44.55               | 59.18 | 0.058          | 0.089   | 50.25               |
 
 **At lookahead 1 the comparison flatters the last-layer options.** From F2L, a replacement counts as
 one level, so at depth 1 F2L looks ahead to both OCLL and PLL (or COLL and EPLL). Among its couple
@@ -106,11 +133,9 @@ happens about 1 in 72 by chance. ZZ-C's three pairs are inside their own unit, s
 not PLL. At lookahead 0 nothing hunts for skips, and ZZ-C beats ZZ-OP by 2.3 moves, as theory says
 it should. At depth 2 ZZ-C hunts too, skipping PLL on 19 of 40, and the two tie.
 
-**Any-slot ZZ-CT is a little worse at lookahead 1.** Inside a unit each step is a level, so at depth
-1 the three pairs see TSLE but not the D-layer turns that TTLL adds when the slot is not
-front-right. Front-right-only ZZ-CT measured 45.15 moves at depth 1, against 45.50 for any slot. At
-depth 0 any slot wins (49.23 against 49.60), and at depth 2, which sees TTLL, by more (43.00 against
-43.90).
+**Off the front-right, ZZ-CT is a little worse at lookahead 1.** Inside a unit each step is a level,
+so at depth 1 the three pairs see TSLE but not the D-layer turns TTLL adds when the slot is not
+front-right. At depth 2, which sees TTLL, `all` beats `off` (43.00 moves against 43.90).
 
 ## Not yet
 

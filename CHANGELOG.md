@@ -16,9 +16,15 @@ below, a minor bump was.
   `eoLine` over `[eoCross]`, which switches every F2L step to block building searched over `R U L`
   and so combines with any other option, and `ocllPll` (ZZ-OP) and `collEpll` over `[zbll]`, and
   `zzC`, `zzD` and `zzCT` over `[zzF2l, zbll]`: three pairs, then OCLS + PLL, CPLS + 2GLL, or TSLE +
-  TTLL. ZZ-C and ZZ-D leave the front-right slot open; ZZ-CT leaves any slot, mirrors TSLE onto it
-  (a mirror or a `y2` keeps edge orientation, where a `y` does not), and runs TTLL between a D-layer
-  turn and its undo. All are `force`. There is a demo at `/zz-demo/`.
+  TTLL. All are `force`. Each set's mirroring is a choosable technique (`oclsMirror`, `cplsMirror`,
+  `tsleMirror`): `off` leaves the front-right slot open, `left` the front-left too, `all` any slot,
+  the alg mirrored onto it (a mirror or a `y2` keeps edge orientation, where a `y` does not), and
+  off the front-right TTLL runs between a D-layer turn and its undo. Defaults: OCLS and TSLE `left`,
+  CPLS `off`. There is a demo at `/zz-demo/`.
+- `@moishy/zb` and `@moishy/cfop`: ZBLS and WV/SV mirroring, choosable techniques `zblsMirror` and
+  `wvSvMirror`. `off`, the default and the old behaviour, turns the open slot to the front-right
+  with a `y`; `left` and `all` mirror the alg onto the front-left or any slot instead, with no
+  rotation. The demos offer every choosable technique.
 - **`@moishy/algsets/zz-f2l`**: EO-preserving F2L, 83 cases in each of the four slots, every one
   with an alg that keeps the cross, edge orientation and every slot the pair is not in. A test walks
   every placement of a pair after an EOCross and finds each solved. The other packages' `algsets`
@@ -31,19 +37,25 @@ below, a minor bump was.
   alg are fixed or dropped; each module's header lists them.
 - `@moishy/steps`: `eoSearch`, `eoCrossStep`, `eoArrowStep`, `eoLineStep`, `zzF2lStep`,
   `ZZ_F2L_MOVES`, `EO_LINE`, `allEdgesOriented`; `oclsStep`, `cplsStep`, `tsleStep`, `ttllStep`,
-  `twoGllStep`, their goals and signatures, `cornersPermutedUpToAUF`, `frontRightOpen` and
-  `oneSlotOpen`. `tsleStep` and `ttllStep` take `anySlot`, built on `mirroredToSlot` and
-  `adjustedToSlot`, which derive a set for another slot from a front-right one. `f2lThreePairStep`
-  takes `slots` and an `endCondition` that replaces `lastSlotReachable`. `zzF2lStep` takes `id` and
-  `label`, and `leave` (the slots a block-built F2L-1 may leave open).
+  `twoGllStep`, their goals and signatures, `cornersPermutedUpToAUF` and `frontRightOpen`. Last-slot
+  mirroring (`Mirror`: `off`, `left`, `all`): `oclsStep`, `cplsStep`, `tsleStep`, `ttllStep` and
+  `zblsStep` take `mirror`, `zblsReplacement` and `wvSvExtra` take a `technique` key to list their
+  steps per value, and `threePairsFor(mirror, ...)` is the matching F2L-1. Underneath:
+  `mirroredToSlot` and `adjustedToSlot` derive a set for another slot from a front-right one,
+  `mirroredLookup` recognizes on the slot open as the cube is held (`heldOpenSlot`), and
+  `openWithin`, `MIRROR_SLOTS`, `MIRRORS`, `mirrorSteps`. `f2lThreePairStep` takes `slots` and an
+  `endCondition` that replaces `lastSlotReachable`. `zzF2lStep` takes `id` and `label`, and `leave`
+  (the slots a block-built F2L-1 may leave open).
 - `@moishy/cubing-core`: `mirrorAlg(moves, signs)`, an alg reflected or turned by flipping the sign
   of some axes (`[-1, 1, 1]` is the left-right mirror, `[-1, 1, -1]` a `y2`).
 - `@moishy/cubing-core`: **techniques**, a step a method does more than one way. The method declares
-  `techniques: { key: { values, default } }`, lists each affected step once per value with
-  `technique: { key, value }` (`techniqueSteps` builds them), and a `force` Replacement `sets` the
-  value. One pass before solving keeps each step's version for the active value, in the core and in
-  every unit. `Method.techniques(settings)` reports the values in effect. Setting one from a
-  `prefer` or `compete` unit, two setters disagreeing, and a step missing a version are each a
+  `techniques: { key: { values, default, choosable? } }`, lists each affected step once per value
+  (or per combination, for a step two techniques shape) with `technique: { key: value, ... }`
+  (`techniqueSteps` builds them), and a `force` Replacement `sets` the value; a `choosable` one the
+  caller sets in `SolverSettings.techniques`. One pass before solving keeps each step's version for
+  the active values, in the core and in every unit. `Method.techniques(settings)` reports the values
+  in effect. Setting one from a `prefer` or `compete` unit, two setters disagreeing, a choice and a
+  setter disagreeing, choosing a non-choosable one, and a step missing a version are each a
   `SettingsError`. See DESIGN.md "Techniques".
 - `@moishy/cubing-core`: `eoHeuristic(edges, moves, costModel)`, a pruning table over the whole
   edge-orientation pattern and up to two edges' positions. It is exact for an EOLine goal, which a

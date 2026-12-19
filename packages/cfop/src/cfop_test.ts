@@ -11,7 +11,7 @@ import {
 import { CROSS, edgesOriented, F2L, llOriented, solvedSlotCount } from "@moishy/steps";
 import { normalizeOrientation } from "@moishy/cubing-core";
 import { formatAlg, Method, type MethodDefinition } from "@moishy/cubing-core";
-import { ocllStep, pllStep } from "@moishy/steps";
+import { heldOpenSlot, MIRROR_SLOTS, ocllStep, pllStep } from "@moishy/steps";
 import { oll as ollSet } from "@moishy/algsets/oll";
 import { pll as pllSet } from "@moishy/algsets/pll";
 import { eoll as eollSet } from "@moishy/algsets/eoll";
@@ -660,4 +660,48 @@ Deno.test("the order pool beats a greedy walk through OLL, in aggregate", async 
       (pooled / n).toFixed(2)
     }`,
   );
+});
+
+// ZBLS mirroring, the choosable `zblsMirror` technique: at `left` and `all` the alg is mirrored onto the
+// open slot instead of turning the cube, so there is no align phase, and the slot left open is
+// one the mirror takes.
+for (const mirror of ["left", "all"] as const) {
+  Deno.test(`ZBLS, forced, mirrored ${mirror} instead of rotating`, async () => {
+    const seen = new Set<string>();
+    for (const scramble of SCRAMBLES.slice(0, 10)) {
+      const res = await cfop.solve(scramble, {
+        replacements: { zbls: { enabled: true, mode: "force" } },
+        techniques: { zblsMirror: mirror },
+      });
+      assert(res.solved, `unsolved with zbls ${mirror}: ${scramble}`);
+      const three = res.segments.find((s) => s.unitId === "zbls" && s.stepId === "f2l")!;
+      const seg = res.segments.find((s) => s.unitId === "zbls" && s.stepId === "zbls")!;
+      const held = heldOpenSlot(three.phases.at(-1)!.endState);
+      if (held) {
+        assert(MIRROR_SLOTS[mirror].includes(held.slot), `${held.slot} open: "${scramble}"`);
+        seen.add(held.slot);
+      }
+      assert(seg.phases.every((p) => p.phaseId !== "align"), `aligned: "${scramble}"`);
+      const after = seg.phases.at(-1)!.endState;
+      assert(regionSolved(F2L)(after), `F2L incomplete after zbls on "${scramble}"`);
+    }
+    assert([...seen].some((s) => s !== "fr"), `only ${[...seen]} open`);
+  });
+}
+
+// WV/SV mirroring is a technique too. Mirrored, it never adds a rotation, and the solve still holds.
+Deno.test("WV/SV solves at every mirroring", async () => {
+  for (const mirror of ["off", "left", "all"] as const) {
+    for (const scramble of SCRAMBLES.slice(0, 5)) {
+      const res = await cfop.solve(scramble, {
+        extras: { winterSummerVariation: { enabled: true } },
+        techniques: { wvSvMirror: mirror },
+      });
+      assert(res.solved, `unsolved with wvSv ${mirror}: ${scramble}`);
+      const wv = res.segments.find((s) => s.stepId === "wvSv");
+      if (wv && mirror !== "off") {
+        assert(wv.phases.every((p) => p.phaseId !== "wvSvAlign"), `aligned: "${scramble}"`);
+      }
+    }
+  }
 });

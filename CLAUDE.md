@@ -48,11 +48,13 @@ Two things that look like bugs when sweeping the settings space and are not:
   force mode is a hard conflict, and CFOP's `xcross`, `xxcross` and `xxxcross` all cover `[cross]`.
   ZZ's `zzC`, `zzD` and `zzCT` all cover `[zzF2l, zbll]`. Sweep them one at a time, or use
   `compete`. (ZZ's `eoLine` covers only `[eoCross]` and combines with any of them.)
-- **ZZ's `definition.steps` lists `zzF2l` twice**, once per `f2l` technique (`pairs`, `blocks`), and
-  each last-slot unit lists its F2L-1 twice. That is how a technique is declared, not a duplicate: a
-  solve keeps the version the enabled units select. Code that walks a definition's steps, as the
-  demo's options form does, has to pick the version in use (`Method.techniques(settings)`). Enabling
-  a technique-setting unit (`eoLine`) in `prefer` or `compete` mode is a `SettingsError` by design.
+- **A definition lists some steps several times**, once per value of each technique they follow:
+  ZZ's `zzF2l` per `f2l` technique (`pairs`, `blocks`), each last-slot unit's F2L-1 per pairing of
+  `f2l` and its set's mirroring (six versions), ZB's `f2l` and `zbls` per `zblsMirror` value. That
+  is how a technique is declared, not a duplicate: a solve keeps the version the settings select.
+  Code that walks a definition's steps, as the demos' options forms do, has to pick the version in
+  use (`Method.techniques(settings)`). Enabling a technique-setting unit (`eoLine`) in `prefer` or
+  `compete` mode is a `SettingsError` by design, and so is choosing a non-`choosable` technique.
 - **The `oll` extra fires on ~0 random scrambles.** Its boundary trigger wants F2L already solved,
   which in APB only happens for last-layer-only inputs. There is a test covering that case.
 
@@ -236,9 +238,15 @@ Two things to check whenever you touch a set:
   OCLS and CPLS need the open slot physically at FR, and the three pairs before them end on
   `frontRightOpen`. A test that builds an FL-open case by conjugating with `y` passes and proves
   nothing: the conjugation re-labels edge orientation, which a real solve does not do. A _mirror_
-  (or a `y2`) does keep edge orientation, which is how ZZ-CT takes any slot: TSLE reflected onto it
-  with `mirrorAlg`, then TTLL conjugated by a D-layer turn. `zz-last-slot_test.ts` checks every
-  state at every slot.
+  (or a `y2`) does keep edge orientation, which is how a set's `left` or `all` mirroring takes
+  another slot: the alg reflected onto it with `mirrorAlg` (ZZ-CT's TTLL then conjugated by a
+  D-layer turn). `zz-last-slot_test.ts` checks every state at every slot.
+
+  **A mirrored set covers mirrored cases, not rotated ones.** A front-right case turned onto the
+  front-left by a `y` is a different case from the same case reflected there. ZBLS and the ZZ sets
+  cover their whole state space, so every state at every slot solves either way. WV and SV hold only
+  the right-hand insert's 27 cases each, so mirrored they take left-hand inserts at the front-left,
+  and a test that places a WV case on another slot by conjugation expects the wrong thing.
 
   **Do not read a recognition failure as "no alg applies".** That mistake was made here, in this
   file, and was wrong by a factor of two: the cubie-keyed `lastSlotSignature("fr")` matches none of

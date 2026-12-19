@@ -263,12 +263,13 @@ export interface Step {
   strategies: Strategy[];
   /**
    * Marks this Step as one version of a step that a method can do more than one way: the
-   * version used when the method's `technique` named `key` is `value`. A step list holds one
-   * Step per value of the key, all with the same `id`, and the solver keeps the one for the
-   * active value before it solves anything. See `MethodDefinition.techniques` and
-   * `techniqueSteps`.
+   * version used when each technique named here has the value given, e.g. `{ f2l: "pairs" }`,
+   * or `{ f2l: "pairs", ocls: "left" }` for a step that two techniques shape. A step list holds
+   * one Step per combination of the keys' values, all with the same `id`, and the solver keeps
+   * the one for the active values before it solves anything. See
+   * `MethodDefinition.techniques` and `techniqueSteps`.
    */
-  technique?: { key: string; value: string };
+  technique?: Record<string, string>;
 }
 
 /** Solve-time context threaded through phases by the pipeline runner. */
