@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 [semver](https://semver.org/). From 1.0 a **major** bump is the breaking one; on the `0.x` lines
 below, a minor bump was.
 
-## Unreleased — `cubing-core@3.0.0` · `algsets@1.1.0` · `steps@3.0.0` · `apb@2.0.0` · `cfop@3.0.0` · `zb@2.0.0` · `zz@1.0.0`
+## 2026-12-19 — `cubing-core@3.0.0` · `algsets@1.1.0` · `steps@3.0.0` · `apb@2.0.0` · `cfop@3.0.0` · `zb@2.0.0` · `zz@1.0.0`
 
 ### Added
 
