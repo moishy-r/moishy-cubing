@@ -789,6 +789,75 @@ Deno.test("checkpoint extra with no label auto-scans alg prefixes for the splice
   assertEquals(formatAlg(on.segments.flatMap((s) => s.moves).slice(0, 2)), "R U");
 });
 
+// Two steps from `U R U' R'`'s scramble: `a` takes the cube to X1 (`U R U'`, cheap) or Q
+// (`U R U' D`, dearer), and `b` finishes from X1 only. A splice must beat the region's normal
+// finish, and both tests below are about what "normal" means.
+const SPLICE_START = st("R U R' U'");
+const X1 = applyAlg(SPLICE_START, "U R U'");
+const Q = applyAlg(SPLICE_START, "U R U' D");
+const algStep = (id: string, goal: (s: State) => boolean, from: State, alg: string): Step => ({
+  id,
+  strategies: [{
+    id,
+    phases: [algPhase(id, goal, [{ state: from, case: { id, algs: [{ moves: parseAlg(alg) }] } }])],
+  }],
+});
+const spliceMethod = (bAlg: string, extra: { from: State; alg: string }, slowB = false) =>
+  new Method({
+    id: "demo",
+    steps: [
+      {
+        id: "a",
+        strategies: [
+          algStep("one", oneOf(X1, Q), SPLICE_START, "U R U'").strategies[0],
+          algStep("two", oneOf(X1, Q), SPLICE_START, "U R U' D").strategies[0],
+        ],
+      },
+      algStep("b", isSolved, X1, bAlg),
+    ],
+    // `R'` padded with `D U D' U'` twice, the identity: no two adjacent moves share a family.
+    replacements: slowB
+      ? [{
+        id: "slowB",
+        region: ["b", "b"],
+        mode: "force",
+        steps: [algStep("slowB", isSolved, X1, "R' D U D' U' D U D' U'")],
+      }]
+      : [],
+    extras: [{
+      id: "x",
+      region: ["a", "b"],
+      mode: "compete",
+      trigger: { kind: "checkpoint" },
+      steps: [algStep("x", isSolved, extra.from, extra.alg)],
+    }],
+  });
+
+Deno.test("a splice is judged against the normal finish, forced units included", async () => {
+  // From `U R` the extra finishes in 6 moves (`U' R'` then the identity `D U D' U'`): 8 in all.
+  // The plain finish, `U R U'` + `R'`, is 4, so the extra loses. But with `slowB` forced over
+  // `b` the normal finish is `U R U'` + 9 = 12, and it wins. Judged against the plain `b`, which
+  // this solver never runs, it would lose there too.
+  const mid = { from: applyAlg(SPLICE_START, "U R"), alg: "U' R' D U D' U'" };
+  const on = { extras: { x: { enabled: true } }, replacements: { slowB: { enabled: true } } };
+  const plain = await spliceMethod("R'", mid).solve("R U R' U'", on);
+  assert(plain.solved && plain.segments.every((g) => g.kind !== "extra"));
+  const forced = await spliceMethod("R'", mid, true).solve("R U R' U'", on);
+  assert(forced.solved);
+  assertEquals(forced.segments.map((g) => g.unitId), ["x", "x"]);
+});
+
+Deno.test("a splice is looked for in every route the step raced, not only the one it chose", async () => {
+  // The extra recognizes only Q, which only `two` reaches, and `a` chooses `one`: `b` cannot
+  // finish from Q. From Q the extra is `D' R'`, so `two` + it is 6 moves against `one` + a
+  // 9-move `b`. It is also the end of `two`'s run: a split point, since the extra moves there.
+  const res = await spliceMethod("R' D U D' U' D U D' U'", { from: Q, alg: "D' R'" })
+    .solve("R U R' U'", { extras: { x: { enabled: true } } });
+  assert(res.solved);
+  assertEquals(res.segments.map((g) => [g.unitId, g.stepId]), [["x", "a"], ["x", "x"]]);
+  assertEquals(formatAlg(res.segments[0].moves), "U R U' D");
+});
+
 Deno.test("recommendedSettings apply by default and are overridable by the caller", async () => {
   const method = new Method({
     id: "demo",

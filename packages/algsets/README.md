@@ -34,31 +34,34 @@ lookahead worth having.
 
 ## Sets
 
-| Import                          | Cases | Set                        |
-| ------------------------------- | ----- | -------------------------- |
-| `@moishy/algsets/zbll`          | 472   | ZBLL                       |
-| `@moishy/algsets/f2l`           | 41x4  | F2L, all four slots        |
-| `@moishy/algsets/advanced-f2l`  | 136   | Advanced F2L (all slots)   |
-| `@moishy/algsets/generated-f2l` | 474   | Generated F2L (all slots)  |
-| `@moishy/algsets/zz-f2l`        | 83x4  | ZZ F2L (EO-preserving)     |
-| `@moishy/algsets/ocls`          | 502   | OCLS (ZZ-C)                |
-| `@moishy/algsets/cpls`          | 114   | CPLS (ZZ-D)                |
-| `@moishy/algsets/tsle`          | 98    | TSLE (ZZ-CT)               |
-| `@moishy/algsets/ttll`          | 72    | TTLL (ZZ-CT)               |
-| `@moishy/algsets/dfdb`          | 527   | DF/DB pair (APB block223)  |
-| `@moishy/algsets/zbls`          | 302   | ZBLS                       |
-| `@moishy/algsets/eo-pair`       | 148   | EO Pair                    |
-| `@moishy/algsets/lxs`           | 116   | Last Extended Slot         |
-| `@moishy/algsets/lxs-back-slot` | 116   | Last Extended Slot (back)  |
-| `@moishy/algsets/br-pair`       | 89    | BR Pair                    |
-| `@moishy/algsets/fr-pair`       | 89    | FR Pair                    |
-| `@moishy/algsets/oll`           | 57    | OLL                        |
-| `@moishy/algsets/eodr`          | 55    | EODR                       |
-| `@moishy/algsets/coll-epll`     | 40    | COLL + EPLL                |
-| `@moishy/algsets/sv`            | 27    | Summer Variation           |
-| `@moishy/algsets/wv`            | 27    | Winter Variation           |
-| `@moishy/algsets/pll`           | 21    | PLL                        |
-| `@moishy/algsets/eoll`          | 3     | EOLL (two-look OLL, edges) |
+| Import                          | Cases | Set                          |
+| ------------------------------- | ----- | ---------------------------- |
+| `@moishy/algsets/zbll`          | 472   | ZBLL                         |
+| `@moishy/algsets/f2l`           | 41x4  | F2L, all four slots          |
+| `@moishy/algsets/advanced-f2l`  | 136   | Advanced F2L (all slots)     |
+| `@moishy/algsets/generated-f2l` | 474   | Generated F2L (all slots)    |
+| `@moishy/algsets/zz-f2l`        | 83x4  | ZZ F2L (EO-preserving)       |
+| `@moishy/algsets/ocls`          | 502   | OCLS (ZZ-C)                  |
+| `@moishy/algsets/cpls`          | 114   | CPLS (ZZ-D)                  |
+| `@moishy/algsets/tsle`          | 98    | TSLE (ZZ-CT)                 |
+| `@moishy/algsets/ttll`          | 72    | TTLL (ZZ-CT)                 |
+| `@moishy/algsets/dfdb`          | 527   | DF/DB pair (APB block223)    |
+| `@moishy/algsets/zbls`          | 302   | ZBLS                         |
+| `@moishy/algsets/eo-pair`       | 148   | EO Pair                      |
+| `@moishy/algsets/lxs`           | 116   | Last Extended Slot           |
+| `@moishy/algsets/lxs-back-slot` | 116   | Last Extended Slot (back)    |
+| `@moishy/algsets/br-pair`       | 89    | BR Pair                      |
+| `@moishy/algsets/fr-pair`       | 89    | FR Pair                      |
+| `@moishy/algsets/oll`           | 57    | OLL                          |
+| `@moishy/algsets/eodr`          | 55    | EODR                         |
+| `@moishy/algsets/coll-epll`     | 40    | COLL + EPLL                  |
+| `@moishy/algsets/ble`           | 27    | BLE (last-slot edge + OCLL)  |
+| `@moishy/algsets/ejls`          | 16    | EJLS (twisted corner + OCLL) |
+| `@moishy/algsets/l5ep`          | 12    | L5EP (last five edges)       |
+| `@moishy/algsets/sv`            | 27    | Summer Variation             |
+| `@moishy/algsets/wv`            | 27    | Winter Variation             |
+| `@moishy/algsets/pll`           | 21    | PLL                          |
+| `@moishy/algsets/eoll`          | 3     | EOLL (two-look OLL, edges)   |
 
 Notes:
 
@@ -91,6 +94,13 @@ Notes:
 - **`zbls`** cases are authored for the **front-right** slot; a consumer whose last slot is
   elsewhere must rotate to bring it there. It covers every last-slot state: 302 cases, all from the
   community spreadsheet except the algs of `f2l-34-2`, whose sheet alg solves `f2l-33-2`.
+
+- **`ble`**, **`ejls`** and **`l5ep`** are front-right sets, transcribed from the ZZ community's
+  last-slot and ZZ-Zipper sheets. A brute force over each one's whole state space finds every state
+  covered (`zz-last-slot_fixture_test.ts`): BLE's 27 are the corner in, the edge anywhere on top and
+  the corners unoriented, EJLS's 16 the edge in and the corner twisted either way with the last
+  layer's corners making it orientable, and L5EP's 12 the last-layer corners solved and the slot
+  edge on top, with the four EPLLs and the solved state left to PLL.
 
 ## Authoring a Set
 

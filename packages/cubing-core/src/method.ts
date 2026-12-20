@@ -810,6 +810,8 @@ function chooseStepCand(
   start: CubeState,
   prevMove: Move | null,
   ctx: RunCtx,
+  /** Receives every candidate the Step raced, the chosen one included. */
+  raced?: Cand[],
 ): Cand | null {
   const step = ctx.def.steps[stepIdx];
   const nextIdx = stepIdx + 1;
@@ -822,6 +824,7 @@ function chooseStepCand(
     ctx.scopeHas(step.id, nextStep.id);
 
   const cands = stepCands(step, ctx.resolveStep(step.id), start, prevMove, ctx, lookaheadActive);
+  raced?.push(...cands);
   if (cands.length === 0) return null;
   if (!lookaheadActive) return cands[0];
 
@@ -1444,10 +1447,11 @@ function walkOne(i: number, state: CubeState, prevMove: Move | null, ctx: RunCtx
   }
 
   // 3. Plain Step at i, with lookahead.
-  const cand = chooseStepCand(i, state, prevMove, ctx);
+  const raced: Cand[] = [];
+  const cand = chooseStepCand(i, state, prevMove, ctx, raced);
   if (!cand) return null;
   const step = ctx.def.steps[i];
-  const spliced = spliceCheckpointExtras(i, cand, prevMove, ctx);
+  const spliced = spliceCheckpointExtras(i, cand, raced, prevMove, ctx);
   if (spliced) return spliced;
   return {
     segments: [toSegment(step.id, "step", cand)],
@@ -1457,7 +1461,13 @@ function walkOne(i: number, state: CubeState, prevMove: Move | null, ctx: RunCtx
   };
 }
 
-/** Cost of solving plain steps `[fromIdx, toIdx]` from `start` (baseline finish). */
+/**
+ * Cost of finishing steps `[fromIdx, toIdx]` from `start` the normal way: the baseline a
+ * checkpoint splice must beat. "Normal" is what the walk would do, so an enabled `force` or
+ * `prefer` unit inside the span stands in for its region, as it would in the solve: a ZZ-OP
+ * solver's normal finish is OCLL + PLL, not the core ZBLL they do not know. Otherwise each core
+ * Step is solved plainly.
+ */
 function regionTailCost(
   fromIdx: number,
   toIdx: number,
@@ -1468,12 +1478,31 @@ function regionTailCost(
   let cost = 0;
   let state = start;
   let prev = prevMove;
-  for (let j = fromIdx; j <= toIdx; j++) {
+  for (let j = fromIdx; j <= toIdx;) {
+    const forced = ctx.regionAlts.filter((a) =>
+      a.mode !== "compete" && a.fromIdx === j && a.toIdx <= toIdx &&
+      (a.boundary ? a.boundary.test(state, { prevMove: prev }) : true)
+    );
+    let best: UnitRun | null = null;
+    let next = j + 1;
+    for (const alt of forced) {
+      const run = runUnit(alt, state, prev, ctx, false);
+      if (run && (!best || run.cost < best.cost)) (best = run), (next = alt.toIdx + 1);
+    }
+    if (best) {
+      cost += best.cost;
+      state = best.endState;
+      prev = best.lastMove;
+      j = next;
+      continue;
+    }
+    if (forced.some((a) => a.mode === "force")) return null;
     const c = chooseStepCand(j, state, prev, ctx);
     if (!c) return null;
     cost += c.cost;
     state = c.endState;
     prev = c.lastMove;
+    j++;
   }
   return cost;
 }
@@ -1482,16 +1511,22 @@ function regionTailCost(
  * A checkpoint-triggered extra splices its own continuation *into the middle of*
  * the chosen step's algorithm, consuming the rest of its region. For each enabled
  * checkpoint extra whose region starts at `i`, this collects every candidate
- * splice point in `cand` — at a variant's named `checkpoints` entry when the
- * trigger has a `label`, or (no label) at EVERY move prefix where the extra's
- * first phase recognizes a case — and races them against the normal finish of the
- * region (`cand` + the plain steps after it) by cost. Returns the cheapest spliced
+ * splice point in every candidate the step raced (`raced`, the chosen `cand` first) — at a
+ * variant's named `checkpoints` entry when the trigger has a `label`, or (no label) at EVERY
+ * move prefix where the extra's first phase recognizes a case — and races them against the
+ * normal finish of the region (`cand` + the steps after it) by cost.
+ *
+ * Every candidate, not only the chosen one: a candidate the step would not pick on its own may
+ * pass through a state the extra takes, and its prefix plus the extra is a route like any other.
+ * The F2L race's 25 pair orders are the case in point: BLE and EJLS states turn up in the chosen
+ * one on about 1 solve in 40. Returns the cheapest spliced
  * {@link WalkStep}, or `null` when the normal finish is at least as cheap (or no
  * splice recognizes) — in which case the caller proceeds with `cand` as usual.
  */
 function spliceCheckpointExtras(
   i: number,
   cand: Cand,
+  raced: Cand[],
   prevMove: Move | null,
   ctx: RunCtx,
 ): WalkStep | null {
@@ -1506,59 +1541,67 @@ function spliceCheckpointExtras(
     const tail = regionTailCost(i + 1, extra.toIdx, cand.endState, cand.lastMove, ctx);
     const baseline = tail === null ? Infinity : cand.cost + tail;
 
-    for (let p = 0; p < cand.phaseSegs.length; p++) {
-      const seg = cand.phaseSegs[p];
-      if (seg.kind !== "algorithmic") continue;
-      // Candidate split indices within this phase's moves: the named checkpoints
-      // for a labeled trigger, otherwise every prefix (auto-scan).
-      const indices = extra.label !== undefined
-        ? (seg.checkpoints ?? []).filter((cp) => cp.label === extra.label).map((cp) => cp.index)
-        : Array.from({ length: seg.moves.length + 1 }, (_, k) => k);
+    for (const route of [cand, ...raced.filter((c) => c !== cand)]) {
+      for (let p = 0; p < route.phaseSegs.length; p++) {
+        const seg = route.phaseSegs[p];
+        if (seg.kind !== "algorithmic") continue;
+        // Candidate split indices within this phase's moves: the named checkpoints
+        // for a labeled trigger, otherwise every prefix (auto-scan).
+        const indices = extra.label !== undefined
+          ? (seg.checkpoints ?? []).filter((cp) => cp.label === extra.label).map((cp) => cp.index)
+          : Array.from({ length: seg.moves.length + 1 }, (_, k) => k);
 
-      for (const idx of indices) {
-        const prefix = seg.moves.slice(0, idx);
-        const stateAtCp = applyMoves(seg.startState, prefix);
-        const prefixPrev = prefix.at(-1) ?? cand.phaseSegs[p - 1]?.moves.at(-1) ?? prevMove;
-        const run = runUnit(extra, stateAtCp, prefixPrev, ctx, false);
-        if (!run) continue;
-        // The interrupted Step up to the split: its phases before this one, plus this
-        // phase's prefix. Then the extra's own Steps.
-        const before = cand.phaseSegs.slice(0, p).flatMap((s: PhaseSegment) => s.moves);
-        const cutMoves = [...before, ...prefix];
-        const cutCost = costOf(cutMoves, prevMove, ctx.costModel);
-        const cost = cutCost + run.cost;
-        // Fire when the splice is at least as cheap as the normal finish (a tie is
-        // a valid win for the variation); among splices, the cheapest-first wins.
-        if (cost > baseline || (best && cost >= best.cost)) continue;
-        // The split phase's kept prefix stays its own phase, so the cut Step's phases still
-        // sum to its moves (it is the extra's "setup" — e.g. the moves that bring the last
-        // pair on top before WV/SV inserts it).
-        const prefixSeg: PhaseSegment[] = prefix.length === 0 ? [] : [{
-          phaseId: seg.phaseId,
-          kind: "algorithmic",
-          moves: prefix,
-          cost: costOf(prefix, cand.phaseSegs[p - 1]?.moves.at(-1) ?? prevMove, ctx.costModel),
-          startState: seg.startState,
-          endState: stateAtCp,
-        }];
-        const cutSeg: SolveSegment[] = cutMoves.length === 0 ? [] : [{
-          unitId: extra.id,
-          stepId: ctx.def.steps[i].id,
-          kind: "extra",
-          strategyId: cand.strategyId,
-          moves: cutMoves,
-          cost: cutCost,
-          phases: [...cand.phaseSegs.slice(0, p), ...prefixSeg],
-        }];
-        best = {
-          step: {
-            segments: [...cutSeg, ...run.segments],
-            endState: run.endState,
-            lastMove: run.lastMove,
-            nextIdx: extra.toIdx + 1,
-          },
-          cost,
-        };
+        for (const idx of indices) {
+          const prefix = seg.moves.slice(0, idx);
+          const stateAtCp = applyMoves(seg.startState, prefix);
+          const prefixPrev = prefix.at(-1) ?? route.phaseSegs[p - 1]?.moves.at(-1) ?? prevMove;
+          const run = runUnit(extra, stateAtCp, prefixPrev, ctx, false);
+          if (!run) continue;
+          // At the end of the step (its whole run kept) the extra follows a finished step, which
+          // is a real route only if the extra does something there: one whose first Step's goal
+          // is already met would "fire" with no moves, a normal finish under the extra's name
+          // (WV/SV on an OLL skip).
+          const atEnd = p === route.phaseSegs.length - 1 && idx === seg.moves.length;
+          if (atEnd && (run.segments[0]?.moves.length ?? 0) === 0) continue;
+          // The interrupted Step up to the split: its phases before this one, plus this
+          // phase's prefix. Then the extra's own Steps.
+          const before = route.phaseSegs.slice(0, p).flatMap((s: PhaseSegment) => s.moves);
+          const cutMoves = [...before, ...prefix];
+          const cutCost = costOf(cutMoves, prevMove, ctx.costModel);
+          const cost = cutCost + run.cost;
+          // Fire when the splice is at least as cheap as the normal finish (a tie is
+          // a valid win for the variation); among splices, the cheapest-first wins.
+          if (cost > baseline || (best && cost >= best.cost)) continue;
+          // The split phase's kept prefix stays its own phase, so the cut Step's phases still
+          // sum to its moves (it is the extra's "setup" — e.g. the moves that bring the last
+          // pair on top before WV/SV inserts it).
+          const prefixSeg: PhaseSegment[] = prefix.length === 0 ? [] : [{
+            phaseId: seg.phaseId,
+            kind: "algorithmic",
+            moves: prefix,
+            cost: costOf(prefix, route.phaseSegs[p - 1]?.moves.at(-1) ?? prevMove, ctx.costModel),
+            startState: seg.startState,
+            endState: stateAtCp,
+          }];
+          const cutSeg: SolveSegment[] = cutMoves.length === 0 ? [] : [{
+            unitId: extra.id,
+            stepId: ctx.def.steps[i].id,
+            kind: "extra",
+            strategyId: route.strategyId,
+            moves: cutMoves,
+            cost: cutCost,
+            phases: [...route.phaseSegs.slice(0, p), ...prefixSeg],
+          }];
+          best = {
+            step: {
+              segments: [...cutSeg, ...run.segments],
+              endState: run.endState,
+              lastMove: run.lastMove,
+              nextIdx: extra.toIdx + 1,
+            },
+            cost,
+          };
+        }
       }
     }
   }

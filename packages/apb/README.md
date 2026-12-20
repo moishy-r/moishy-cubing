@@ -56,8 +56,9 @@ layer in one algorithm:
 
 Optional **replacements** cover several steps at once — `eoPair` (BR pair + EO together), `eodrLs`,
 `collEpll`, `ocllPll`, `backSlotEoLxs` — and optional **extras** insert at a boundary or mid-alg
-(`oll`, `zbls`, `winterSummerVariation`). All are off by default; in `compete` mode a replacement is
-only used when it actually beats the normal route, so enabling one cannot make a solve worse.
+(`oll`, `zbls`, `winterSummerVariation`, and `ble`, `ejls`, `collL5ep` for a last slot left half
+done with the edges oriented). All are off by default; in `compete` mode a replacement is only used
+when it actually beats the normal route, so enabling one cannot make a solve worse.
 
 ## 2x2x3 Strategies
 

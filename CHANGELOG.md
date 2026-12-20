@@ -46,6 +46,22 @@ below, a minor bump was.
   `openWithin`, `MIRROR_SLOTS`, `MIRRORS`, `mirrorSteps`. `f2lThreePairStep` takes `slots` and an
   `endCondition` that replaces `lastSlotReachable`. `zzF2lStep` takes `id` and `label`, and `leave`
   (the slots a block-built F2L-1 may leave open).
+- **Extras for a half-done last slot**, in ZZ, CFOP, ZB and APB, each opt-in and `compete`: `ble`
+  (corner in, edge on top: insert it and orient the corners), `ejls` (edge in, corner twisted) and
+  `collL5ep` (COLL, then the last five edges), with the edges oriented. Each is spliced into the
+  step that inserts the last pair, as separate Steps (`ble` → `pll`, `coll` → `l5ep`). ZZ gains
+  WV/SV as well. Their mirroring is a choosable technique per extra (`wvSvMirror` in ZZ,
+  `bleMirror`, `ejlsMirror`, `l5epMirror`), default `off`; APB's last slot is fixed. Under ZZ-OP
+  over 40 scrambles all four take the solve from 44.38 moves / 57.88 cost to 43.42 / 56.78, WV/SV
+  doing most of it; under ZBLL they rarely win. The method READMEs have the numbers.
+- **`@moishy/algsets/ble`, `/ejls`, `/l5ep`**: 27, 16 and 12 cases from the ZZ community's sheets. A
+  brute force over each set's state space finds every state covered, and every alternative alg
+  solves its case.
+- `@moishy/steps`: `bleExtra`, `ejlsExtra`, `collL5epExtra` and `LastSlotExtraOptions`; `rotate` on
+  `wvSvExtra` (default `true`; `false` makes `off` the front-right only, for methods that cannot
+  turn a slot round with a `y`).
+- **`guides/methods-reference.md`**, every method's steps, replacements, extras and techniques,
+  generated from the definitions by `deno task methods-doc`; a test fails when it is stale.
 - `@moishy/cubing-core`: `mirrorAlg(moves, signs)`, an alg reflected or turned by flipping the sign
   of some axes (`[-1, 1, 1]` is the left-right mirror, `[-1, 1, -1]` a `y2`).
 - `@moishy/cubing-core`: **techniques**, a step a method does more than one way. The method declares
@@ -99,6 +115,21 @@ below, a minor bump was.
   chain. At depth 2 both are level with the previous release (40.74 and 40.74; 42.05 and 42.01).
 - Demos show a unit's steps (`unitId · stepId`) and offer each multi-strategy unit step its own
   strategy choice.
+- **A checkpoint extra is looked for in every route the step raced**, not only the one it chose, and
+  may splice at the end of a route when it makes moves there. A step that would not pick a route on
+  its own may still pass through a state the extra takes: ZB's three-pair step usually finishes a
+  half-done slot as a fourth pair, so EJLS never fired there until this (now 14 of its 16 cases).
+  Enabling a checkpoint extra costs about as much time as before: a solve roughly doubles with any
+  one enabled, in CFOP 0.13 → 0.26 s.
+
+### Fixed
+
+- **A checkpoint extra was judged against a finish the solver does not use.** Its baseline, "finish
+  the region normally", priced each core step plainly, ignoring an enabled `force` or `prefer`
+  replacement inside the region: ZZ-OP's splices were compared against a ZBLL the solver never runs,
+  and CFOP's against full OLL under `twoLookOll`. With this and the route change above, 40
+  scrambles: WV/SV under ZZ-OP fires on 10 solves where it fired on 5 (57.58 → 56.96 cost), and
+  under two-look OLL on 2 where it fired on none (65.43 → 65.39).
 
 ## 2026-12-16 — `cubing-core@2.0.0` · `algsets@1.0.1` · `steps@2.0.0` · `apb@1.0.1` · `cfop@2.0.0` · `zb@1.0.0`
 

@@ -60,6 +60,8 @@ both work. To pull the JSR build on Node instead, `npx jsr add @moishy/apb` (see
 - [Getting Started](./guides/getting-started.md) — install, first solve, reading a `SolveResult`
 - [Solver Settings](./guides/solver-settings.md) — color neutrality, strategy selection, lookahead,
   replacements and extras
+- [Methods Reference](./guides/methods-reference.md) — every method's steps, replacements, extras
+  and techniques, and how each comes back in a solve
 - [Adding a Method](./guides/adding-a-method.md) — build your own Roux/ZZ/… plugin
 
 **Internals** — design notes for people working _on_ the library, not with it:

@@ -84,6 +84,13 @@ export {
 } from "./src/last-slot.ts";
 
 export {
+  bleExtra,
+  collL5epExtra,
+  ejlsExtra,
+  type LastSlotExtraOptions,
+} from "./src/last-slot-extras.ts";
+
+export {
   adjustedToSlot,
   cornersPermutedUpToAUF,
   cplsGoal,

@@ -107,6 +107,37 @@ At `left` the front-left was last about half the time for OCLS and TSLE (19 and 
 times for CPLS. The mirrored algs are left-handed, which algSpeed prices higher, so mirroring onto
 more slots is not always cheaper.
 
+## Extras
+
+Opt-in through `settings.extras`, all `compete`: each splices into the F2L step wherever its case
+comes up in one of the routes F2L raced, and wins only where it is cheaper than finishing that step
+and the last layer normally. `winterSummerVariation` (WV/SV) inserts the last pair and orients the
+corners. The other three take the last slot half done with the last-layer edges oriented, which an
+ordinary insert would finish and leave a last layer after:
+
+- **`ble`**: the corner is in and the edge on top. BLE inserts the edge and orients the corners (27
+  cases).
+- **`ejls`**: the edge is in and the corner twisted. EJLS twists it and orients the corners (16).
+- **`collL5ep`**: the corner is in. COLL solves the last-layer corners, the edges left alone, and
+  L5EP then solves the last five edges (12) and the cube.
+
+WV/SV, BLE and EJLS are followed by PLL. Every extra comes back as its own Steps (`ble`, `pll`), not
+as part of the F2L step. Their mirroring is a technique like the last-slot sets': `wvSvMirror`,
+`bleMirror`, `ejlsMirror` and `l5epMirror`, each `off` (front-right) by default.
+
+They pay most when the normal finish is dear. 40 scrambles, moves / cost, how many solves each fired
+on:
+
+| finish                   | none          | WV/SV              | BLE               | EJLS      | COLL + L5EP       | all four      |
+| ------------------------ | ------------- | ------------------ | ----------------- | --------- | ----------------- | ------------- |
+| ZBLL (ZZ-A)              | 41.63 / 53.96 | 41.48 / 53.84 (2)  | unchanged (0)     | unchanged | unchanged         | 41.48 / 53.84 |
+| OCLL + PLL (`ocllPll`)   | 44.38 / 57.88 | 43.60 / 56.96 (10) | 44.20 / 57.70 (1) | unchanged | 44.30 / 57.86 (1) | 43.42 / 56.78 |
+| COLL + EPLL (`collEpll`) | 43.45 / 57.28 | 42.92 / 56.46 (10) | 43.40 / 57.16 (1) | unchanged | unchanged         | 42.88 / 56.35 |
+
+BLE, EJLS and COLL + L5EP are rare because their case is rare: the edges oriented and the slot's
+corner already in, or its edge. On scrambles built to be their cases, they fire on 27 of 27, 14 of
+16, and 12 of 12 under ZZ-OP.
+
 ## Speed
 
 Measured on 40 random scrambles, all solved, each last-slot set at its default mirroring. The first
@@ -138,7 +169,5 @@ so at depth 1 the three pairs see TSLE but not the D-layer turns TTLL adds when 
 front-right. At depth 2, which sees TTLL, `all` beats `off` (43.00 moves against 43.90).
 
 ## Not yet
-
-- **Extras.** None yet; they will be shared with CFOP where they apply to both.
 
 This package follows semver.

@@ -24,18 +24,26 @@ import {
   type Step,
   techniqueSteps,
 } from "@moishy/cubing-core";
+import { ble as bleSet } from "@moishy/algsets/ble";
 import { collEpll as collSet } from "@moishy/algsets/coll-epll";
 import { cpls as cplsSet } from "@moishy/algsets/cpls";
+import { ejls as ejlsSet } from "@moishy/algsets/ejls";
+import { l5ep as l5epSet } from "@moishy/algsets/l5ep";
 import { ocls as oclsSet } from "@moishy/algsets/ocls";
 import { oll as ollSet } from "@moishy/algsets/oll";
 import { pll as pllSet } from "@moishy/algsets/pll";
+import { sv as svSet } from "@moishy/algsets/sv";
 import { tsle as tsleSet } from "@moishy/algsets/tsle";
 import { ttll as ttllSet } from "@moishy/algsets/ttll";
+import { wv as wvSet } from "@moishy/algsets/wv";
 import { zbll as zbllSet } from "@moishy/algsets/zbll";
 import { zzF2lBySlot } from "@moishy/algsets/zz-f2l";
 import {
+  bleExtra,
+  collL5epExtra,
   collStep,
   cplsStep,
+  ejlsExtra,
   eoCrossStep,
   eoLineStep,
   epllStep,
@@ -54,6 +62,7 @@ import {
   tsleStep,
   ttllStep,
   twoGllStep,
+  wvSvExtra,
   zbllStep,
   zzF2lStep,
 } from "@moishy/steps";
@@ -198,6 +207,33 @@ const zzCT: Replacement = {
   ],
 };
 
+// --- Extras ----------------------------------------------------------------------
+//
+// Shortcuts for a last slot that happens to be half done, each spliced in where the F2L step's
+// last insert (or the start of it) reaches a state it recognizes, and raced against finishing
+// normally (see `last-slot-extras.ts` in @moishy/steps). They finish the last slot and the last
+// layer, so their region is `[zzF2l, zbll]`, and the ones that leave PLL bring a PLL step of their
+// own. No rotations: `off` takes the front-right slot only, and each has a mirror technique of its
+// own, like the last-slot sets.
+//
+// - Winter/Summer Variation: the pair set up on top; insert it and orient the corners.
+// - BLE: the corner in and the edge in the U layer; insert the edge and orient the corners.
+// - EJLS: the edge in and the corner twisted in place; twist it and orient the corners.
+// - COLL + L5EP (ZZ-Zipper): the corner in and the edge in the U layer; COLL, then the last five
+//   edges.
+//
+// They work inside pair inserts, so with EOLine's block-built F2L, a search, they never fire.
+
+const EXTRA = { region: ["zzF2l", "zbll"] as [string, string], rotate: false };
+const winterSummerVariation = wvSvExtra(wvSet, svSet, {
+  ...EXTRA,
+  pll: pllSet,
+  technique: "wvSvMirror",
+});
+const ble = bleExtra(bleSet, { ...EXTRA, pll: pllSet, technique: "bleMirror" });
+const ejls = ejlsExtra(ejlsSet, { ...EXTRA, pll: pllSet, technique: "ejlsMirror" });
+const collL5ep = collL5epExtra(collSet, pllSet, l5epSet, { ...EXTRA, technique: "l5epMirror" });
+
 // --- Colour neutrality ----------------------------------------------------------
 
 /** Either bottom colour times the four front faces, the same default as the other methods. */
@@ -220,10 +256,14 @@ export const zzDefinition: MethodDefinition = {
     oclsMirror: { label: "OCLS mirroring", values: [...MIRRORS], default: "left", choosable: true },
     cplsMirror: { label: "CPLS mirroring", values: [...MIRRORS], default: "off", choosable: true },
     tsleMirror: { label: "TSLE mirroring", values: [...MIRRORS], default: "left", choosable: true },
+    wvSvMirror: { label: "WV/SV mirroring", values: [...MIRRORS], default: "off", choosable: true },
+    bleMirror: { label: "BLE mirroring", values: [...MIRRORS], default: "off", choosable: true },
+    ejlsMirror: { label: "EJLS mirroring", values: [...MIRRORS], default: "off", choosable: true },
+    l5epMirror: { label: "L5EP mirroring", values: [...MIRRORS], default: "off", choosable: true },
   },
   steps: [eoCross, ...zzF2l, zbll],
   replacements: [eoLine, ocllPll, collEpll, zzC, zzD, zzCT],
-  extras: [],
+  extras: [winterSummerVariation, ble, ejls, collL5ep],
   recommendedSettings: {
     moveCostModel: SPEED,
     colorNeutrality: DUAL_CN_BOTTOM,
@@ -235,6 +275,10 @@ export const zzDefinition: MethodDefinition = {
         ["zzF2l", "zbll"],
         ["ocll", "pll"],
         ["coll", "epll"],
+        ["coll", "l5ep"],
+        ["wvSv", "pll"],
+        ["ble", "pll"],
+        ["ejls", "pll"],
         ["zzF2l3c", "ocls"],
         ["ocls", "pll"],
         ["zzF2l3d", "cpls"],

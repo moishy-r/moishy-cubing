@@ -412,7 +412,17 @@ export function wvSvSignature(): (s: CubeState) => string {
 export function wvSvExtra(
   wv: AlgSet,
   sv: AlgSet,
-  opts: { id?: string; region?: [string, string]; pll?: AlgSet; technique?: string } = {},
+  opts: {
+    id?: string;
+    region?: [string, string];
+    pll?: AlgSet;
+    technique?: string;
+    /**
+     * Whether `off` may bring the open slot to the front-right with a `y` (default true). False
+     * for a method that does not rotate (ZZ): `off` then takes the front-right slot only.
+     */
+    rotate?: boolean;
+  } = {},
 ): Extra {
   const sig = wvSvSignature();
   const goal = (s: CubeState) => regionSolved(F2L)(s) && llOriented(s);
@@ -421,13 +431,16 @@ export function wvSvExtra(
     const pair = pieceSignature(F2L_SLOT[slot].corners, F2L_SLOT[slot].edges);
     return (t: CubeState) => `${orientation(t)}/${pair(t)}`;
   };
-  /** The WV/SV step at `mirror`: aligned by a `y` for off, else mirrored with no rotation. */
+  /**
+   * The WV/SV step at `mirror`: aligned by a `y` for off (unless the method does not rotate),
+   * else mirrored with no rotation.
+   */
   const wvSvAt = (mirror: Mirror): Step => ({
     id: "wvSv",
     label: "WV/SV",
     strategies: [{
       id: "wvSv",
-      phases: mirror === "off"
+      phases: mirror === "off" && opts.rotate !== false
         ? [
           alignOpenSlotToFront("wvSvAlign"),
           {

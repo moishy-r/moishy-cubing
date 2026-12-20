@@ -20,7 +20,8 @@
     "bundle:zz": "deno bundle --platform browser --minify -o docs/zz-demo/zz.bundle.js docs/zz-demo/entry.ts",
     "bundle:crop": "mkdir -p docs/crop && cp crop/core/crop-core.js crop/core/crop-overlay.css docs/crop/ && cp -r crop/core/icons docs/crop/ && cp crop/core/crop-core.js crop/core/crop-overlay.css crop/extension/ && cp -r crop/core/icons crop/extension/",
     "ok": "deno task check && deno task lint && deno fmt --check && deno task test",
-    "api-doc": "deno run --allow-read --allow-write --allow-run --allow-env scripts/api_reference.ts"
+    "api-doc": "deno run --allow-read --allow-write --allow-run --allow-env scripts/api_reference.ts",
+    "methods-doc": "deno run --allow-read --allow-write --allow-run --allow-env scripts/methods_reference.ts"
   },
   "exclude": [
     ".claude",

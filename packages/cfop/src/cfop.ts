@@ -36,17 +36,23 @@ import {
   type Step,
 } from "@moishy/cubing-core";
 import { advancedF2lBySlot } from "@moishy/algsets/advanced-f2l";
+import { ble as bleSet } from "@moishy/algsets/ble";
+import { ejls as ejlsSet } from "@moishy/algsets/ejls";
+import { l5ep as l5epSet } from "@moishy/algsets/l5ep";
 import { f2lBySlot } from "@moishy/algsets/f2l";
 import { generatedF2lBySlot } from "@moishy/algsets/generated-f2l";
 import { eoll as eollSet } from "@moishy/algsets/eoll";
 import { oll as ollSet } from "@moishy/algsets/oll";
 import { pll as pllSet } from "@moishy/algsets/pll";
 import {
+  bleExtra,
   blockSearch,
+  collL5epExtra,
   collStep,
   CROSS,
   crossPairsStrategies,
   edgesOriented,
+  ejlsExtra,
   eollStep,
   epllStep,
   f2lLookup,
@@ -270,6 +276,20 @@ const winterSummerVariation = wvSvExtra(wvSet, svSet, {
 });
 
 /**
+ * The half-done last slot, with the edges happening to be oriented (see `last-slot-extras.ts`
+ * in @moishy/steps): BLE (corner in, edge on top) and EJLS (edge in, corner twisted) finish the
+ * pair and orient the corners, leaving PLL; COLL + L5EP solves the corners, then the last five
+ * edges, and the cube. Each is spliced where the F2L step reaches its state and raced against
+ * finishing normally.
+ */
+const ble = bleExtra(bleSet, { region: ["f2l", "oll"], technique: "bleMirror" });
+const ejls = ejlsExtra(ejlsSet, { region: ["f2l", "oll"], technique: "ejlsMirror" });
+const collL5ep = collL5epExtra(collSet, pllSet, l5epSet, {
+  region: ["f2l", "pll"],
+  technique: "l5epMirror",
+});
+
+/**
  * Two-look OLL over `[oll, oll]`: orient the edges (EOLL, 3 cases), then the corners
  * (OCLL, 7) — what most people learn before the full 57.
  *
@@ -318,15 +338,18 @@ const DUAL_CN_BOTTOM: Move[][] = [
 export const cfopDefinition: MethodDefinition = {
   id: "cfop",
   label: "CFOP",
-  // How ZBLS and WV/SV, authored for the front-right slot, take another: `off` turns it there
+  // How ZBLS, WV/SV, BLE, EJLS and L5EP, authored for the front-right slot, take another: `off` turns it there
   // with a `y`, `left` and `all` mirror the alg onto the front-left or any slot, no rotation.
   techniques: {
     zblsMirror: { label: "ZBLS mirroring", values: [...MIRRORS], default: "off", choosable: true },
     wvSvMirror: { label: "WV/SV mirroring", values: [...MIRRORS], default: "off", choosable: true },
+    bleMirror: { label: "BLE mirroring", values: [...MIRRORS], default: "off", choosable: true },
+    ejlsMirror: { label: "EJLS mirroring", values: [...MIRRORS], default: "off", choosable: true },
+    l5epMirror: { label: "L5EP mirroring", values: [...MIRRORS], default: "off", choosable: true },
   },
   steps: [cross, f2l, oll, pll],
   replacements: [xcross, xxcross, xxxcross, zbls, twoLookOll],
-  extras: [zbll, collEpll, winterSummerVariation],
+  extras: [zbll, collEpll, winterSummerVariation, ble, ejls, collL5ep],
   recommendedSettings: {
     moveCostModel: SPEED,
     colorNeutrality: DUAL_CN_BOTTOM,
@@ -340,6 +363,7 @@ export const cfopDefinition: MethodDefinition = {
         // and ZBLS's three pairs the ZBLS alg.
         ["eoll", "ocll"],
         ["coll", "epll"],
+        ["coll", "l5ep"],
         ["f2l", "zbls"],
       ],
     },

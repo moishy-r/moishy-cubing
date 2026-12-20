@@ -3,7 +3,10 @@
 How the six packages fit together, what you call to solve a cube, what you configure, and what you
 build a method from. Every signature here is current as of the versions listed in
 [the reference](./api-reference.md). The reference is generated from the code (`deno task api-doc`)
-and lists every exported symbol with its full doc comment; this page is the map.
+and lists every exported symbol with its full doc comment; this page is the map. Every method's
+steps, replacements, extras and techniques are listed in
+[the methods reference](./methods-reference.md), generated from the definitions
+(`deno task methods-doc`).
 
 The last section, [Settled before 1.0](#settled-before-10), records the surface decisions made while
 writing this.

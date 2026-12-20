@@ -15,7 +15,7 @@
 //     subset), eoPair (insert subsets), eodrLs (eodr + ls=lxs subset),
 //     backSlotEoLxs (frPair + eoBackSlot=`dfr` subset + lxsBackSlot — an
 //     every-scramble front-pair-first alternative, a compete replacement not an extra),
-//   - extras: oll, zbls, winterSummerVariation (wv/sv).
+//   - extras: oll, zbls, winterSummerVariation (wv/sv), ble, ejls, collL5ep (coll + l5ep).
 // Full end-to-end solves work and stay in the fixed frame (centers home from
 // start to finish) — see the "Center frame" and "Last layer" notes below and
 // geometry.ts. ZBLL is complete: all 7775 EO-solved last-layer states solve
@@ -114,13 +114,19 @@ import { eodr as eodrSet } from "@moishy/algsets/eodr";
 import { zbls as zblsSet } from "@moishy/algsets/zbls";
 import { wv as wvSet } from "@moishy/algsets/wv";
 import { sv as svSet } from "@moishy/algsets/sv";
+import { ble as bleSet } from "@moishy/algsets/ble";
+import { ejls as ejlsSet } from "@moishy/algsets/ejls";
+import { l5ep as l5epSet } from "@moishy/algsets/l5ep";
 import { lxsBackSlot as lxsBackSlotSet } from "@moishy/algsets/lxs-back-slot";
 import { aufInvariantLookup, regionLookup } from "@moishy/algsets";
 import {
+  bleExtra,
   block223Step,
   BLOCK_MOVES,
+  collL5epExtra,
   collStep,
   cornersOriented,
+  ejlsExtra,
   epllStep,
   ocllStep,
   ollStep,
@@ -545,6 +551,17 @@ const winterSummerVariation = {
   ],
 };
 
+// The half-done last slot (see `last-slot-extras.ts` in @moishy/steps), spliced into the LXS
+// alg like WV/SV and raced against LXS -> ZBLL: BLE (corner in, edge on top) and EJLS (edge in,
+// corner twisted) finish the slot and orient the corners, then PLL; COLL + L5EP solves the
+// corners, then the last five edges. APB's last slot is the front-right, fixed by its blocks, so
+// none of them rotates or mirrors. LXS also places the DR edge, which these leave alone: they
+// apply only once it is in.
+const LAST_SLOT_EXTRA = { region: ["lxs", "zbll"] as [string, string], rotate: false };
+const ble = bleExtra(bleSet, { ...LAST_SLOT_EXTRA, pll: pllSet });
+const ejls = ejlsExtra(ejlsSet, { ...LAST_SLOT_EXTRA, pll: pllSet });
+const collL5ep = collL5epExtra(collSet, pllSet, l5epSet, LAST_SLOT_EXTRA);
+
 // backSlotEoLxs (replacement, region [brPair..lxs]): the front-pair-first F2L+EO
 // order — insert the front-right pair (frPair), then EO from the back (backSlotEo),
 // then solve the back slot (backSlotLxs). A genuine every-scramble alternative to
@@ -632,7 +649,7 @@ export const apbDefinition: MethodDefinition = {
   label: "APB",
   steps: [block223Step(dfdbSet), brPair, eo, lxs, zbll],
   replacements: [ocllPll, collEpll, eoPair, eodrLs, backSlotEoLxs],
-  extras: [ollExtra, zblsExtra, winterSummerVariation],
+  extras: [ollExtra, zblsExtra, winterSummerVariation, ble, ejls, collL5ep],
   recommendedSettings: {
     moveCostModel: createAlgSpeedCostModel(),
     colorNeutrality: DUAL_CN_BOTTOM,
@@ -648,6 +665,9 @@ export const apbDefinition: MethodDefinition = {
         // reorientation or take a dearer AUF-only alignment, so the choice between
         // COLL variants is only correct with the continuation in view.
         ["coll", "epll"],
+        ["coll", "l5ep"],
+        ["ble", "pll"],
+        ["ejls", "pll"],
         ["eodr", "ls"],
         ["frPair", "eoBackSlot"],
         ["eoBackSlot", "lxsBackSlot"],

@@ -57,6 +57,18 @@ All off by default; enable them through `settings.replacements` / `settings.extr
 - **`collEpll`** — corners in one alg, then an edge permutation; same condition as `zbll`.
 - **`winterSummerVariation`** — Winter/Summer Variation: finish the last pair and orient the corners
   together. Its mirroring is the choosable technique `wvSvMirror`, as for `zbls`.
+- **`ble`**, **`ejls`**, **`collL5ep`** — the last slot half done with the last-layer edges
+  oriented, which an ordinary insert would finish and leave a last layer after:
+
+  - **`ble`**: the corner is in and the edge on top. BLE inserts the edge and orients the corners
+    (27 cases).
+  - **`ejls`**: the edge is in and the corner twisted. EJLS twists it and orients the corners (16).
+  - **`collL5ep`**: the corner is in. COLL solves the last-layer corners, the edges left alone, and
+    L5EP then solves the last five edges (12) and the cube. Each splices into the F2L step,
+    `compete`. BLE and EJLS cover `[f2l, oll]`, so PLL follows as usual; COLL + L5EP covers
+    `[f2l, pll]`. Mirroring: `bleMirror`, `ejlsMirror`, `l5epMirror`, as for `zbls`. Over 40 random
+    scrambles none of them fired, against full OLL or two-look OLL: the state is rare, and full OLL
+    is cheap. On scrambles built to be their cases they fire on 27 of 27, 14 of 16 and 12 of 12.
 - **`twoLookOll`** — two-look OLL: orient the edges (3 cases), then the corners (7), instead of one
   of 57. `force`, since it describes what you know rather than a route to race. Measured over 40
   random scrambles: OLL 7.8 → 14.6 moves, the whole solve 50.3 → 58.4.

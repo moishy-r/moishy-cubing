@@ -1,7 +1,13 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
+import { ble } from "@moishy/algsets/ble";
+import { collEpll } from "@moishy/algsets/coll-epll";
+import { ejls } from "@moishy/algsets/ejls";
+import { l5ep } from "@moishy/algsets/l5ep";
 import {
   applyMoves,
   type CubeState,
+  formatAlg,
+  invert,
   isSolved,
   parseAlg,
   regionSolved,
@@ -80,7 +86,13 @@ Deno.test("the method definition is the shape ZZ describes", () => {
     ["zzD", ["zzF2l", "zbll"], "force"],
     ["zzCT", ["zzF2l", "zbll"], "force"],
   ]);
-  assertEquals(zzDefinition.extras, []);
+  // The half-done last slot, each spliced into the F2L step and raced over F2L and ZBLL.
+  assertEquals(zzDefinition.extras?.map((e) => [e.id, e.region, e.mode, e.trigger.kind]), [
+    ["winterSummerVariation", ["zzF2l", "zbll"], "compete", "checkpoint"],
+    ["ble", ["zzF2l", "zbll"], "compete", "checkpoint"],
+    ["ejls", ["zzF2l", "zbll"], "compete", "checkpoint"],
+    ["collL5ep", ["zzF2l", "zbll"], "compete", "checkpoint"],
+  ]);
   assertEquals(LOOKAHEAD.depth, 1);
 });
 
@@ -183,6 +195,10 @@ Deno.test("each last-slot set's mirroring is a choosable technique with the cube
     oclsMirror: "left",
     cplsMirror: "off",
     tsleMirror: "left",
+    wvSvMirror: "off",
+    bleMirror: "off",
+    ejlsMirror: "off",
+    l5epMirror: "off",
   });
   assertEquals(zz.techniques({ techniques: { cplsMirror: "all" } }).cplsMirror, "all");
 });
@@ -271,3 +287,43 @@ Deno.test("inputs that are already mostly solved solve", async () => {
     assertSolves(scramble, await zz.solve(scramble, fixed), "nearly solved");
   }
 });
+
+// --- Extras ----------------------------------------------------------------------
+//
+// A scramble that is one of the set's own cases at the last slot: the extra's alg undone (for
+// COLL + L5EP, a COLL alg and an L5EP alg undone). The F2L step's last insert starts on it, the
+// extra splices in there, and comes back as Steps of its own, apart from the F2L step.
+
+const undo = (...algs: string[]) => formatAlg(invert(parseAlg(algs.join(" "))));
+const firstAlg = (c: { algs: { moves: ReturnType<typeof parseAlg> }[] }) =>
+  formatAlg(c.algs[0].moves);
+const EXTRA_CASES = {
+  ble: { steps: "ble>pll", scrambles: ble.cases.map((c) => undo(firstAlg(c))) },
+  ejls: { steps: "ejls>pll", scrambles: ejls.cases.map((c) => undo(firstAlg(c))) },
+  collL5ep: {
+    steps: "coll>l5ep",
+    scrambles: l5ep.cases.map((c, i) =>
+      undo(firstAlg(collEpll.cases[(i * 3) % collEpll.cases.length]), firstAlg(c))
+    ),
+  },
+};
+
+for (const [id, { steps, scrambles }] of Object.entries(EXTRA_CASES)) {
+  Deno.test(`${id} splices into the last insert as its own steps, under ZZ-OP`, async () => {
+    let fired = 0;
+    for (const scramble of scrambles) {
+      const res = await zz.solve(scramble, {
+        colorNeutrality: "fixed",
+        replacements: { ocllPll: { enabled: true } },
+        extras: { [id]: { enabled: true } },
+      });
+      assertSolves(scramble, res, id);
+      const own = res.segments.filter((g) => g.unitId === id).map((g) => g.stepId);
+      if (own.length === 0) continue;
+      fired++;
+      assertEquals(own.join(">"), steps, `"${scramble}"`);
+    }
+    // It races finishing normally, so it need not win every time; on its own cases it mostly does.
+    assert(fired >= scrambles.length * 0.8, `${fired} of ${scrambles.length}`);
+  });
+}

@@ -39,7 +39,7 @@ their own packages (e.g. `@moishy/apb`) and construct/subclass this.
   `SettingsError` as a solve would.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:994](../packages/cubing-core/src/method.ts#L994)</sub>
+[packages/cubing-core/src/method.ts:997](../packages/cubing-core/src/method.ts#L997)</sub>
 
 #### `NotationError`
 
@@ -95,7 +95,7 @@ function allOrientations(): Move[][];
 The 24 cube orientations as shortest rotation sequences (BFS over x/y/z).
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:956](../packages/cubing-core/src/method.ts#L956)</sub>
+[packages/cubing-core/src/method.ts:959](../packages/cubing-core/src/method.ts#L959)</sub>
 
 #### `applyAlg`
 
@@ -2083,17 +2083,20 @@ a narrower projection to recognize only a sub-region of the cube.
 | import                          | cases              | exports                                                                                      |
 | ------------------------------- | ------------------ | -------------------------------------------------------------------------------------------- |
 | `@moishy/algsets/advanced-f2l`  | 28, 31, 35, 42     | `advancedF2lBl`, `advancedF2lBr`, `advancedF2lBySlot`, `advancedF2lFl`, `advancedF2lFr`      |
+| `@moishy/algsets/ble`           | 27                 | `ble`                                                                                        |
 | `@moishy/algsets/br-pair`       | 89                 | `brPair`                                                                                     |
 | `@moishy/algsets/coll-epll`     | 40                 | `collEpll`                                                                                   |
 | `@moishy/algsets/cpls`          | 114                | `cpls`                                                                                       |
 | `@moishy/algsets/dfdb`          | 527                | `dfdb`                                                                                       |
 | `@moishy/algsets/eo-pair`       | 156                | `eoPair`                                                                                     |
 | `@moishy/algsets/eodr`          | 55                 | `eodr`                                                                                       |
+| `@moishy/algsets/ejls`          | 16                 | `ejls`                                                                                       |
 | `@moishy/algsets/eoll`          | 3                  | `eoll`                                                                                       |
 | `@moishy/algsets/f2l`           | 41, 41, 41, 41     | `f2lBl`, `f2lBr`, `f2lBySlot`, `f2lFl`, `f2lFr`                                              |
 | `@moishy/algsets/form-pair`     | 236                | `formPair`                                                                                   |
 | `@moishy/algsets/fr-pair`       | 89                 | `frPair`                                                                                     |
 | `@moishy/algsets/generated-f2l` | 120, 118, 119, 117 | `generatedF2lBl`, `generatedF2lBr`, `generatedF2lBySlot`, `generatedF2lFl`, `generatedF2lFr` |
+| `@moishy/algsets/l5ep`          | 12                 | `l5ep`                                                                                       |
 | `@moishy/algsets/lxs`           | 116                | `lxs`                                                                                        |
 | `@moishy/algsets/lxs-back-slot` | 116                | `lxsBackSlot`                                                                                |
 | `@moishy/algsets/ocls`          | 502                | `ocls`                                                                                       |
@@ -2176,6 +2179,17 @@ the chosen one is still traceable back to the slot and case it came from.
 
 <sub>@moishy/steps · [packages/steps/src/f2l.ts:155](../packages/steps/src/f2l.ts#L155)</sub>
 
+#### `bleExtra`
+
+```ts
+function bleExtra(ble: AlgSet, opts: LastSlotExtraOptions): Extra;
+```
+
+BLE: the slot's corner solved and its edge in the U layer; insert it and orient the corners.
+
+<sub>@moishy/steps ·
+[packages/steps/src/last-slot-extras.ts:134](../packages/steps/src/last-slot-extras.ts#L134)</sub>
+
 #### `block223Step`
 
 ```ts
@@ -2232,6 +2246,19 @@ One lookup per slot in `slots`, each asked only for the states `which` assigns t
 the normalized state); any other state finds nothing.
 
 <sub>@moishy/steps · [packages/steps/src/mirror.ts:96](../packages/steps/src/mirror.ts#L96)</sub>
+
+#### `collL5epExtra`
+
+```ts
+function collL5epExtra(coll: AlgSet, pll: AlgSet, l5ep: AlgSet, opts: LastSlotExtraOptions): Extra;
+```
+
+COLL + L5EP (ZZ-Zipper): the slot's corner solved and its edge in the U layer. COLL solves the
+corners, which leaves every F2L position as it was, the slot's edge included; then L5EP. Two Steps.
+COLL's goal requires a state L5EP can take, so it never commits to one it cannot.
+
+<sub>@moishy/steps ·
+[packages/steps/src/last-slot-extras.ts:186](../packages/steps/src/last-slot-extras.ts#L186)</sub>
 
 #### `collLookup`
 
@@ -2435,6 +2462,17 @@ Every edge oriented (up to whole-cube rotation).
 
 <sub>@moishy/steps ·
 [packages/steps/src/last-layer.ts:46](../packages/steps/src/last-layer.ts#L46)</sub>
+
+#### `ejlsExtra`
+
+```ts
+function ejlsExtra(ejls: AlgSet, opts: LastSlotExtraOptions): Extra;
+```
+
+EJLS: the slot's edge solved and its corner twisted in place; twist it and orient the corners.
+
+<sub>@moishy/steps ·
+[packages/steps/src/last-slot-extras.ts:148](../packages/steps/src/last-slot-extras.ts#L148)</sub>
 
 #### `eoArrowStep`
 
@@ -3202,7 +3240,13 @@ The slot and case id a chosen variant came from (see `anySlotLookup`).
 function wvSvExtra(
   wv: AlgSet,
   sv: AlgSet,
-  opts?: { id?: string; region?: [string, string]; pll?: AlgSet; technique?: string },
+  opts?: {
+    id?: string;
+    region?: [string, string];
+    pll?: AlgSet;
+    technique?: string;
+    rotate?: boolean;
+  },
 ): Extra;
 ```
 
@@ -3783,6 +3827,23 @@ How an insert sequence is built.
 <sub>@moishy/steps ·
 [packages/steps/src/f2l-order.ts:70](../packages/steps/src/f2l-order.ts#L70)</sub>
 
+#### `LastSlotExtraOptions`
+
+```ts
+interface LastSlotExtraOptions
+```
+
+Options shared by the half-done last-slot Extras.
+
+- `id`
+- `region`
+- `pll`
+- `technique`
+- `rotate`
+
+<sub>@moishy/steps ·
+[packages/steps/src/last-slot-extras.ts:40](../packages/steps/src/last-slot-extras.ts#L40)</sub>
+
 #### `ZzF2lOptions`
 
 ```ts
@@ -3866,7 +3927,7 @@ summing per-move MCC. The block searches keep their own move-count model (OnionH
 every search still expands on MCC — algSpeed cannot price a move in isolation — so a search is
 MCC-optimal and then re-priced.
 
-<sub>@moishy/apb · [packages/apb/src/apb.ts:629](../packages/apb/src/apb.ts#L629)</sub>
+<sub>@moishy/apb · [packages/apb/src/apb.ts:646](../packages/apb/src/apb.ts#L646)</sub>
 
 #### `BR_PAIR`
 
@@ -3936,7 +3997,7 @@ Lookahead defaults to depth 1 across every adjacent pair of core steps. Across `
 the order race minimises F2L plus the OLL it leaves, and will knowingly take a dearer F2L for a
 cheaper OLL.
 
-<sub>@moishy/cfop · [packages/cfop/src/cfop.ts:317](../packages/cfop/src/cfop.ts#L317)</sub>
+<sub>@moishy/cfop · [packages/cfop/src/cfop.ts:337](../packages/cfop/src/cfop.ts#L337)</sub>
 
 #### `VERSION`
 
@@ -3986,7 +4047,7 @@ Lookahead defaults to depth 1, as in every method here, so each step weighs the 
 far ahead to look is the caller's choice, and it matters more in ZB than in CFOP; see the README for
 what each depth, and none, measures at.
 
-<sub>@moishy/zb · [packages/zb/src/zb.ts:160](../packages/zb/src/zb.ts#L160)</sub>
+<sub>@moishy/zb · [packages/zb/src/zb.ts:191](../packages/zb/src/zb.ts#L191)</sub>
 
 ## `@moishy/zz`
 
@@ -4025,4 +4086,4 @@ The ZZ method (ZZ-A): EOCross, ZZ F2L, ZBLL.
 Lookahead defaults to depth 1, so the first step weighs the F2L it leaves and F2L the ZBLL it
 leaves.
 
-<sub>@moishy/zz · [packages/zz/src/zz.ts:214](../packages/zz/src/zz.ts#L214)</sub>
+<sub>@moishy/zz · [packages/zz/src/zz.ts:250](../packages/zz/src/zz.ts#L250)</sub>

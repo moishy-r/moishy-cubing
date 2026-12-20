@@ -175,6 +175,14 @@ a greedy any-order strategy, no estimate anywhere. Three things shape any such f
   PLL skips flipped a 10-scramble comparison — so a fixture test judges through the step the
   lookahead sees (here OLL), and whole-solve claims are measured on 40+ scrambles.
 
+**A checkpoint extra is raced against the finish the solver would really make.** Its splice points
+are scanned in every route the step raced, not only the one it chose, and its baseline
+(`regionTailCost`) runs an enabled `force`/`prefer` unit where one covers part of the region. Both
+were once missing: ZZ-OP's splices were judged against a ZBLL it never runs, and ZB's EJLS never
+fired, because the three-pair step it splices after finishes a half-done slot itself whenever that
+looks cheaper. An extra that "never fires" may be scanning the wrong route; build a scramble that is
+one of its cases (the alg undone) and check it fires there before concluding it never pays.
+
 A cost-optimal search whose **goal is expensive** wants `useAStar: true`, not the IDA\* default.
 IDA\* re-expands its whole tree per cost threshold, and with real-valued MCC costs there are many
 thresholds, so the same states get their goal re-evaluated over and over. One such search (F2L's

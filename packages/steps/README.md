@@ -107,10 +107,14 @@ defers to. `zz-last-slot_test.ts` runs every step over its whole state space.
 
 **Last-slot and mid-insert variants** — `zblsReplacement` (two steps: three pairs in a searched
 order, then an alg that inserts the fourth and orients the last-layer edges) and `wvSvExtra`
-(Winter/Summer Variation, spliced part-way through the last insert). For a method where ZBLS is a
-step rather than an option, `f2lThreePairStep` and `zblsStep` are the same route cut in two: the
-first guarantees the slot it leaves open is one ZBLS can reach, so the pair works with lookahead on
-or off.
+(Winter/Summer Variation, spliced part-way through the last insert). `bleExtra`, `ejlsExtra` and
+`collL5epExtra` (`last-slot-extras.ts`) take the last slot half done with the edges oriented: BLE
+inserts the edge and orients the corners, EJLS twists the corner in place and orients them, COLL +
+L5EP solves the corners and then the last five edges. Each is a checkpoint extra of separate Steps,
+takes `mirror` by `technique` like `wvSvExtra`, and `rotate: false` (ZZ, APB) makes `off` take the
+front-right only rather than aligning with a `y`. For a method where ZBLS is a step rather than an
+option, `f2lThreePairStep` and `zblsStep` are the same route cut in two: the first guarantees the
+slot it leaves open is one ZBLS can reach, so the pair works with lookahead on or off.
 
 **Last layer** — one step per look: `ollStep`, `pllStep`, `eollStep` and `ocllStep` (two-look OLL,
 for a method that reaches the last layer with edges unoriented), `collStep` and `epllStep` (COLL

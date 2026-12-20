@@ -78,5 +78,18 @@ lookahead 1.
   scrambles). XXcross: 37.8 at 5 s (12 scrambles).
 - **`winterSummerVariation`** — finish the last pair and orient the corners together, leaving a PLL.
   `compete`, and rare: it needs the edges already oriented, and won 2 solves of 120.
+- **`ble`**, **`ejls`**, **`collL5ep`** — the last slot half done with the last-layer edges
+  oriented, which an ordinary insert would finish and leave a last layer after:
+
+  - **`ble`**: the corner is in and the edge on top. BLE inserts the edge and orients the corners
+    (27 cases).
+  - **`ejls`**: the edge is in and the corner twisted. EJLS twists it and orients the corners (16).
+  - **`collL5ep`**: the corner is in. COLL solves the last-layer corners, the edges left alone, and
+    L5EP then solves the last five edges (12) and the cube. Each covers `[f2l, zbll]`, `compete`,
+    and is scanned in every route F2L-1 raced: a half-done slot is often one the three-pair step
+    finishes itself, as a fourth pair. BLE and EJLS end with PLL. Mirroring: `bleMirror`,
+    `ejlsMirror`, `l5epMirror`. Against ZBLS + ZBLL they rarely win on random scrambles; on
+    scrambles built to be their cases they fire on 25 of 27, 14 of 16 and 7 of
+  12.
 
 This package follows semver.
