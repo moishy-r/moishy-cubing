@@ -299,9 +299,12 @@
       for (const r of DEF.replacements ?? []) {
         const on = document.querySelector(`.rep-en[data-id="${r.id}"]`)?.checked;
         if (!on || !r.sets) continue;
+        // In compete mode the solve is run with it off and with it on, and the cheaper kept, so
+        // the default's version is shown and the technique is decided per solve.
+        const competes = document.querySelector(`.rep-mode[data-id="${r.id}"]`)?.value === "compete";
         for (const [k, v] of Object.entries(r.sets)) {
-          active[k] = v;
-          by[k] = `set by ${r.label ?? r.id}`;
+          if (!competes) active[k] = v;
+          by[k] = competes ? `or ${v}, raced by ${r.label ?? r.id}` : `set by ${r.label ?? r.id}`;
         }
       }
       return { active, by };
@@ -564,13 +567,11 @@
       box.append(el("summary", {}, `${kindLabel} (opt-in)`));
       for (const u of list) {
         const enabled = el("input", { type: "checkbox", class: `${cls}-en`, "data-id": u.id });
-        // A checkpoint extra splices into the step's chosen alg and always races that
-        // against finishing normally, so "compete" is its only mode (others are rejected).
-        // One that sets a technique is fixed before the solve starts, so it can only be forced.
-        const modes = u.trigger?.kind === "checkpoint"
-          ? ["compete"]
-          : u.sets
-          ? ["force"]
+        // A checkpoint extra only fires when its case comes up: "compete" when that is cheaper,
+        // "force" whenever it does. One that sets a technique is fixed before the solve starts:
+        // forced, or raced as a whole solve with it off ("compete"). Neither can "prefer".
+        const modes = u.trigger?.kind === "checkpoint" || u.sets
+          ? ["compete", "force"]
           : ["compete", "force", "prefer"];
         const mode = el(
           "select",
@@ -631,7 +632,7 @@
       form.append(buildUnitToggles(DEF.replacements, "rep", "Replacements"));
     }
     if (DEF.extras?.length) form.append(buildUnitToggles(DEF.extras, "ext", "Extras"));
-    document.querySelectorAll(".rep-en,.ext-en").forEach((c) =>
+    document.querySelectorAll(".rep-en,.ext-en,.rep-mode").forEach((c) =>
       c.addEventListener("change", refreshTechniques)
     );
 

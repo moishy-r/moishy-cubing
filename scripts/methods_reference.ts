@@ -80,9 +80,12 @@ function region(def: MethodDefinition, r: readonly [string, string]): string {
   return span.map(code).join(" + ");
 }
 
-function trigger(t: { kind: string; label?: string }): string {
+function trigger(t: { kind: string; label?: string; at?: string }): string {
   if (t.kind === "checkpoint") {
-    return t.label ? `checkpoint ${code(t.label)}` : "checkpoint (every move of the step's alg)";
+    if (t.label) return `checkpoint ${code(t.label)}`;
+    return t.at === "phase"
+      ? "checkpoint (only between the step's phases: when the case comes up)"
+      : "checkpoint (every move of the step's alg)";
   }
   return "boundary (a test of the state where the region starts)";
 }

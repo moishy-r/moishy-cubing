@@ -144,14 +144,28 @@ Deno.test("an EOLine that leaves the cross solved is still followed by blocks", 
   assert(builtAsBlocks(res.segments[1]), "F2L fell back to pair inserts");
 });
 
-Deno.test("EOLine sets a technique, so it can only be forced", async () => {
-  for (const mode of ["prefer", "compete"] as const) {
-    await assertRejects(
-      () => zz.solve(SCRAMBLES[0], { replacements: { eoLine: { enabled: true, mode } } }),
-      SettingsError,
-      `can only run in "force" mode`,
-    );
+Deno.test("EOLine sets a technique, so it cannot prefer", async () => {
+  await assertRejects(
+    () => zz.solve(SCRAMBLES[0], { replacements: { eoLine: { enabled: true, mode: "prefer" } } }),
+    SettingsError,
+    `cannot run in "prefer" mode`,
+  );
+});
+
+Deno.test("EOLine competing keeps the cheaper of EOCross + pairs and EOLine + blocks", async () => {
+  const compete: SolverSettings = { replacements: { eoLine: { enabled: true, mode: "compete" } } };
+  const won = { eoCross: 0, eoLine: 0 };
+  for (const scramble of SCRAMBLES.slice(0, 6)) {
+    const pairs = await zz.solve(scramble);
+    const blocks = await zz.solve(scramble, on("eoLine"));
+    const raced = await zz.solve(scramble, compete);
+    assertSolves(scramble, raced, "eoLine compete");
+    const winner = blocks.cost < pairs.cost - 1e-9 ? blocks : pairs;
+    assertEquals(raced.solution, winner.solution, scramble);
+    won[raced.segments[0].unitId as keyof typeof won]++;
   }
+  // Neither way wins every time, or the race would be decorative.
+  assert(won.eoCross > 0 && won.eoLine > 0, JSON.stringify(won));
 });
 
 Deno.test("ocllPll and collEpll replace ZBLL on every solve, in two looks", async () => {

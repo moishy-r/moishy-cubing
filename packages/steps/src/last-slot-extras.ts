@@ -11,9 +11,12 @@
 //   solves the corners, leaving the slot's edge where it was, then L5EP permutes the last five
 //   edges and the cube is solved.
 //
-// Each is a checkpoint Extra, like Winter/Summer Variation: the runner scans every prefix of the
-// last-slot insert the step chose (and the start of every insert) for a state one of these
-// recognizes, and races the splice against finishing normally. Each of its Steps is an ordinary
+// Each is a situational checkpoint Extra (`at: "phase"`): it fires only where the last slot is
+// handed over half done, between two inserts of a route the step raced — typically because the
+// solver left the slot whose corner was already home for last. It never splits an insert that
+// merely passes through such a state on its way. Unlike Winter/Summer Variation, which takes over
+// part of an insert, these replace the last insert outright. In `compete` mode a splice is raced
+// against finishing normally; in `force` mode it is taken whenever its case comes up. Each of its Steps is an ordinary
 // Step with its own segment: COLL and L5EP are two, as are BLE and the PLL after it where the
 // region ends on a one-look last layer.
 //
@@ -123,10 +126,10 @@ function extra(id: string, label: string, opts: LastSlotExtraOptions, steps: Ste
     id: opts.id ?? id,
     label,
     region: opts.region,
-    // An opportunistic shortcut: used only where it beats finishing normally. Checkpoint
-    // extras always race, so other modes are a SettingsError.
+    // Situational: used only when its case comes up, and by default only where that beats
+    // finishing normally. `force` takes it whenever it comes up.
     mode: "compete",
-    trigger: { kind: "checkpoint" },
+    trigger: { kind: "checkpoint", at: "phase" },
     steps,
   };
 }

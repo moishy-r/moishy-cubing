@@ -535,7 +535,7 @@ const winterSummerVariation = {
   id: "winterSummerVariation",
   label: "Winter/Summer Variation",
   region: ["lxs", "zbll"] as [string, string],
-  mode: "compete" as const, // checkpoint extras always race; other modes are a SettingsError
+  mode: "compete" as const, // only where it is cheaper; `force` takes it whenever it comes up
   trigger: { kind: "checkpoint" as const },
   steps: [
     {

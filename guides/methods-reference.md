@@ -40,14 +40,14 @@ keeps the version the settings select (`Method.techniques(settings)`).
 
 **Extras**
 
-| Unit                    | Label                   | Covers                | Mode    | Trigger                                                | Its steps       |
-| ----------------------- | ----------------------- | --------------------- | ------- | ------------------------------------------------------ | --------------- |
-| `oll`                   | OLL + PLL               | `eo` + `lxs` + `zbll` | force   | boundary (a test of the state where the region starts) | `oll` → `pll`   |
-| `zbls`                  | ZBLS                    | `eo` + `lxs`          | force   | boundary (a test of the state where the region starts) | `zbls`          |
-| `winterSummerVariation` | Winter/Summer Variation | `lxs` + `zbll`        | compete | checkpoint (every move of the step's alg)              | `wvSv` → `pll`  |
-| `ble`                   | BLE                     | `lxs` + `zbll`        | compete | checkpoint (every move of the step's alg)              | `ble` → `pll`   |
-| `ejls`                  | EJLS                    | `lxs` + `zbll`        | compete | checkpoint (every move of the step's alg)              | `ejls` → `pll`  |
-| `collL5ep`              | COLL + L5EP             | `lxs` + `zbll`        | compete | checkpoint (every move of the step's alg)              | `coll` → `l5ep` |
+| Unit                    | Label                   | Covers                | Mode    | Trigger                                                             | Its steps       |
+| ----------------------- | ----------------------- | --------------------- | ------- | ------------------------------------------------------------------- | --------------- |
+| `oll`                   | OLL + PLL               | `eo` + `lxs` + `zbll` | force   | boundary (a test of the state where the region starts)              | `oll` → `pll`   |
+| `zbls`                  | ZBLS                    | `eo` + `lxs`          | force   | boundary (a test of the state where the region starts)              | `zbls`          |
+| `winterSummerVariation` | Winter/Summer Variation | `lxs` + `zbll`        | compete | checkpoint (every move of the step's alg)                           | `wvSv` → `pll`  |
+| `ble`                   | BLE                     | `lxs` + `zbll`        | compete | checkpoint (only between the step's phases: when the case comes up) | `ble` → `pll`   |
+| `ejls`                  | EJLS                    | `lxs` + `zbll`        | compete | checkpoint (only between the step's phases: when the case comes up) | `ejls` → `pll`  |
+| `collL5ep`              | COLL + L5EP             | `lxs` + `zbll`        | compete | checkpoint (only between the step's phases: when the case comes up) | `coll` → `l5ep` |
 
 **The units' steps**
 
@@ -119,14 +119,14 @@ keeps the version the settings select (`Method.techniques(settings)`).
 
 **Extras**
 
-| Unit                    | Label                   | Covers                | Mode    | Trigger                                                | Its steps       |
-| ----------------------- | ----------------------- | --------------------- | ------- | ------------------------------------------------------ | --------------- |
-| `zbll`                  | ZBLL                    | `oll` + `pll`         | compete | boundary (a test of the state where the region starts) | `zbll`          |
-| `collEpll`              | COLL + EPLL             | `oll` + `pll`         | compete | boundary (a test of the state where the region starts) | `coll` → `epll` |
-| `winterSummerVariation` | Winter/Summer Variation | `f2l` + `oll`         | compete | checkpoint (every move of the step's alg)              | `wvSv`          |
-| `ble`                   | BLE                     | `f2l` + `oll`         | compete | checkpoint (every move of the step's alg)              | `ble`           |
-| `ejls`                  | EJLS                    | `f2l` + `oll`         | compete | checkpoint (every move of the step's alg)              | `ejls`          |
-| `collL5ep`              | COLL + L5EP             | `f2l` + `oll` + `pll` | compete | checkpoint (every move of the step's alg)              | `coll` → `l5ep` |
+| Unit                    | Label                   | Covers                | Mode    | Trigger                                                             | Its steps       |
+| ----------------------- | ----------------------- | --------------------- | ------- | ------------------------------------------------------------------- | --------------- |
+| `zbll`                  | ZBLL                    | `oll` + `pll`         | compete | boundary (a test of the state where the region starts)              | `zbll`          |
+| `collEpll`              | COLL + EPLL             | `oll` + `pll`         | compete | boundary (a test of the state where the region starts)              | `coll` → `epll` |
+| `winterSummerVariation` | Winter/Summer Variation | `f2l` + `oll`         | compete | checkpoint (every move of the step's alg)                           | `wvSv`          |
+| `ble`                   | BLE                     | `f2l` + `oll`         | compete | checkpoint (only between the step's phases: when the case comes up) | `ble`           |
+| `ejls`                  | EJLS                    | `f2l` + `oll`         | compete | checkpoint (only between the step's phases: when the case comes up) | `ejls`          |
+| `collL5ep`              | COLL + L5EP             | `f2l` + `oll` + `pll` | compete | checkpoint (only between the step's phases: when the case comes up) | `coll` → `l5ep` |
 
 **The units' steps**
 
@@ -191,12 +191,12 @@ keeps the version the settings select (`Method.techniques(settings)`).
 
 **Extras**
 
-| Unit                    | Label                   | Covers                  | Mode    | Trigger                                   | Its steps       |
-| ----------------------- | ----------------------- | ----------------------- | ------- | ----------------------------------------- | --------------- |
-| `winterSummerVariation` | Winter/Summer Variation | `zbls` + `zbll`         | compete | checkpoint (every move of the step's alg) | `wvSv` → `pll`  |
-| `ble`                   | BLE                     | `f2l` + `zbls` + `zbll` | compete | checkpoint (every move of the step's alg) | `ble` → `pll`   |
-| `ejls`                  | EJLS                    | `f2l` + `zbls` + `zbll` | compete | checkpoint (every move of the step's alg) | `ejls` → `pll`  |
-| `collL5ep`              | COLL + L5EP             | `f2l` + `zbls` + `zbll` | compete | checkpoint (every move of the step's alg) | `coll` → `l5ep` |
+| Unit                    | Label                   | Covers                  | Mode    | Trigger                                                             | Its steps       |
+| ----------------------- | ----------------------- | ----------------------- | ------- | ------------------------------------------------------------------- | --------------- |
+| `winterSummerVariation` | Winter/Summer Variation | `zbls` + `zbll`         | compete | checkpoint (every move of the step's alg)                           | `wvSv` → `pll`  |
+| `ble`                   | BLE                     | `f2l` + `zbls` + `zbll` | compete | checkpoint (only between the step's phases: when the case comes up) | `ble` → `pll`   |
+| `ejls`                  | EJLS                    | `f2l` + `zbls` + `zbll` | compete | checkpoint (only between the step's phases: when the case comes up) | `ejls` → `pll`  |
+| `collL5ep`              | COLL + L5EP             | `f2l` + `zbls` + `zbll` | compete | checkpoint (only between the step's phases: when the case comes up) | `coll` → `l5ep` |
 
 **The units' steps**
 
@@ -261,12 +261,12 @@ keeps the version the settings select (`Method.techniques(settings)`).
 
 **Extras**
 
-| Unit                    | Label                   | Covers           | Mode    | Trigger                                   | Its steps       |
-| ----------------------- | ----------------------- | ---------------- | ------- | ----------------------------------------- | --------------- |
-| `winterSummerVariation` | Winter/Summer Variation | `zzF2l` + `zbll` | compete | checkpoint (every move of the step's alg) | `wvSv` → `pll`  |
-| `ble`                   | BLE                     | `zzF2l` + `zbll` | compete | checkpoint (every move of the step's alg) | `ble` → `pll`   |
-| `ejls`                  | EJLS                    | `zzF2l` + `zbll` | compete | checkpoint (every move of the step's alg) | `ejls` → `pll`  |
-| `collL5ep`              | COLL + L5EP             | `zzF2l` + `zbll` | compete | checkpoint (every move of the step's alg) | `coll` → `l5ep` |
+| Unit                    | Label                   | Covers           | Mode    | Trigger                                                             | Its steps       |
+| ----------------------- | ----------------------- | ---------------- | ------- | ------------------------------------------------------------------- | --------------- |
+| `winterSummerVariation` | Winter/Summer Variation | `zzF2l` + `zbll` | compete | checkpoint (every move of the step's alg)                           | `wvSv` → `pll`  |
+| `ble`                   | BLE                     | `zzF2l` + `zbll` | compete | checkpoint (only between the step's phases: when the case comes up) | `ble` → `pll`   |
+| `ejls`                  | EJLS                    | `zzF2l` + `zbll` | compete | checkpoint (only between the step's phases: when the case comes up) | `ejls` → `pll`  |
+| `collL5ep`              | COLL + L5EP             | `zzF2l` + `zbll` | compete | checkpoint (only between the step's phases: when the case comes up) | `coll` → `l5ep` |
 
 **The units' steps**
 

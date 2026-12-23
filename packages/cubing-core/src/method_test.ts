@@ -720,9 +720,8 @@ Deno.test("checkpoint extra (opt-in): splices its continuation mid-alg", async (
   assertEquals(formatAlg(on.segments[0].moves.slice(0, 2)), "R U");
 });
 
-Deno.test("a checkpoint extra in force or prefer mode is a settings error", async () => {
-  // It splices into the step's chosen alg and always races that against finishing
-  // normally, so those modes would mean nothing. They used to be silently ignored.
+Deno.test("a checkpoint extra in prefer mode is a settings error", async () => {
+  // It only ever fires when a case comes up, so "prefer" would mean what "force" means.
   const method = new Method({
     id: "demo",
     steps: [{
@@ -737,13 +736,11 @@ Deno.test("a checkpoint extra in force or prefer mode is a settings error", asyn
       steps: [{ id: "mid", strategies: [{ id: "cont", phases: [] }] }],
     }],
   });
-  for (const mode of ["force", "prefer"] as const) {
-    await assertRejects(
-      () => method.solve("R", { extras: { mid: { enabled: true, mode } } }),
-      SettingsError,
-      "checkpoint extra",
-    );
-  }
+  await assertRejects(
+    () => method.solve("R", { extras: { mid: { enabled: true, mode: "prefer" } } }),
+    SettingsError,
+    "checkpoint extra",
+  );
 });
 
 Deno.test("checkpoint extra with no label auto-scans alg prefixes for the splice", async () => {
@@ -752,9 +749,23 @@ Deno.test("checkpoint extra with no label auto-scans alg prefixes for the splice
   // recognizes. The continuation recognizes ONLY at the "R U" prefix (midState),
   // so a splice can only be found by scanning — not from any pre-declared index.
   // Padded so the splice is strictly cheaper; see the labelled test above.
+  const method = autoScanMethod();
+  const off = await method.solve("U R U' R'");
+  assertEquals(off.segments[0].kind, "step");
+  const on = await method.solve("U R U' R'", { extras: { mid: { enabled: true } } });
+  assertEquals(on.segments[0].kind, "extra");
+  assertEquals(on.segments[0].unitId, "mid");
+  assert(on.solved && isSolved(on.finalState));
+  // Found the mid-alg splice by scanning: kept the "R U" prefix, then continued. The cut
+  // step and the extra's own step are separate segments, both the extra's.
+  assert(on.segments.every((s) => s.unitId === "mid"));
+  assertEquals(formatAlg(on.segments.flatMap((s) => s.moves).slice(0, 2)), "R U");
+});
+
+function autoScanMethod(at?: "move" | "phase") {
   const bareSexy: AlgCase = { id: "sexy", algs: [{ moves: parseAlg("R U R' D U' D'") }] };
   const contCase: AlgCase = { id: "cont", algs: [{ moves: parseAlg("R' U'") }] };
-  const method = new Method({
+  return new Method({
     id: "demo",
     steps: [{
       id: "ll",
@@ -767,7 +778,7 @@ Deno.test("checkpoint extra with no label auto-scans alg prefixes for the splice
       id: "mid",
       region: ["ll", "ll"],
       mode: "compete",
-      trigger: { kind: "checkpoint" }, // no label -> auto-scan
+      trigger: { kind: "checkpoint", ...(at ? { at } : {}) }, // no label -> auto-scan
       steps: [{
         id: "mid",
         strategies: [{
@@ -777,17 +788,7 @@ Deno.test("checkpoint extra with no label auto-scans alg prefixes for the splice
       }],
     }],
   });
-  const off = await method.solve("U R U' R'");
-  assertEquals(off.segments[0].kind, "step");
-  const on = await method.solve("U R U' R'", { extras: { mid: { enabled: true } } });
-  assertEquals(on.segments[0].kind, "extra");
-  assertEquals(on.segments[0].unitId, "mid");
-  assert(on.solved && isSolved(on.finalState));
-  // Found the mid-alg splice by scanning: kept the "R U" prefix, then continued. The cut
-  // step and the extra's own step are separate segments, both the extra's.
-  assert(on.segments.every((s) => s.unitId === "mid"));
-  assertEquals(formatAlg(on.segments.flatMap((s) => s.moves).slice(0, 2)), "R U");
-});
+}
 
 // Two steps from `U R U' R'`'s scramble: `a` takes the cube to X1 (`U R U'`, cheap) or Q
 // (`U R U' D`, dearer), and `b` finishes from X1 only. A splice must beat the region's normal
@@ -802,7 +803,12 @@ const algStep = (id: string, goal: (s: State) => boolean, from: State, alg: stri
     phases: [algPhase(id, goal, [{ state: from, case: { id, algs: [{ moves: parseAlg(alg) }] } }])],
   }],
 });
-const spliceMethod = (bAlg: string, extra: { from: State; alg: string }, slowB = false) =>
+const spliceMethod = (
+  bAlg: string,
+  extra: { from: State; alg: string },
+  slowB = false,
+  at?: "move" | "phase",
+) =>
   new Method({
     id: "demo",
     steps: [
@@ -828,7 +834,7 @@ const spliceMethod = (bAlg: string, extra: { from: State; alg: string }, slowB =
       id: "x",
       region: ["a", "b"],
       mode: "compete",
-      trigger: { kind: "checkpoint" },
+      trigger: { kind: "checkpoint", ...(at ? { at } : {}) },
       steps: [algStep("x", isSolved, extra.from, extra.alg)],
     }],
   });
@@ -856,6 +862,45 @@ Deno.test("a splice is looked for in every route the step raced, not only the on
   assert(res.solved);
   assertEquals(res.segments.map((g) => [g.unitId, g.stepId]), [["x", "a"], ["x", "x"]]);
   assertEquals(formatAlg(res.segments[0].moves), "U R U' D");
+});
+
+Deno.test("a checkpoint extra at phase boundaries never splits an insert", async () => {
+  // In the auto-scan test above, the case the extra takes exists only two moves into the step's
+  // alg. With `at: "phase"` the extra is not offered it, even forced: it fires only on a state a
+  // route hands over.
+  const method = autoScanMethod("phase");
+  for (const mode of ["compete", "force"] as const) {
+    const res = await method.solve("U R U' R'", { extras: { mid: { enabled: true, mode } } });
+    assert(res.solved && res.segments.every((g) => g.kind !== "extra"));
+  }
+  // But a state between two phases (here the end of `two`'s run) is one it takes.
+  const res = await spliceMethod(
+    "R' D U D' U' D U D' U'",
+    { from: Q, alg: "D' R'" },
+    false,
+    "phase",
+  )
+    .solve("R U R' U'", { extras: { x: { enabled: true } } });
+  assertEquals(res.segments.map((g) => [g.unitId, g.stepId]), [["x", "a"], ["x", "x"]]);
+});
+
+Deno.test("a forced checkpoint extra splices whenever its case comes up, dearer or not", async () => {
+  // As in the test above: from `U R` the extra makes 8 moves against a normal 4, so competing it
+  // loses. Forced, a solver who always does it when they get it, it fires all the same.
+  const mid = { from: applyAlg(SPLICE_START, "U R"), alg: "U' R' D U D' U'" };
+  const method = spliceMethod("R'", mid);
+  const compete = await method.solve("R U R' U'", { extras: { x: { enabled: true } } });
+  assert(compete.solved && compete.segments.every((g) => g.kind !== "extra"));
+  const forced = await method.solve("R U R' U'", {
+    extras: { x: { enabled: true, mode: "force" } },
+  });
+  assert(forced.solved && forced.cost > compete.cost);
+  assertEquals(forced.segments.map((g) => g.unitId), ["x", "x"]);
+  // With no case anywhere, forcing it is not an error: the region is solved normally.
+  const none = await spliceMethod("R'", { from: st("F"), alg: "F'" }).solve("R U R' U'", {
+    extras: { x: { enabled: true, mode: "force" } },
+  });
+  assert(none.solved && none.segments.every((g) => g.kind !== "extra"));
 });
 
 Deno.test("recommendedSettings apply by default and are overridable by the caller", async () => {

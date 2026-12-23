@@ -7,6 +7,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 [semver](https://semver.org/). From 1.0 a **major** bump is the breaking one; on the `0.x` lines
 below, a minor bump was.
 
+## Unreleased
+
+### Changed
+
+- **BLE, EJLS and COLL + L5EP are situational.** They used to splice in after any move of the last
+  insert, so an insert that put the corner in first and the edge second "became" BLE halfway. Now
+  they fire only on a half-done slot a route hands over between inserts
+  (`CheckpointTrigger.at:
+  "phase"`), as a solver uses them. Winter/Summer Variation still splices
+  after any move (`at: "move"`, the default), since it takes over part of an insert. Over 40 ZZ
+  scrambles, competing, they now fire 0 times (from 1 each for BLE and EJLS).
+- **A checkpoint extra may be forced.** `force` takes its case whenever one comes up, dearer or not,
+  and solves the region normally when none does: a solver who always does BLE when they get it.
+  `prefer` is still a `SettingsError`, since it would mean the same thing. The demos offer both.
+- **A Replacement that sets a technique may compete.** ZZ's `eoLine` in `compete` mode runs the
+  solve once as EOCross + pairs and once as EOLine + blocks, and keeps the cheaper. Over 40 ZZ
+  scrambles: 53.22 with pairs, 58.43 with blocks, 52.73 raced (EOLine won 5), at 270 ms a solve
+  against 42 and 233. `prefer` is still a `SettingsError`. `Method.techniques` leaves a competing
+  setter out, since which way a solve goes is known only from its result.
+
 ## 2026-12-19 — `cubing-core@3.0.0` · `algsets@1.1.0` · `steps@3.0.0` · `apb@2.0.0` · `cfop@3.0.0` · `zb@2.0.0` · `zz@1.0.0`
 
 ### Added

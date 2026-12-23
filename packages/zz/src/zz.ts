@@ -102,7 +102,8 @@ const zbll: Step = zbllStep(zbllSet, pllSet);
 // variant's F2L-1 alike.
 //
 // All are `force`: each says how the solver solves, which a cost race would answer for them.
-// (A technique can only be set by a force unit anyway.) Two enabled force units with
+// EOLine may compete too: the solve then runs both ways, EOCross + pairs and EOLine + blocks,
+// and keeps the cheaper. Two enabled force units with
 // overlapping regions are a settings error: the two last-layer ones share `[zbll]` and the
 // three last-slot ones `[zzF2l, zbll]`. Enable one per region; EOLine overlaps none of them.
 

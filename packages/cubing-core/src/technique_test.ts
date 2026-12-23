@@ -116,15 +116,42 @@ Deno.test("technique: the setting reaches steps inside another unit", async () =
   assertEquals(off.segments.at(-1)!.strategyId, "search");
 });
 
-Deno.test("technique: only a force Replacement may set one", async () => {
+Deno.test("technique: a setter cannot prefer", async () => {
   const m = new Method(def());
-  for (const mode of ["prefer", "compete"] as const) {
-    await assertRejects(
-      () => m.solve(SEXY, { replacements: { line: { enabled: true, mode } } }),
-      SettingsError,
-      `can only run in "force" mode`,
-    );
-  }
+  await assertRejects(
+    () => m.solve(SEXY, { replacements: { line: { enabled: true, mode: "prefer" } } }),
+    SettingsError,
+    `cannot run in "prefer" mode`,
+  );
+});
+
+Deno.test("technique: a competing setter is raced as a whole solve, both ways", async () => {
+  const compete = { replacements: { line: { enabled: true, mode: "compete" as const } } };
+  // Here blocks is the padded alg, dearer than the pairs search: the setter loses.
+  const dear = new Method(def());
+  assertEquals(dear.techniques(compete), { ll: "pairs" });
+  const lost = await dear.solve(SEXY, compete);
+  assertEquals(lost.segments.map((s) => [s.stepId, s.strategyId]), [
+    ["first", "first-noop"],
+    ["ll", "search"],
+  ]);
+  // Swap them and the setter wins, carrying its technique with it.
+  const cheap = new Method(def({
+    steps: [
+      noop("first"),
+      ...techniqueSteps("ll", "ll", undefined, {
+        pairs: { id: "x", strategies: [alg] },
+        blocks: { id: "x", strategies: [search] },
+      }),
+    ],
+  }));
+  const won = await cheap.solve(SEXY, compete);
+  assertEquals(won.segments.map((s) => [s.stepId, s.strategyId]), [
+    ["line", "line-noop"],
+    ["ll", "search"],
+  ]);
+  const forced = await cheap.solve(SEXY, { replacements: { line: { enabled: true } } });
+  assertEquals(won.cost, forced.cost);
 });
 
 Deno.test("technique: two enabled setters must agree", async () => {

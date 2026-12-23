@@ -360,27 +360,36 @@ interface Replacement {
   region: [fromStepId, toStepId]; // inclusive
   steps: Step[]; // run in order; together they solve the whole region
   mode: UnitMode; // the author's default; callers can override
-  sets?: Record<string, string>; // techniques it switches; force mode only
+  sets?: Record<string, string>; // techniques it switches; force, or compete (raced both ways)
 }
 
 // The same fields as a Replacement, plus:
 interface Extra {
   trigger:
     | { kind: "boundary"; test(state, { prevMove }): boolean } // checked at the region start
-    | { kind: "checkpoint"; label?: string }; // spliced part-way through an alg; compete only
+    | { kind: "checkpoint"; label?: string; at?: "move" | "phase" }; // spliced into a step's alg
 }
 ```
+
+A checkpoint Extra fires only when a route the step raced passes through one of its cases: after any
+move (`at: "move"`, the default, for Winter/Summer Variation, which takes over part of an insert),
+or only between phases (`at: "phase"`, for BLE, EJLS and COLL + L5EP, which take a half-done last
+slot only when one is handed over). In `compete` mode a splice must be no dearer than finishing
+normally; in `force` mode it is taken whenever a case comes up, and the region is solved normally
+when none does. `prefer` is a `SettingsError`.
 
 **Techniques** are for a step a method does more than one way, such as ZZ's F2L by pair inserts or
 by blocks. Declare `techniques: { f2l: { values: ["pairs", "blocks"], default: "pairs" } }`, list
 the step once per value with `techniqueSteps("f2l", "zzF2l", "ZZ F2L", { pairs, blocks })`, in the
-core or in any unit, and let a `force` Replacement `sets: { f2l: "blocks" }`. Mark one
-`choosable: true` and the caller sets it in `SolverSettings.techniques` instead. A step two
+core or in any unit, and let a Replacement `sets: { f2l: "blocks" }`. Forced, it sets it outright;
+in `compete` mode the solve is run once with it off and once with it forced, and the cheaper kept.
+Mark one `choosable: true` and the caller sets it in `SolverSettings.techniques` instead. A step two
 techniques shape is listed per combination: pass `techniqueSteps` a list of versions already split
 by the other key. Before solving, each such step is resolved to its version for the active values,
-so the choice depends on the settings alone. `method.techniques(settings)` reports it. A setter in
-another mode, two setters that disagree, a choice a setter contradicts, choosing a non-choosable
-technique, and a step lacking a version are `SettingsError`s.
+so the choice depends on the settings alone, or on that race. `method.techniques(settings)` reports
+it, leaving out a competing setter. A setter in `prefer` mode, two setters that disagree, a choice a
+setter contradicts, choosing a non-choosable technique, and a step lacking a version are
+`SettingsError`s.
 
 The choosable techniques shipped are last-slot **mirroring**: ZZ's `oclsMirror`, `cplsMirror`,
 `tsleMirror`, and ZB's and CFOP's `zblsMirror`, `wvSvMirror`, each `off`, `left` or `all` (see

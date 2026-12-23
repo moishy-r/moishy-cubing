@@ -74,7 +74,8 @@ export interface Replacement {
    * Techniques this Replacement switches when enabled, by key (see
    * {@link MethodDefinition.techniques}): ZZ's EOLine replaces only EOCross but sets
    * `{ f2l: "blocks" }`, so every F2L step downstream, core or in another unit, is built as
-   * blocks. Only a `force` Replacement may set one; see {@link Technique}.
+   * blocks. A `force` setter always sets it, a `compete` one is raced both ways, and `prefer`
+   * is a SettingsError; see {@link Technique}.
    */
   sets?: Record<string, string>;
 }
@@ -88,10 +89,12 @@ export interface Replacement {
  * another (`SolverSettings.techniques`, for a `choosable` technique) or an enabled Replacement
  * `sets` it. So it is decided by the settings and nothing else, never by the cube.
  *
- * Only a `force` Replacement may set a technique. `prefer` and `compete` units do not
- * always run, and a technique has to be known before the solve starts. It is a
- * {@link SettingsError} for a setter to be in another mode, for two enabled setters to
- * disagree, and for a step to lack a version for some value of its key.
+ * A technique has to be known before the solve starts, so a setter cannot race inside the walk
+ * like other units. A `force` setter sets it outright. A `compete` setter is raced as a whole
+ * solve: once with it off and once with it forced, keeping the cheaper. `prefer` would need to
+ * know in advance whether the unit finds a solution, so it is a {@link SettingsError}, as is
+ * for two enabled setters to disagree, and for a step to lack a version for some value of its
+ * key.
  */
 export interface Technique {
   label?: string;
@@ -155,6 +158,17 @@ export interface BoundaryTrigger {
 export interface CheckpointTrigger {
   kind: "checkpoint";
   label?: string;
+  /**
+   * Where an unlabeled trigger may split the step (default `"move"`):
+   *
+   * - `"move"` — after any move of the step's alg. For a shortcut that is *part of* an insert:
+   *   Winter/Summer Variation takes over once the insert has brought the pair on top.
+   * - `"phase"` — only where one of the step's phases starts or ends, so the case has to come up
+   *   on its own: the state the solver is handed between two inserts, never one an insert passes
+   *   through on its way. For a situational shortcut such as BLE, which a solver uses when the
+   *   last slot is half done, not as a way of finishing an insert they had already started.
+   */
+  at?: "move" | "phase";
 }
 
 /** What gates an {@link Extra}: a test at its region's start, or a split point mid-alg. */
@@ -432,8 +446,9 @@ interface RegionAlt {
 
 /** An enabled checkpoint-triggered Extra. */
 interface CheckpointExtra extends RegionAlt {
-  /** Named checkpoint to splice at; when absent, auto-scan every alg prefix. */
+  /** Named checkpoint to splice at; when absent, auto-scan the splits `at` allows. */
   label?: string;
+  at: "move" | "phase";
 }
 
 interface RunCtx {
@@ -1034,7 +1049,63 @@ export class Method {
    * The baseline runs first so the guarantee survives a time budget: if the second
    * solve is cut short, the baseline is still there to return.
    */
+  /**
+   * A Replacement that sets a technique changes which version of later steps the solve uses
+   * (ZZ's EOLine: F2L by blocks rather than pairs), and that has to be known before the solve
+   * starts. So one in `compete` mode cannot race inside the walk like other units: the solve is
+   * run once per way it could go — each such setter off, or on and forced — and the cheapest
+   * whole solve is kept. Each of those runs races its own compete units as usual (see
+   * `solveCompeting`), so enabling the setter never makes a solve dearer.
+   *
+   * The whole solve, not only the steps the technique changes: those are its searches, which is
+   * where the time goes anyway, while the steps after them are table lookups. Comparing only the
+   * changed span would cost nearly as much and judge each route by a guess at its last layer.
+   */
   private solveRaced(
+    scramble: string,
+    settings: SolverSettings,
+    opts: SolveOptions,
+  ): SolveResult {
+    const setters = this.competingSetters(settings);
+    if (setters.length === 0) return this.solveCompeting(scramble, settings, opts);
+
+    const started = performance.now();
+    let best: SolveResult | null = null;
+    for (let mask = 0; mask < 1 << setters.length; mask++) {
+      const replacements = { ...settings.replacements };
+      setters.forEach((id, k) => {
+        replacements[id] = mask & (1 << k)
+          ? { ...replacements[id], enabled: true, mode: "force" }
+          : { ...replacements[id], enabled: false };
+      });
+      // One shared budget, as in `solveCompeting`: the all-off run goes first, so a budget
+      // that runs out still leaves the solve the setters were offered against.
+      let rest = opts;
+      if (opts.timeBudgetMs !== undefined) {
+        const left = opts.timeBudgetMs - (performance.now() - started);
+        if (left <= 0 && best) break;
+        rest = { ...opts, timeBudgetMs: Math.max(left, 0) };
+      }
+      const run = this.solveCompeting(scramble, { ...settings, replacements }, rest);
+      if (
+        !best || (run.solved && !best.solved) ||
+        (run.solved === best.solved && run.cost < best.cost - 1e-9)
+      ) best = run;
+    }
+    return best!;
+  }
+
+  /** Ids of the enabled `compete`-mode Replacements that set a technique. */
+  private competingSetters(settings: SolverSettings): string[] {
+    const rec = this.definition.recommendedSettings?.replacements ?? {};
+    return (this.definition.replacements ?? []).filter((r) => {
+      if (!r.sets) return false;
+      const o: UnitOptions = { ...rec[r.id], ...settings.replacements?.[r.id] };
+      return o.enabled === true && (o.mode ?? r.mode) === "compete";
+    }).map((r) => r.id);
+  }
+
+  private solveCompeting(
     scramble: string,
     settings: SolverSettings,
     opts: SolveOptions,
@@ -1094,7 +1165,9 @@ export class Method {
 
   /**
    * The technique in effect for each key under `settings`: the method's default, or what an
-   * enabled `force` Replacement sets. Throws {@link SettingsError} as a solve would.
+   * enabled `force` Replacement sets. A `compete` setter is left out: a solve tries it both ways
+   * and keeps the cheaper, so which one applies is known only from the result. Throws
+   * {@link SettingsError} as a solve would.
    */
   techniques(settings: SolverSettings = {}): Record<string, string> {
     return resolveTechniques(this.definition, settings).active;
@@ -1175,21 +1248,18 @@ export class Method {
       if (!optFor(e.id, "extras").enabled) continue;
       const { o, fromIdx, toIdx, resolveStep } = unitBase(e.id, "extras", e);
       if (e.trigger.kind === "checkpoint") {
-        // A checkpoint extra is not a choice between two routes made at its region's start:
-        // it scans the alg the step already chose for points where it recognizes a case, and
-        // races each splice against finishing normally. So it always competes. `force` would
-        // fail on the many solves with no splice point at all, and `prefer` would need the
-        // step to pick its alg *for* the splice. Both used to be accepted, and only skipped
-        // the whole-solve race (see `solveRaced`), so a splice won ties and could make a solve
-        // dearer. Reject them instead.
+        // A checkpoint extra is situational: it is used only where the step's routes pass
+        // through one of its cases, never steered into. `compete` splices where that beats
+        // finishing normally; `force` splices wherever a case comes up, dearer or not, and
+        // finishes normally where none does — a solver who always does BLE when they get
+        // it. There is no third meaning, so `prefer` (which would be `force` again) is
+        // rejected rather than accepted as a synonym.
         const mode = o.mode ?? e.mode;
-        if (mode !== "compete") {
+        if (mode === "prefer") {
           throw new SettingsError(
-            `checkpoint extra ${JSON.stringify(e.id)} cannot run in ${
-              JSON.stringify(mode)
-            } mode: ` +
-              `it splices into the step's chosen alg wherever it recognizes a case, and always ` +
-              `races that against finishing normally, so only "compete" means anything`,
+            `checkpoint extra ${JSON.stringify(e.id)} cannot run in "prefer" mode: it only ` +
+              `ever fires when a case comes up, so "force" already means "use it whenever it ` +
+              `comes up" — and "compete" means "when it comes up and is cheaper"`,
           );
         }
         checkpointExtras.push({
@@ -1198,8 +1268,9 @@ export class Method {
           fromIdx,
           toIdx,
           steps: e.steps,
-          mode: "compete",
+          mode,
           resolveStep,
+          at: e.trigger.at ?? "move",
           ...(e.trigger.label !== undefined ? { label: e.trigger.label } : {}),
         });
       } else {
@@ -1512,16 +1583,16 @@ function regionTailCost(
  * the chosen step's algorithm, consuming the rest of its region. For each enabled
  * checkpoint extra whose region starts at `i`, this collects every candidate
  * splice point in every candidate the step raced (`raced`, the chosen `cand` first) — at a
- * variant's named `checkpoints` entry when the trigger has a `label`, or (no label) at EVERY
- * move prefix where the extra's first phase recognizes a case — and races them against the
- * normal finish of the region (`cand` + the steps after it) by cost.
+ * variant's named `checkpoints` entry when the trigger has a `label`, or (no label) wherever
+ * the trigger's `at` allows and the extra recognizes a case: after every move, or only between
+ * phases — and races them against the normal finish of the region (`cand` + the steps after it)
+ * by cost. A `force` extra skips the race: whatever splice it finds is taken.
  *
  * Every candidate, not only the chosen one: a candidate the step would not pick on its own may
- * pass through a state the extra takes, and its prefix plus the extra is a route like any other.
- * The F2L race's 25 pair orders are the case in point: BLE and EJLS states turn up in the chosen
- * one on about 1 solve in 40. Returns the cheapest spliced
- * {@link WalkStep}, or `null` when the normal finish is at least as cheap (or no
- * splice recognizes) — in which case the caller proceeds with `cand` as usual.
+ * pass through a state the extra takes, and its prefix plus the extra is a route like any other —
+ * one of the F2L race's 25 pair orders that leaves a half-done slot for last, say. Returns the cheapest spliced
+ * {@link WalkStep} (a forced extra's first), or `null` when the normal finish is at least as
+ * cheap (or no splice recognizes) — in which case the caller proceeds with `cand` as usual.
  */
 function spliceCheckpointExtras(
   i: number,
@@ -1533,23 +1604,38 @@ function spliceCheckpointExtras(
   const extrasHere = ctx.checkpointExtras.filter((e) => e.fromIdx === i);
   if (extrasHere.length === 0) return null;
 
+  // A forced extra's splice wins whenever there is one, dearer than the normal finish or not;
+  // a competing extra's only where it is no dearer. So the two are kept apart.
   let best: { step: WalkStep; cost: number } | null = null;
+  let bestForced: { step: WalkStep; cost: number } | null = null;
 
   for (const extra of extrasHere) {
+    const forced = extra.mode === "force";
     // Baseline: the normal finish of the region — this step's run plus the plain
     // steps after it, up to the region end. A splice only wins if it beats this.
-    const tail = regionTailCost(i + 1, extra.toIdx, cand.endState, cand.lastMove, ctx);
+    const tail = forced
+      ? null
+      : regionTailCost(i + 1, extra.toIdx, cand.endState, cand.lastMove, ctx);
     const baseline = tail === null ? Infinity : cand.cost + tail;
 
     for (const route of [cand, ...raced.filter((c) => c !== cand)]) {
       for (let p = 0; p < route.phaseSegs.length; p++) {
         const seg = route.phaseSegs[p];
-        if (seg.kind !== "algorithmic") continue;
-        // Candidate split indices within this phase's moves: the named checkpoints
-        // for a labeled trigger, otherwise every prefix (auto-scan).
-        const indices = extra.label !== undefined
-          ? (seg.checkpoints ?? []).filter((cp) => cp.label === extra.label).map((cp) => cp.index)
-          : Array.from({ length: seg.moves.length + 1 }, (_, k) => k);
+        const last = p === route.phaseSegs.length - 1;
+        // Candidate split indices within this phase's moves: the named checkpoints for a
+        // labeled trigger; at `"phase"`, the phase's start (and the step's end), whatever kind
+        // of phase it is; otherwise every prefix of an alg (auto-scan).
+        let indices: number[];
+        if (extra.label !== undefined) {
+          if (seg.kind !== "algorithmic") continue;
+          indices = (seg.checkpoints ?? []).filter((cp) => cp.label === extra.label)
+            .map((cp) => cp.index);
+        } else if (extra.at === "phase") {
+          indices = last ? [0, seg.moves.length] : [0];
+        } else {
+          if (seg.kind !== "algorithmic") continue;
+          indices = Array.from({ length: seg.moves.length + 1 }, (_, k) => k);
+        }
 
         for (const idx of indices) {
           const prefix = seg.moves.slice(0, idx);
@@ -1561,7 +1647,7 @@ function spliceCheckpointExtras(
           // is a real route only if the extra does something there: one whose first Step's goal
           // is already met would "fire" with no moves, a normal finish under the extra's name
           // (WV/SV on an OLL skip).
-          const atEnd = p === route.phaseSegs.length - 1 && idx === seg.moves.length;
+          const atEnd = last && idx === seg.moves.length;
           if (atEnd && (run.segments[0]?.moves.length ?? 0) === 0) continue;
           // The interrupted Step up to the split: its phases before this one, plus this
           // phase's prefix. Then the extra's own Steps.
@@ -1570,14 +1656,16 @@ function spliceCheckpointExtras(
           const cutCost = costOf(cutMoves, prevMove, ctx.costModel);
           const cost = cutCost + run.cost;
           // Fire when the splice is at least as cheap as the normal finish (a tie is
-          // a valid win for the variation); among splices, the cheapest-first wins.
-          if (cost > baseline || (best && cost >= best.cost)) continue;
+          // a valid win for the variation), or at any cost when forced; among splices, the
+          // cheapest-first wins.
+          const held = forced ? bestForced : best;
+          if ((!forced && cost > baseline) || (held && cost >= held.cost)) continue;
           // The split phase's kept prefix stays its own phase, so the cut Step's phases still
           // sum to its moves (it is the extra's "setup" — e.g. the moves that bring the last
           // pair on top before WV/SV inserts it).
           const prefixSeg: PhaseSegment[] = prefix.length === 0 ? [] : [{
             phaseId: seg.phaseId,
-            kind: "algorithmic",
+            kind: seg.kind,
             moves: prefix,
             cost: costOf(prefix, route.phaseSegs[p - 1]?.moves.at(-1) ?? prevMove, ctx.costModel),
             startState: seg.startState,
@@ -1592,7 +1680,7 @@ function spliceCheckpointExtras(
             cost: cutCost,
             phases: [...route.phaseSegs.slice(0, p), ...prefixSeg],
           }];
-          best = {
+          const found = {
             step: {
               segments: [...cutSeg, ...run.segments],
               endState: run.endState,
@@ -1601,11 +1689,13 @@ function spliceCheckpointExtras(
             },
             cost,
           };
+          if (forced) bestForced = found;
+          else best = found;
         }
       }
     }
   }
-  return best?.step ?? null;
+  return bestForced?.step ?? best?.step ?? null;
 }
 
 /**
@@ -1658,15 +1748,20 @@ function resolveTechniques(
     const o: UnitOptions = { ...rec.replacements?.[r.id], ...settings.replacements?.[r.id] };
     if (!o.enabled) continue;
     const mode = o.mode ?? r.mode;
-    if (mode !== "force") {
+    if (mode === "prefer") {
       throw new SettingsError(
-        `replacement ${q(r.id)} sets a technique, so it can only run in "force" mode, not ` +
-          `${q(mode)}: a technique is fixed before the solve starts, and only a forced unit ` +
-          `is certain to run`,
+        `replacement ${q(r.id)} sets a technique, so it cannot run in "prefer" mode: a ` +
+          `technique is fixed before the solve starts, so it is either forced or raced as a ` +
+          `whole solve against leaving it off ("compete")`,
       );
     }
     for (const [key, value] of Object.entries(r.sets)) {
       checkValue(key, value, `replacement ${q(r.id)}`);
+    }
+    // A competing setter is decided by solving both ways (see `Method.solveRaced`), which runs
+    // it off or forced; on its own it sets nothing yet.
+    if (mode === "compete") continue;
+    for (const [key, value] of Object.entries(r.sets)) {
       if (chosen[key] && active[key] !== value) {
         throw new SettingsError(
           `technique ${q(key)} is chosen as ${q(active[key])}, but replacement ${q(r.id)} ` +

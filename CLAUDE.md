@@ -53,8 +53,16 @@ Two things that look like bugs when sweeping the settings space and are not:
   `f2l` and its set's mirroring (six versions), ZB's `f2l` and `zbls` per `zblsMirror` value. That
   is how a technique is declared, not a duplicate: a solve keeps the version the settings select.
   Code that walks a definition's steps, as the demos' options forms do, has to pick the version in
-  use (`Method.techniques(settings)`). Enabling a technique-setting unit (`eoLine`) in `prefer` or
-  `compete` mode is a `SettingsError` by design, and so is choosing a non-`choosable` technique.
+  use (`Method.techniques(settings)`). A technique-setting unit (`eoLine`) in `compete` mode is
+  raced as two whole solves, one with it off and one with it forced, so it costs both solves' time;
+  in `prefer` mode it is a `SettingsError` by design, and so is choosing a non-`choosable`
+  technique.
+- **BLE, EJLS and COLL + L5EP fire on almost no random scramble.** They are situational
+  (`at: "phase"`): they take a half-done last slot only where a route hands one over between
+  inserts, never one an insert passes through. Measured over 40 ZZ scrambles they fired 0 times
+  competing and EJLS once forced, and never in CFOP, which seldom has every edge oriented. Their
+  fixture tests build the case directly. Only `prefer` is a `SettingsError` for a checkpoint extra;
+  `force` takes its case whenever one comes up, dearer or not.
 - **The `oll` extra fires on ~0 random scrambles.** Its boundary trigger wants F2L already solved,
   which in APB only happens for last-layer-only inputs. There is a test covering that case.
 
