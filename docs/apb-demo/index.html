@@ -493,17 +493,15 @@
       box.append(el("summary", {}, `${kindLabel} (opt-in)`));
       for (const u of list) {
         const enabled = el("input", { type: "checkbox", class: `${cls}-en`, "data-id": u.id });
-        // A checkpoint extra only fires when its case comes up: "compete" when that is cheaper,
-        // "force" whenever it does. "prefer" would mean "force" again, so it is rejected.
-        const modes = u.trigger?.kind === "checkpoint"
-          ? ["compete", "force"]
-          : ["compete", "force", "prefer"];
+        // Two modes for every unit: "compete" (when it is cheaper) and "force" (whenever it
+        // comes up). "prefer" is a deprecated alias of "force".
+        const modes = ["compete", "force"];
         const mode = el(
           "select",
           { class: `${cls}-mode`, "data-id": u.id },
           ...modes.map((m) => el("option", { value: m }, m)),
         );
-        mode.value = u.mode ?? "compete";
+        mode.value = u.mode === "prefer" ? "force" : (u.mode ?? "compete");
         const region = Array.isArray(u.region) ? `${u.region[0]} … ${u.region[1]}` : "";
         const trig = u.trigger?.kind ? `, trigger: ${u.trigger.kind}` : "";
         const steps = u.steps.map((s) => s.label ?? s.id).join(" → ");

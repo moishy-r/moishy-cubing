@@ -171,6 +171,8 @@ const zzC: Replacement = {
   label: "ZZ-C (OCLS + PLL)",
   region: ["zzF2l", "zbll"],
   mode: "force",
+  // Its blocks version searches, but falling back would end on a ZBLL this solver does not know.
+  fallback: false,
   steps: [
     ...mirrorSteps("oclsMirror", "zzF2l3c", "ZZ F2L-1", (r) => threePairs("zzF2l3c", r)),
     ...mirrorSteps("oclsMirror", "ocls", "OCLS", (mirror) => oclsStep(oclsSet, ollSet, { mirror })),
@@ -184,6 +186,8 @@ const zzD: Replacement = {
   label: "ZZ-D (CPLS + 2GLL)",
   region: ["zzF2l", "zbll"],
   mode: "force",
+  // Its blocks version searches, but falling back would end on a ZBLL this solver does not know.
+  fallback: false,
   steps: [
     ...mirrorSteps("cplsMirror", "zzF2l3d", "ZZ F2L-1", (r) => threePairs("zzF2l3d", r)),
     ...mirrorSteps("cplsMirror", "cpls", "CPLS", (mirror) => cplsStep(cplsSet, pllSet, { mirror })),
@@ -201,6 +205,8 @@ const zzCT: Replacement = {
   label: "ZZ-CT (TSLE + TTLL)",
   region: ["zzF2l", "zbll"],
   mode: "force",
+  // Its blocks version searches, but falling back would end on a ZBLL this solver does not know.
+  fallback: false,
   steps: [
     ...mirrorSteps("tsleMirror", "zzF2l3ct", "ZZ F2L-1", (r) => threePairs("zzF2l3ct", r)),
     ...mirrorSteps("tsleMirror", "tsle", "TSLE", (mirror) => tsleStep(tsleSet, ollSet, { mirror })),

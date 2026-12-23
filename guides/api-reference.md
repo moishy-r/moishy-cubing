@@ -40,7 +40,7 @@ their own packages (e.g. `@moishy/apb`) and construct/subclass this.
   applies is known only from the result. Throws `SettingsError` as a solve would.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:1012](../packages/cubing-core/src/method.ts#L1012)</sub>
+[packages/cubing-core/src/method.ts:1038](../packages/cubing-core/src/method.ts#L1038)</sub>
 
 #### `NotationError`
 
@@ -61,9 +61,10 @@ Thrown by `parseAlg` when a token is not valid move notation.
 class SettingsError extends Error
 ```
 
-Thrown when settings are structurally invalid (e.g. two enabled `force`/`prefer` units with
-overlapping regions, an unknown step id), or when a `force`-mode unit cannot solve the state it was
-forced onto. A `prefer`-mode unit that finds nothing is not an error: its region is solved normally.
+Thrown when settings are structurally invalid (e.g. two enabled `force` units with overlapping
+regions, an unknown step id), or when a `force`-mode unit that does not | fall back
+(`Replacement.fallback`) cannot solve the state it was forced onto. One that falls back (a search
+finding nothing within its caps) is not an error: its region is solved normally.
 
 The second case is a solve-time error rather than a silent fallback on purpose: a forced unit
 replaces its region outright, so solving that region with the core Steps the caller excluded would
@@ -72,7 +73,7 @@ report a success they cannot use. See `walkOne`.
 - `new SettingsError(message: string)`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:358](../packages/cubing-core/src/method.ts#L358)</sub>
+[packages/cubing-core/src/method.ts:382](../packages/cubing-core/src/method.ts#L382)</sub>
 
 ### Functions
 
@@ -96,7 +97,7 @@ function allOrientations(): Move[][];
 The 24 cube orientations as shortest rotation sequences (BFS over x/y/z).
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:974](../packages/cubing-core/src/method.ts#L974)</sub>
+[packages/cubing-core/src/method.ts:1000](../packages/cubing-core/src/method.ts#L1000)</sub>
 
 #### `applyAlg`
 
@@ -857,7 +858,7 @@ shape: `techniqueSteps("ocls", id, label, { front: techniqueSteps("f2l", ...),
 with both keys.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:121](../packages/cubing-core/src/method.ts#L121)</sub>
+[packages/cubing-core/src/method.ts:142](../packages/cubing-core/src/method.ts#L142)</sub>
 
 #### `toFacelets`
 
@@ -1005,7 +1006,7 @@ Evaluated once at the start of the Extra's region: is the shortcut available?
 - `test`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:143](../packages/cubing-core/src/method.ts#L143)</sub>
+[packages/cubing-core/src/method.ts:164](../packages/cubing-core/src/method.ts#L164)</sub>
 
 #### `CaseLookup`
 
@@ -1056,7 +1057,7 @@ normal finish by cost.
 - `at`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:157](../packages/cubing-core/src/method.ts#L157)</sub>
+[packages/cubing-core/src/method.ts:178](../packages/cubing-core/src/method.ts#L178)</sub>
 
 #### `CubeState`
 
@@ -1109,10 +1110,11 @@ the region; "recognizes a case there" means they can be solved from it.
 - `region`
 - `steps`
 - `mode`
+- `fallback`
 - `trigger`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:184](../packages/cubing-core/src/method.ts#L184)</sub>
+[packages/cubing-core/src/method.ts:205](../packages/cubing-core/src/method.ts#L205)</sub>
 
 #### `ExtraContext`
 
@@ -1125,7 +1127,7 @@ Context passed to a boundary trigger.
 - `prevMove`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:138](../packages/cubing-core/src/method.ts#L138)</sub>
+[packages/cubing-core/src/method.ts:159](../packages/cubing-core/src/method.ts#L159)</sub>
 
 #### `LookaheadOptions`
 
@@ -1139,7 +1141,7 @@ Lookahead controls (solve-global; spans step and algorithmic-phase boundaries).
 - `scope`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:264](../packages/cubing-core/src/method.ts#L264)</sub>
+[packages/cubing-core/src/method.ts:287](../packages/cubing-core/src/method.ts#L287)</sub>
 
 #### `MethodDefaults`
 
@@ -1157,7 +1159,7 @@ Method-recommended default settings (override library defaults; caller overrides
 - `moveCostModel`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:196](../packages/cubing-core/src/method.ts#L196)</sub>
+[packages/cubing-core/src/method.ts:219](../packages/cubing-core/src/method.ts#L219)</sub>
 
 #### `MethodDefinition`
 
@@ -1176,7 +1178,7 @@ Everything needed to describe a method.
 - `recommendedSettings`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:211](../packages/cubing-core/src/method.ts#L211)</sub>
+[packages/cubing-core/src/method.ts:234](../packages/cubing-core/src/method.ts#L234)</sub>
 
 #### `Move`
 
@@ -1235,7 +1237,7 @@ Phase-chaining controls (a `SearchPhase` feeding downstream phases).
 - `slack`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:256](../packages/cubing-core/src/method.ts#L256)</sub>
+[packages/cubing-core/src/method.ts:279](../packages/cubing-core/src/method.ts#L279)</sub>
 
 #### `PhaseSegment`
 
@@ -1284,8 +1286,8 @@ interface Replacement
 ```
 
 Steps of its own that stand in for a contiguous range of the method's core steps (its `region`):
-raced against the region's normal solving, preferred to it, or replacing it outright, by `UnitMode`.
-See /DESIGN.md "Replacements".
+raced against the region's normal solving, or replacing it outright, by `UnitMode`. See /DESIGN.md
+"Replacements".
 
 Its Steps are ordinary Steps, solved one after another exactly as core Steps are: each races its own
 strategies, takes its own settings (`UnitOptions.stepOptions`), looks ahead to the next under the
@@ -1297,10 +1299,11 @@ region's last core Step would have. Defined against core steps only; no nesting.
 - `region`
 - `steps`
 - `mode`
+- `fallback`
 - `sets`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:61](../packages/cubing-core/src/method.ts#L61)</sub>
+[packages/cubing-core/src/method.ts:70](../packages/cubing-core/src/method.ts#L70)</sub>
 
 #### `SearchAStarManyParams`
 
@@ -1428,7 +1431,7 @@ Per-call solver options: how hard to try, rather than what to solve with.
 - `timeBudgetMs`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:329](../packages/cubing-core/src/method.ts#L329)</sub>
+[packages/cubing-core/src/method.ts:352](../packages/cubing-core/src/method.ts#L352)</sub>
 
 #### `SolveResult`
 
@@ -1448,7 +1451,7 @@ The full result of a solve.
 - `finalState`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:391](../packages/cubing-core/src/method.ts#L391)</sub>
+[packages/cubing-core/src/method.ts:415](../packages/cubing-core/src/method.ts#L415)</sub>
 
 #### `SolverSettings`
 
@@ -1467,7 +1470,7 @@ Per-solve settings (all optional; sensible defaults applied).
 - `techniques`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:305](../packages/cubing-core/src/method.ts#L305)</sub>
+[packages/cubing-core/src/method.ts:328](../packages/cubing-core/src/method.ts#L328)</sub>
 
 #### `SolveSegment`
 
@@ -1488,7 +1491,7 @@ Extra contributes one segment per Step of its own, each with its `unitId`.
 - `alternatives`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:372](../packages/cubing-core/src/method.ts#L372)</sub>
+[packages/cubing-core/src/method.ts:396](../packages/cubing-core/src/method.ts#L396)</sub>
 
 #### `Step`
 
@@ -1521,7 +1524,7 @@ Per-Step strategy selection + phase-chaining. See /DESIGN.md "Solver settings".
 - `searchTimeBudgetMs`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:230](../packages/cubing-core/src/method.ts#L230)</sub>
+[packages/cubing-core/src/method.ts:253](../packages/cubing-core/src/method.ts#L253)</sub>
 
 #### `Strategy`
 
@@ -1556,9 +1559,8 @@ Replacement `sets` it. So it is decided by the settings and nothing else, never 
 
 A technique has to be known before the solve starts, so a setter cannot race inside the walk like
 other units. A `force` setter sets it outright. A `compete` setter is raced as a whole solve: once
-with it off and once with it forced, keeping the cheaper. `prefer` would need to know in advance
-whether the unit finds a solution, so it is a `SettingsError`, as is for two enabled setters to
-disagree, and for a step to lack a version for some value of its key.
+with it off and once with it forced, keeping the cheaper. It is a `SettingsError` for two enabled
+setters to disagree, and for a step to lack a version for some value of its key.
 
 - `label`
 - `values`
@@ -1566,7 +1568,7 @@ disagree, and for a step to lack a version for some value of its key.
 - `choosable`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:98](../packages/cubing-core/src/method.ts#L98)</sub>
+[packages/cubing-core/src/method.ts:119](../packages/cubing-core/src/method.ts#L119)</sub>
 
 #### `UnitOptions`
 
@@ -1583,7 +1585,7 @@ Per-unit (Replacement or Extra) opt-in. `enabled` always defaults to `false`.
 - `searchTimeBudgetMs`
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:277](../packages/cubing-core/src/method.ts#L277)</sub>
+[packages/cubing-core/src/method.ts:300](../packages/cubing-core/src/method.ts#L300)</sub>
 
 ### Types
 
@@ -1607,7 +1609,7 @@ type ColorNeutrality = "fixed" | "full" | Move[][];
 Color-neutrality choice: fixed frame, all 24 orientations, or a custom set.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:227](../packages/cubing-core/src/method.ts#L227)</sub>
+[packages/cubing-core/src/method.ts:250](../packages/cubing-core/src/method.ts#L250)</sub>
 
 #### `ExtraTrigger`
 
@@ -1618,7 +1620,7 @@ type ExtraTrigger = BoundaryTrigger | CheckpointTrigger;
 What gates an `Extra`: a test at its region's start, or a split point mid-alg.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:174](../packages/cubing-core/src/method.ts#L174)</sub>
+[packages/cubing-core/src/method.ts:195](../packages/cubing-core/src/method.ts#L195)</sub>
 
 #### `MccMode`
 
@@ -1707,7 +1709,7 @@ type Region = [string, string];
 A region of the core-step sequence, `[fromStepId, toStepId]` inclusive.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:48](../packages/cubing-core/src/method.ts#L48)</sub>
+[packages/cubing-core/src/method.ts:57](../packages/cubing-core/src/method.ts#L57)</sub>
 
 #### `UnitMode`
 
@@ -1717,17 +1719,19 @@ type UnitMode = "compete" | "force" | "prefer";
 
 How an enabled Replacement or Extra is used.
 
-- `"compete"` — raced against the region's normal solving; kept only if the whole solve comes out
-  cheaper.
-- `"force"` — used on every solve, and a `SettingsError` if it produces nothing: for what a solver
-  _knows_ (only two-look OLL, say), where quietly solving the region another way would hand back a
-  solution they cannot execute.
-- `"prefer"` — used whenever it produces a solution, and the region is solved normally when it does
-  not. For what a solver would _rather_ do — an XXcross when one is found within its search caps,
-  the ordinary route otherwise.
+- `"compete"` — used where it comes up and the whole solve comes out cheaper with it.
+- `"force"` — used wherever it comes up, dearer or not: what a solver _does_ (only two-look OLL,
+  say, or an XXcross whenever there is one).
+
+What happens when a forced unit comes up empty is the unit's, not the caller's: see
+`Replacement.fallback`.
+
+- `"prefer"` — **deprecated**, the same as `"force"`. It used to be a `force` that falls back to the
+  region's normal solving when the unit finds nothing, and that is now decided by the unit: a unit
+  that searches falls back, one that only looks algs up does not.
 
 <sub>@moishy/cubing-core ·
-[packages/cubing-core/src/method.ts:45](../packages/cubing-core/src/method.ts#L45)</sub>
+[packages/cubing-core/src/method.ts:47](../packages/cubing-core/src/method.ts#L47)</sub>
 
 ## `@moishy/algsets`
 
@@ -4000,7 +4004,7 @@ Lookahead defaults to depth 1 across every adjacent pair of core steps. Across `
 the order race minimises F2L plus the OLL it leaves, and will knowingly take a dearer F2L for a
 cheaper OLL.
 
-<sub>@moishy/cfop · [packages/cfop/src/cfop.ts:337](../packages/cfop/src/cfop.ts#L337)</sub>
+<sub>@moishy/cfop · [packages/cfop/src/cfop.ts:338](../packages/cfop/src/cfop.ts#L338)</sub>
 
 #### `VERSION`
 
@@ -4089,4 +4093,4 @@ The ZZ method (ZZ-A): EOCross, ZZ F2L, ZBLL.
 Lookahead defaults to depth 1, so the first step weighs the F2L it leaves and F2L the ZBLL it
 leaves.
 
-<sub>@moishy/zz · [packages/zz/src/zz.ts:251](../packages/zz/src/zz.ts#L251)</sub>
+<sub>@moishy/zz · [packages/zz/src/zz.ts:257](../packages/zz/src/zz.ts#L257)</sub>

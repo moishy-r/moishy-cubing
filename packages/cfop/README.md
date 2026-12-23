@@ -41,11 +41,11 @@ changes which pair a step means, and `slotAt` maps back to the physical position
 All off by default; enable them through `settings.replacements` / `settings.extras`.
 
 - **`xcross`**, **`xxcross`**, **`xxxcross`** — the cross and one, two or three F2L pairs in a
-  single search, every choice of slots raced, outer-face moves only. `prefer`: used when found,
-  falling back through the smaller sizes to a plain cross. Enable one at a time. Measured (40
-  scrambles; XXXcross 6), cost against plain CFOP's 62.45: X-cross 57.39 at 0.3 s a solve, XXcross
-  54.09 at 6 s, XXXcross 53.75 at ~80 s. The bigger the block, the less it looks like something
-  planned in inspection — see `src/cfop.ts`.
+  single search, every choice of slots raced, outer-face moves only. `force`: used when found, and,
+  since they search, falling back through the smaller sizes to a plain cross. Enable one at a time.
+  Measured (40 scrambles; XXXcross 6), cost against plain CFOP's 62.45: X-cross 57.39 at 0.3 s a
+  solve, XXcross 54.09 at 6 s, XXXcross 53.75 at ~80 s. The bigger the block, the less it looks like
+  something planned in inspection — see `src/cfop.ts`.
 - **`zbls`** — insert three pairs, then the last with an alg that orients the last-layer edges.
   `compete`; measured under MCC it never paid for itself alone, since full OLL was already cheap.
   Its mirroring is the choosable technique `zblsMirror`: `off` (default) turns the open slot to the

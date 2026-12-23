@@ -171,27 +171,34 @@ interface StepOptions {
 ```ts
 interface UnitOptions {
   enabled?: boolean; // default false, always
-  mode?: "compete" | "force" | "prefer"; // overrides the unit's own default
+  mode?: "compete" | "force"; // overrides the unit's own default ("prefer": deprecated, = force)
   searchMaxDepth?: Record<phaseId, number>; // caps for the unit's own searches
   searchTimeBudgetMs?: Record<phaseId, number>;
   stepOptions?: Record<stepId, StepOptions>; // the unit's own steps, like stepOptions above
 }
 ```
 
-The three modes (`UnitMode`):
+The two modes (`UnitMode`):
 
-| mode      | when it is used                                                      | if it produces nothing                     |
-| --------- | -------------------------------------------------------------------- | ------------------------------------------ |
-| `compete` | only if the **whole solve** comes out cheaper (solves twice to know) | the region is solved normally              |
-| `force`   | every solve                                                          | `SettingsError` — you said it must be used |
-| `prefer`  | every solve where it finds a solution                                | the region is solved normally              |
+| mode      | when it is used                                                                         |
+| --------- | --------------------------------------------------------------------------------------- |
+| `compete` | where it comes up, only if the **whole solve** comes out cheaper (solves twice to know) |
+| `force`   | wherever it comes up, dearer or not                                                     |
 
-Two `force`/`prefer` replacements whose regions overlap cannot both be enabled (`SettingsError`).
+`"prefer"` is still accepted, as a deprecated alias of `force`.
+
+What a forced unit does when it comes up empty belongs to the unit (`fallback`), not the mode: one
+that searches (X-cross and the like) solves its region normally when its search finds nothing; one
+that only looks algs up (OCLL + PLL, ZZ-C) throws `SettingsError`, since an alg table with no alg is
+a data gap and the normal route is a step the solver does not know. An extra whose trigger does not
+fire, or whose case never comes up, is never a failure.
+
+Two `force` replacements whose regions overlap cannot both be enabled (`SettingsError`).
 
 **Giving up.** A search that hits its depth cap, node cap or time budget produces nothing. Within a
-unit that moves the race to the next strategy **tier**; in `prefer` mode, when everything has given
-up, the region is solved the ordinary way. Depth caps are the deterministic knob; time budgets make
-results machine-dependent.
+unit that moves the race to the next strategy **tier**; in a forced unit that falls back, when
+everything has given up, the region is solved the ordinary way. Depth caps are the deterministic
+knob; time budgets make results machine-dependent.
 
 ```ts
 // XXcross if one is found within 12 moves on the FR+FL slots; otherwise the fallbacks.
@@ -233,9 +240,9 @@ Steps: `cross` · `f2l` (24 pair orders plus a greedy walk, raced) · `oll` · `
 
 | unit                    | kind        | region    | default mode | what                                                   |
 | ----------------------- | ----------- | --------- | ------------ | ------------------------------------------------------ |
-| `xcross`                | replacement | cross     | prefer       | cross + 1 pair in one search                           |
-| `xxcross`               | replacement | cross     | prefer       | cross + 2 pairs, falling back to X-cross, then a cross |
-| `xxxcross`              | replacement | cross     | prefer       | cross + 3 pairs, falling back through XX and X         |
+| `xcross`                | replacement | cross     | force        | cross + 1 pair in one search                           |
+| `xxcross`               | replacement | cross     | force        | cross + 2 pairs, falling back to X-cross, then a cross |
+| `xxxcross`              | replacement | cross     | force        | cross + 3 pairs, falling back through XX and X         |
 | `zbls`                  | replacement | f2l       | compete      | three pairs, then ZBLS                                 |
 | `twoLookOll`            | replacement | oll       | force        | EOLL then OCLL                                         |
 | `zbll`                  | extra       | oll … pll | compete      | ZBLL, when the edges are already oriented              |
@@ -250,8 +257,8 @@ Steps: `cross` · `f2l` (three pairs, every choice and order raced) · `zbls` ·
 
 | unit                    | kind        | region      | default mode | what                                                   |
 | ----------------------- | ----------- | ----------- | ------------ | ------------------------------------------------------ |
-| `xcross`                | replacement | cross       | prefer       | cross + 1 pair in one search                           |
-| `xxcross`               | replacement | cross       | prefer       | cross + 2 pairs, falling back to X-cross, then a cross |
+| `xcross`                | replacement | cross       | force        | cross + 1 pair in one search                           |
+| `xxcross`               | replacement | cross       | force        | cross + 2 pairs, falling back to X-cross, then a cross |
 | `ocllPll`               | replacement | zbll        | force        | OCLL + PLL instead of ZBLL                             |
 | `collEpll`              | replacement | zbll        | force        | COLL + EPLL instead of ZBLL                            |
 | `winterSummerVariation` | extra       | zbls … zbll | compete      | WV/SV spliced into the last insert, then PLL           |
@@ -376,7 +383,7 @@ move (`at: "move"`, the default, for Winter/Summer Variation, which takes over p
 or only between phases (`at: "phase"`, for BLE, EJLS and COLL + L5EP, which take a half-done last
 slot only when one is handed over). In `compete` mode a splice must be no dearer than finishing
 normally; in `force` mode it is taken whenever a case comes up, and the region is solved normally
-when none does. `prefer` is a `SettingsError`.
+when none does.
 
 **Techniques** are for a step a method does more than one way, such as ZZ's F2L by pair inserts or
 by blocks. Declare `techniques: { f2l: { values: ["pairs", "blocks"], default: "pairs" } }`, list
@@ -387,9 +394,8 @@ Mark one `choosable: true` and the caller sets it in `SolverSettings.techniques`
 techniques shape is listed per combination: pass `techniqueSteps` a list of versions already split
 by the other key. Before solving, each such step is resolved to its version for the active values,
 so the choice depends on the settings alone, or on that race. `method.techniques(settings)` reports
-it, leaving out a competing setter. A setter in `prefer` mode, two setters that disagree, a choice a
-setter contradicts, choosing a non-choosable technique, and a step lacking a version are
-`SettingsError`s.
+it, leaving out a competing setter. Two setters that disagree, a choice a setter contradicts,
+choosing a non-choosable technique, and a step lacking a version are `SettingsError`s.
 
 The choosable techniques shipped are last-slot **mirroring**: ZZ's `oclsMirror`, `cplsMirror`,
 `tsleMirror`, and ZB's and CFOP's `zblsMirror`, `wvSvMirror`, each `off`, `left` or `all` (see
@@ -397,8 +403,8 @@ The choosable techniques shipped are last-slot **mirroring**: ZZ's `oclsMirror`,
 
 Nothing a method author defines is on by default except core steps and their default-enabled
 strategies. By convention (DESIGN.md, not enforced), `recommendedSettings` may switch on a `compete`
-unit, which cannot make a solve worse, but never a `force` or `prefer` one. Neither shipped method
-switches any on.
+unit, which cannot make a solve worse, but never a `force` one. Neither shipped method switches any
+on.
 
 `guides/adding-a-method.md` walks through building one, with CFOP as the example.
 
@@ -562,7 +568,7 @@ of these in a row, as core steps or as a unit's steps; lookups `ollLookup`, `pll
 | error           | thrown when                                                                                                   |
 | --------------- | ------------------------------------------------------------------------------------------------------------- |
 | `NotationError` | a move string does not parse                                                                                  |
-| `SettingsError` | settings conflict (overlapping `force`/`prefer` regions, an unknown step id), or a `force` unit finds nothing |
+| `SettingsError` | settings conflict (overlapping `force` regions, an unknown step id), or a forced alg-table unit finds nothing |
 | `AlgSetError`   | `defineAlgSet` gets a malformed definition                                                                    |
 
 A solve that runs out of `timeBudgetMs` is not an error: it resolves with `solved: false`.

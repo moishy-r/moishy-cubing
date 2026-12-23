@@ -115,8 +115,8 @@ const collEpll: Replacement = {
 };
 
 /**
- * X-cross and XXcross: the cross and one or two pairs in a single search, as in CFOP. `prefer`,
- * falling back through the smaller size to a plain cross.
+ * X-cross and XXcross: the cross and one or two pairs in a single search, as in CFOP. `force`,
+ * and since they search, falling back through the smaller size to a plain cross.
  *
  * No XXXcross. It solves all three pairs this method's F2L step would, with nothing left to
  * choose which slot stays open, and one that leaves the slot ZBLS cannot reach would have to
@@ -126,7 +126,7 @@ const crossPairs = (pairs: 1 | 2, id: string, label: string): Replacement => ({
   id,
   label,
   region: ["cross", "cross"],
-  mode: "prefer",
+  mode: "force",
   steps: [{
     id,
     label,

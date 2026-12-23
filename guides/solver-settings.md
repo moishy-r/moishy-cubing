@@ -190,18 +190,19 @@ await apb.solve(scramble, { replacements: { eoPair: { enabled: true, mode: "comp
   why it is judged on the total rather than on its own region: a replacement that wins its region
   can still leave a dearer remainder, since the runner commits greedily afterwards. The cost is a
   second solve, paid only when a compete unit is enabled.
-- **`force`**: always take the replacement, even when it loses. If it _cannot_ solve the region —
-  its case table does not cover the state — the solve throws `SettingsError` rather than quietly
-  falling back to the steps you excluded. Forcing a unit is a statement that it must be used, so a
-  silent fallback would hand you a solution you cannot execute; reach for `compete` if you meant
-  "use it only if it helps".
-- **`prefer`**: take the replacement whenever it produces a solution, and solve the region normally
-  when it does not. For "I'd rather do this": CFOP's `xxcross` is `prefer`, so an XXcross is used
-  when the search finds one and an ordinary cross otherwise.
+- **`force`**: always take the replacement, even when it loses: "this is how I solve". What happens
+  when it _cannot_ solve the region depends on the replacement, not on you. One that searches, such
+  as CFOP's `xxcross`, solves the region normally when its search finds nothing within its caps: an
+  XXcross when there is one, an ordinary cross otherwise. One that only looks algs up, such as
+  `ocllPll`, throws `SettingsError`: its case table not covering the state is a data gap, and
+  quietly falling back would hand you the ZBLL you excluded. (A definition can override this with
+  `fallback`; ZZ-C, ZZ-D and ZZ-CT search their F2L-1 as blocks but still never fall back.)
+- **`prefer`**: deprecated, the same as `force`. It used to be the falling-back kind of `force`,
+  which is now the replacement's to say.
 
 A replacement's own searches take the same caps a step's do, per solve, keyed by search id. Lowering
-a depth cap is the deterministic way to make a search give up sooner; in `prefer` mode, giving up
-means falling back:
+a depth cap is the deterministic way to make a search give up sooner; in a forced replacement that
+searches, giving up means falling back:
 
 ```ts
 await cfop.solve(scramble, {
@@ -221,8 +222,8 @@ await apb.solve(scramble, {
 
 The top-level `stepOptions` is for core steps only, even where a replacement's step has the same id.
 
-`force` and `prefer` replacements over overlapping regions cannot both be enabled — that throws
-`SettingsError`. Enable one at a time.
+`force` replacements over overlapping regions cannot both be enabled — that throws `SettingsError`.
+Enable one at a time.
 
 APB registers `ocllPll`, `collEpll`, `eoPair`, `eodrLs`, and `backSlotEoLxs`.
 

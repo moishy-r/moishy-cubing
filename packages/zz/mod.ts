@@ -24,7 +24,7 @@ import { Method } from "@moishy/cubing-core";
 import { zzDefinition } from "./src/zz.ts";
 
 /** This package's version; kept equal to `deno.json` by a test. */
-export const VERSION = "1.0.0";
+export const VERSION = "1.1.0";
 
 export { zzDefinition } from "./src/zz.ts";
 

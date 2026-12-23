@@ -82,8 +82,8 @@ Deno.test("the method definition is the shape ZB describes", () => {
     l5epMirror: "off",
   });
   assertEquals(zbDefinition.replacements?.map((r) => [r.id, r.mode]), [
-    ["xcross", "prefer"],
-    ["xxcross", "prefer"],
+    ["xcross", "force"],
+    ["xxcross", "force"],
     ["ocllPll", "force"],
     ["collEpll", "force"],
   ]);

@@ -24,7 +24,7 @@ import { Method } from "@moishy/cubing-core";
 import { zbDefinition } from "./src/zb.ts";
 
 /** This package's version; kept equal to `deno.json` by a test. */
-export const VERSION = "2.0.0";
+export const VERSION = "2.1.0";
 
 export { zbDefinition } from "./src/zb.ts";
 

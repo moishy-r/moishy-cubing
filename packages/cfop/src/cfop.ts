@@ -180,15 +180,16 @@ const zbls = zblsReplacement(zblsSet, eollSet, F2L_CASES, f2lLookup(F2L_SETS), {
  *   makes in inspection — `B L F R U B' R F L F` is a real XXcross from a measured run. The
  *   further up the sizes, the further the first block is from what a solver would find.
  *
- * `prefer` rather than `compete`: a compete race needs a whole second solve with the unit
+ * `force` rather than `compete`: a compete race needs a whole second solve with the unit
  * off, and the colour-neutrality choice already weighs each orientation's first block
- * against the F2L it leaves.
+ * against the F2L it leaves. They search, so a size that finds nothing within its caps falls
+ * back to the plain cross (see `Replacement.fallback`).
  */
 const crossPairs = (pairs: 1 | 2 | 3, id: string, label: string): Replacement => ({
   id,
   label,
   region: ["cross", "cross"],
-  mode: "prefer",
+  mode: "force",
   steps: [{
     id,
     label,

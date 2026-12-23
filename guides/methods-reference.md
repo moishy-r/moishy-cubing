@@ -109,13 +109,13 @@ keeps the version the settings select (`Method.techniques(settings)`).
 
 **Replacements**
 
-| Unit         | Label                      | Replaces | Mode    | Its steps       | Sets |
-| ------------ | -------------------------- | -------- | ------- | --------------- | ---- |
-| `xcross`     | X-cross                    | `cross`  | prefer  | `xcross`        | —    |
-| `xxcross`    | XXcross                    | `cross`  | prefer  | `xxcross`       | —    |
-| `xxxcross`   | XXXcross                   | `cross`  | prefer  | `xxxcross`      | —    |
-| `zbls`       | ZBLS                       | `f2l`    | compete | `f2l` → `zbls`  | —    |
-| `twoLookOll` | Two-look OLL (EOLL + OCLL) | `oll`    | force   | `eoll` → `ocll` | —    |
+| Unit         | Label                      | Replaces | Mode               | Its steps       | Sets |
+| ------------ | -------------------------- | -------- | ------------------ | --------------- | ---- |
+| `xcross`     | X-cross                    | `cross`  | force (falls back) | `xcross`        | —    |
+| `xxcross`    | XXcross                    | `cross`  | force (falls back) | `xxcross`       | —    |
+| `xxxcross`   | XXXcross                   | `cross`  | force (falls back) | `xxxcross`      | —    |
+| `zbls`       | ZBLS                       | `f2l`    | compete            | `f2l` → `zbls`  | —    |
+| `twoLookOll` | Two-look OLL (EOLL + OCLL) | `oll`    | force              | `eoll` → `ocll` | —    |
 
 **Extras**
 
@@ -182,12 +182,12 @@ keeps the version the settings select (`Method.techniques(settings)`).
 
 **Replacements**
 
-| Unit       | Label       | Replaces | Mode   | Its steps       | Sets |
-| ---------- | ----------- | -------- | ------ | --------------- | ---- |
-| `xcross`   | X-cross     | `cross`  | prefer | `xcross`        | —    |
-| `xxcross`  | XXcross     | `cross`  | prefer | `xxcross`       | —    |
-| `ocllPll`  | OCLL + PLL  | `zbll`   | force  | `ocll` → `pll`  | —    |
-| `collEpll` | COLL + EPLL | `zbll`   | force  | `coll` → `epll` | —    |
+| Unit       | Label       | Replaces | Mode               | Its steps       | Sets |
+| ---------- | ----------- | -------- | ------------------ | --------------- | ---- |
+| `xcross`   | X-cross     | `cross`  | force (falls back) | `xcross`        | —    |
+| `xxcross`  | XXcross     | `cross`  | force (falls back) | `xxcross`       | —    |
+| `ocllPll`  | OCLL + PLL  | `zbll`   | force              | `ocll` → `pll`  | —    |
+| `collEpll` | COLL + EPLL | `zbll`   | force              | `coll` → `epll` | —    |
 
 **Extras**
 
@@ -250,14 +250,14 @@ keeps the version the settings select (`Method.techniques(settings)`).
 
 **Replacements**
 
-| Unit       | Label               | Replaces         | Mode  | Its steps                    | Sets          |
-| ---------- | ------------------- | ---------------- | ----- | ---------------------------- | ------------- |
-| `eoLine`   | EOLine              | `eoCross`        | force | `eoLine`                     | `f2l`: blocks |
-| `ocllPll`  | OCLL + PLL (ZZ-OP)  | `zbll`           | force | `ocll` → `pll`               | —             |
-| `collEpll` | COLL + EPLL         | `zbll`           | force | `coll` → `epll`              | —             |
-| `zzC`      | ZZ-C (OCLS + PLL)   | `zzF2l` + `zbll` | force | `zzF2l3c` → `ocls` → `pll`   | —             |
-| `zzD`      | ZZ-D (CPLS + 2GLL)  | `zzF2l` + `zbll` | force | `zzF2l3d` → `cpls` → `2gll`  | —             |
-| `zzCT`     | ZZ-CT (TSLE + TTLL) | `zzF2l` + `zbll` | force | `zzF2l3ct` → `tsle` → `ttll` | —             |
+| Unit       | Label               | Replaces         | Mode               | Its steps                    | Sets          |
+| ---------- | ------------------- | ---------------- | ------------------ | ---------------------------- | ------------- |
+| `eoLine`   | EOLine              | `eoCross`        | force (falls back) | `eoLine`                     | `f2l`: blocks |
+| `ocllPll`  | OCLL + PLL (ZZ-OP)  | `zbll`           | force              | `ocll` → `pll`               | —             |
+| `collEpll` | COLL + EPLL         | `zbll`           | force              | `coll` → `epll`              | —             |
+| `zzC`      | ZZ-C (OCLS + PLL)   | `zzF2l` + `zbll` | force              | `zzF2l3c` → `ocls` → `pll`   | —             |
+| `zzD`      | ZZ-D (CPLS + 2GLL)  | `zzF2l` + `zbll` | force              | `zzF2l3d` → `cpls` → `2gll`  | —             |
+| `zzCT`     | ZZ-CT (TSLE + TTLL) | `zzF2l` + `zbll` | force              | `zzF2l3ct` → `tsle` → `ttll` | —             |
 
 **Extras**
 

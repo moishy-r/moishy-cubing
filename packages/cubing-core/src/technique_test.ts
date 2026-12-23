@@ -116,13 +116,11 @@ Deno.test("technique: the setting reaches steps inside another unit", async () =
   assertEquals(off.segments.at(-1)!.strategyId, "search");
 });
 
-Deno.test("technique: a setter cannot prefer", async () => {
+Deno.test("technique: a prefer setter is a force one", async () => {
   const m = new Method(def());
-  await assertRejects(
-    () => m.solve(SEXY, { replacements: { line: { enabled: true, mode: "prefer" } } }),
-    SettingsError,
-    `cannot run in "prefer" mode`,
-  );
+  const settings = { replacements: { line: { enabled: true, mode: "prefer" as const } } };
+  assertEquals(m.techniques(settings), { ll: "blocks" });
+  assertEquals((await m.solve(SEXY, settings)).segments.at(-1)!.strategyId, "alg");
 });
 
 Deno.test("technique: a competing setter is raced as a whole solve, both ways", async () => {

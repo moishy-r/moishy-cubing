@@ -720,29 +720,6 @@ Deno.test("checkpoint extra (opt-in): splices its continuation mid-alg", async (
   assertEquals(formatAlg(on.segments[0].moves.slice(0, 2)), "R U");
 });
 
-Deno.test("a checkpoint extra in prefer mode is a settings error", async () => {
-  // It only ever fires when a case comes up, so "prefer" would mean what "force" means.
-  const method = new Method({
-    id: "demo",
-    steps: [{
-      id: "ll",
-      strategies: [{ id: "s", phases: [algPhase("p", isSolved, [])] }],
-    }],
-    extras: [{
-      id: "mid",
-      region: ["ll", "ll"],
-      mode: "compete",
-      trigger: { kind: "checkpoint" },
-      steps: [{ id: "mid", strategies: [{ id: "cont", phases: [] }] }],
-    }],
-  });
-  await assertRejects(
-    () => method.solve("R", { extras: { mid: { enabled: true, mode: "prefer" } } }),
-    SettingsError,
-    "checkpoint extra",
-  );
-});
-
 Deno.test("checkpoint extra with no label auto-scans alg prefixes for the splice", async () => {
   // The step alg declares NO checkpoints and the trigger has NO label: the runner
   // must scan every prefix and find the point where the extra's first phase
@@ -891,11 +868,11 @@ Deno.test("a forced checkpoint extra splices whenever its case comes up, dearer 
   const method = spliceMethod("R'", mid);
   const compete = await method.solve("R U R' U'", { extras: { x: { enabled: true } } });
   assert(compete.solved && compete.segments.every((g) => g.kind !== "extra"));
-  const forced = await method.solve("R U R' U'", {
-    extras: { x: { enabled: true, mode: "force" } },
-  });
-  assert(forced.solved && forced.cost > compete.cost);
-  assertEquals(forced.segments.map((g) => g.unitId), ["x", "x"]);
+  for (const mode of ["force", "prefer"] as const) {
+    const forced = await method.solve("R U R' U'", { extras: { x: { enabled: true, mode } } });
+    assert(forced.solved && forced.cost > compete.cost);
+    assertEquals(forced.segments.map((g) => g.unitId), ["x", "x"]);
+  }
   // With no case anywhere, forcing it is not an error: the region is solved normally.
   const none = await spliceMethod("R'", { from: st("F"), alg: "F'" }).solve("R U R' U'", {
     extras: { x: { enabled: true, mode: "force" } },
@@ -1146,7 +1123,7 @@ Deno.test("moves that meet at a step boundary cancel in the solution, not in the
   assert(r.segments[1].cost < 0, `B should refund A's F, got ${r.segments[1].cost}`);
 });
 
-// --- prefer mode, strategy tiers, unit search caps ----------------------------
+// --- falling back, strategy tiers, unit search caps --------------------------
 
 // A replacement whose only strategy recognizes nothing on the test scramble.
 const neverAnswers: Strategy = {
@@ -1163,11 +1140,11 @@ const llMethod = (replacement: Replacement) =>
     replacements: [replacement],
   });
 
-Deno.test("prefer: used when it answers", async () => {
+Deno.test("force: used when it answers", async () => {
   const method = llMethod({
     id: "r",
     region: ["ll", "ll"],
-    mode: "prefer",
+    mode: "force",
     steps: [{ id: "r", strategies: [searchStrategy] }],
   });
   const r = await method.solve(SEXY, { replacements: { r: { enabled: true } } });
@@ -1175,21 +1152,27 @@ Deno.test("prefer: used when it answers", async () => {
   assert(r.solved);
 });
 
-Deno.test("prefer: falls back to the region's normal solving when nothing answers", async () => {
-  const method = llMethod({
+Deno.test("a forced unit that only looks algs up throws when nothing answers; prefer is force", async () => {
+  // An alg table with no alg for the state is a data gap, not an outcome to route around.
+  const unit: Replacement = {
     id: "r",
     region: ["ll", "ll"],
-    mode: "prefer",
+    mode: "force",
     steps: [{ id: "r", strategies: [neverAnswers] }],
+  };
+  for (const mode of ["force", "prefer"] as const) {
+    await assertRejects(
+      () => llMethod(unit).solve(SEXY, { replacements: { r: { enabled: true, mode } } }),
+      SettingsError,
+      "produced no solution",
+    );
+  }
+  // Unless its author says its region may be solved normally instead.
+  const r = await llMethod({ ...unit, fallback: true }).solve(SEXY, {
+    replacements: { r: { enabled: true } },
   });
-  const r = await method.solve(SEXY, { replacements: { r: { enabled: true } } });
   assertEquals(r.segments[0].unitId, "ll");
   assert(r.solved);
-  // The same unit forced is an error — that is the difference between the two modes.
-  await assertRejects(
-    () => method.solve(SEXY, { replacements: { r: { enabled: true, mode: "force" } } }),
-    SettingsError,
-  );
 });
 
 Deno.test("tiers: a higher tier is used only when every lower one fails, whatever it costs", async () => {
@@ -1211,21 +1194,28 @@ Deno.test("tiers: a higher tier is used only when every lower one fails, whateve
   assertEquals(fellBack.segments[0].strategyId, "search");
 });
 
-Deno.test("a unit's searchMaxDepth override makes its search give up, and prefer falls back", async () => {
-  const method = llMethod({
+Deno.test("a unit's searchMaxDepth override makes its search give up, and a forced search falls back", async () => {
+  // A search finding nothing within its caps is an ordinary outcome: the region is solved
+  // normally, as an XXcross that is not there gives way to the cross and pairs.
+  const unit: Replacement = {
     id: "r",
     region: ["ll", "ll"],
-    mode: "prefer",
+    mode: "force",
     steps: [{ id: "r", strategies: [searchStrategy] }],
-  });
-  const capped = await method.solve(SEXY, {
-    replacements: { r: { enabled: true, searchMaxDepth: { s: 2 } } }, // SEXY needs 4
-  });
-  assertEquals(capped.segments[0].unitId, "ll");
-  assert(capped.solved);
+  };
+  const capped = { replacements: { r: { enabled: true, searchMaxDepth: { s: 2 } } } }; // SEXY needs 4
+  const r = await llMethod(unit).solve(SEXY, capped);
+  assertEquals(r.segments[0].unitId, "ll");
+  assert(r.solved);
+  // Unless its author says its fallback is no use to this solver.
+  await assertRejects(
+    () => llMethod({ ...unit, fallback: false }).solve(SEXY, capped),
+    SettingsError,
+    "produced no solution",
+  );
 });
 
-Deno.test("a prefer replacement overlapping a force one is a settings error", async () => {
+Deno.test("a prefer replacement (an alias of force) overlapping a force one is a settings error", async () => {
   const method = new Method({
     id: "demo",
     steps: [{ id: "ll", strategies: [algStrategy] }],

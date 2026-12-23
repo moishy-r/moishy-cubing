@@ -144,12 +144,11 @@ Deno.test("an EOLine that leaves the cross solved is still followed by blocks", 
   assert(builtAsBlocks(res.segments[1]), "F2L fell back to pair inserts");
 });
 
-Deno.test("EOLine sets a technique, so it cannot prefer", async () => {
-  await assertRejects(
-    () => zz.solve(SCRAMBLES[0], { replacements: { eoLine: { enabled: true, mode: "prefer" } } }),
-    SettingsError,
-    `cannot run in "prefer" mode`,
-  );
+Deno.test("EOLine in prefer mode is EOLine forced", async () => {
+  const prefer = await zz.solve(SCRAMBLES[0], {
+    replacements: { eoLine: { enabled: true, mode: "prefer" } },
+  });
+  assertEquals(prefer.solution, (await zz.solve(SCRAMBLES[0], on("eoLine"))).solution);
 });
 
 Deno.test("EOLine competing keeps the cheaper of EOCross + pairs and EOLine + blocks", async () => {

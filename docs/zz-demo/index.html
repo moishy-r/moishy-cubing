@@ -569,18 +569,15 @@
       box.append(el("summary", {}, `${kindLabel} (opt-in)`));
       for (const u of list) {
         const enabled = el("input", { type: "checkbox", class: `${cls}-en`, "data-id": u.id });
-        // A checkpoint extra only fires when its case comes up: "compete" when that is cheaper,
-        // "force" whenever it does. One that sets a technique is fixed before the solve starts:
-        // forced, or raced as a whole solve with it off ("compete"). Neither can "prefer".
-        const modes = u.trigger?.kind === "checkpoint" || u.sets
-          ? ["compete", "force"]
-          : ["compete", "force", "prefer"];
+        // Two modes for every unit: "compete" (when it is cheaper) and "force" (whenever it
+        // comes up). "prefer" is a deprecated alias of "force".
+        const modes = ["compete", "force"];
         const mode = el(
           "select",
           { class: `${cls}-mode`, "data-id": u.id },
           ...modes.map((m) => el("option", { value: m }, m)),
         );
-        mode.value = u.mode ?? "compete";
+        mode.value = u.mode === "prefer" ? "force" : (u.mode ?? "compete");
         const region = Array.isArray(u.region) ? `${u.region[0]} … ${u.region[1]}` : "";
         const trig = u.trigger?.kind ? `, trigger: ${u.trigger.kind}` : "";
         const steps = [...new Map(u.steps.map((s) => [s.id, s.label ?? s.id])).values()].join(" → ");

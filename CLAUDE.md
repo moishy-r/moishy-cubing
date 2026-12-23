@@ -43,11 +43,11 @@ worker rebuilds it.
 
 Two things that look like bugs when sweeping the settings space and are not:
 
-- **Two enabled `force`- or `prefer`-mode Replacements with overlapping regions throw
-  `SettingsError`** — by design. `ocllPll` and `collEpll` both cover `[zbll]`, so enabling both in
-  force mode is a hard conflict, and CFOP's `xcross`, `xxcross` and `xxxcross` all cover `[cross]`.
-  ZZ's `zzC`, `zzD` and `zzCT` all cover `[zzF2l, zbll]`. Sweep them one at a time, or use
-  `compete`. (ZZ's `eoLine` covers only `[eoCross]` and combines with any of them.)
+- **Two enabled `force`-mode Replacements with overlapping regions throw `SettingsError`** — by
+  design. `ocllPll` and `collEpll` both cover `[zbll]`, so enabling both in force mode is a hard
+  conflict, and CFOP's `xcross`, `xxcross` and `xxxcross` all cover `[cross]`. ZZ's `zzC`, `zzD` and
+  `zzCT` all cover `[zzF2l, zbll]`. Sweep them one at a time, or use `compete`. (ZZ's `eoLine`
+  covers only `[eoCross]` and combines with any of them.)
 - **A definition lists some steps several times**, once per value of each technique they follow:
   ZZ's `zzF2l` per `f2l` technique (`pairs`, `blocks`), each last-slot unit's F2L-1 per pairing of
   `f2l` and its set's mirroring (six versions), ZB's `f2l` and `zbls` per `zblsMirror` value. That
@@ -55,14 +55,17 @@ Two things that look like bugs when sweeping the settings space and are not:
   Code that walks a definition's steps, as the demos' options forms do, has to pick the version in
   use (`Method.techniques(settings)`). A technique-setting unit (`eoLine`) in `compete` mode is
   raced as two whole solves, one with it off and one with it forced, so it costs both solves' time;
-  in `prefer` mode it is a `SettingsError` by design, and so is choosing a non-`choosable`
-  technique.
+  choosing a non-`choosable` technique is a `SettingsError` by design.
 - **BLE, EJLS and COLL + L5EP fire on almost no random scramble.** They are situational
   (`at: "phase"`): they take a half-done last slot only where a route hands one over between
   inserts, never one an insert passes through. Measured over 40 ZZ scrambles they fired 0 times
   competing and EJLS once forced, and never in CFOP, which seldom has every edge oriented. Their
-  fixture tests build the case directly. Only `prefer` is a `SettingsError` for a checkpoint extra;
-  `force` takes its case whenever one comes up, dearer or not.
+  fixture tests build the case directly. `force` takes their case whenever one comes up, dearer or
+  not.
+- **There are two modes, `compete` and `force`; `prefer` is a deprecated alias of `force`.** Whether
+  a forced unit that comes up empty falls back or throws is the unit's `fallback`, defaulting to
+  whether it searches: X-cross falls back, OCLL + PLL throws (a data gap). ZZ-C/D/CT set it `false`
+  explicitly: their blocks versions search, but their fallback is a ZBLL.
 - **The `oll` extra fires on ~0 random scrambles.** Its boundary trigger wants F2L already solved,
   which in APB only happens for last-layer-only inputs. There is a test covering that case.
 
@@ -185,11 +188,11 @@ a greedy any-order strategy, no estimate anywhere. Three things shape any such f
 
 **A checkpoint extra is raced against the finish the solver would really make.** Its splice points
 are scanned in every route the step raced, not only the one it chose, and its baseline
-(`regionTailCost`) runs an enabled `force`/`prefer` unit where one covers part of the region. Both
-were once missing: ZZ-OP's splices were judged against a ZBLL it never runs, and ZB's EJLS never
-fired, because the three-pair step it splices after finishes a half-done slot itself whenever that
-looks cheaper. An extra that "never fires" may be scanning the wrong route; build a scramble that is
-one of its cases (the alg undone) and check it fires there before concluding it never pays.
+(`regionTailCost`) runs an enabled `force` unit where one covers part of the region. Both were once
+missing: ZZ-OP's splices were judged against a ZBLL it never runs, and ZB's EJLS never fired,
+because the three-pair step it splices after finishes a half-done slot itself whenever that looks
+cheaper. An extra that "never fires" may be scanning the wrong route; build a scramble that is one
+of its cases (the alg undone) and check it fires there before concluding it never pays.
 
 A cost-optimal search whose **goal is expensive** wants `useAStar: true`, not the IDA\* default.
 IDA\* re-expands its whole tree per cost threshold, and with real-valued MCC costs there are many

@@ -34,24 +34,33 @@ import {
 /**
  * How an enabled Replacement or Extra is used.
  *
- * - `"compete"` — raced against the region's normal solving; kept only if the whole
- *   solve comes out cheaper.
- * - `"force"` — used on every solve, and a {@link SettingsError} if it produces nothing:
- *   for what a solver *knows* (only two-look OLL, say), where quietly solving the region
- *   another way would hand back a solution they cannot execute.
- * - `"prefer"` — used whenever it produces a solution, and the region is solved normally
- *   when it does not. For what a solver would *rather* do — an XXcross when one is found
- *   within its search caps, the ordinary route otherwise.
+ * - `"compete"` — used where it comes up and the whole solve comes out cheaper with it.
+ * - `"force"` — used wherever it comes up, dearer or not: what a solver *does* (only
+ *   two-look OLL, say, or an XXcross whenever there is one).
+ *
+ * What happens when a forced unit comes up empty is the unit's, not the caller's: see
+ * {@link Replacement.fallback}.
+ *
+ * - `"prefer"` — **deprecated**, the same as `"force"`. It used to be a `force` that falls
+ *   back to the region's normal solving when the unit finds nothing, and that is now decided
+ *   by the unit: a unit that searches falls back, one that only looks algs up does not.
  */
 export type UnitMode = "compete" | "force" | "prefer";
+
+/** `"prefer"` is an alias of `"force"`. */
+const normMode = (m: UnitMode): "compete" | "force" => m === "compete" ? "compete" : "force";
+
+/** Whether any of `steps` searches, which makes a forced unit fall back by default. */
+const searches = (steps: Step[]) =>
+  steps.some((s) => s.strategies.some((st) => st.phases.some((p) => p.kind === "search")));
 
 /** A region of the core-step sequence, `[fromStepId, toStepId]` inclusive. */
 export type Region = [fromStepId: string, toStepId: string];
 
 /**
  * Steps of its own that stand in for a contiguous range of the method's core steps (its
- * `region`): raced against the region's normal solving, preferred to it, or replacing it
- * outright, by {@link UnitMode}. See /DESIGN.md "Replacements".
+ * `region`): raced against the region's normal solving, or replacing it outright, by
+ * {@link UnitMode}. See /DESIGN.md "Replacements".
  *
  * Its Steps are ordinary Steps, solved one after another exactly as core Steps are: each
  * races its own strategies, takes its own settings (`UnitOptions.stepOptions`), looks
@@ -71,11 +80,24 @@ export interface Replacement {
    */
   mode: UnitMode;
   /**
+   * When forced and it finds nothing, whether the region is solved normally instead (true) or
+   * that is a {@link SettingsError} (false). Defaults to whether any of its Steps searches.
+   *
+   * A search that finds nothing within its caps is an ordinary outcome, and the normal route
+   * is what anyone wants then: an XXcross when there is one, the cross and pairs otherwise. An
+   * alg table that has no alg is a data gap, and falling back would hand a solver who knows
+   * only OCLL + PLL a ZBLL: so it throws, which is how gaps in two shipped sets surfaced. Set
+   * it to `false` on a unit that searches but whose fallback the solver cannot execute either:
+   * ZZ-C built as blocks searches its F2L-1, but falling back would end on a ZBLL that a ZZ-C
+   * solver does not know.
+   */
+  fallback?: boolean;
+  /**
    * Techniques this Replacement switches when enabled, by key (see
    * {@link MethodDefinition.techniques}): ZZ's EOLine replaces only EOCross but sets
    * `{ f2l: "blocks" }`, so every F2L step downstream, core or in another unit, is built as
-   * blocks. A `force` setter always sets it, a `compete` one is raced both ways, and `prefer`
-   * is a SettingsError; see {@link Technique}.
+   * blocks. A `force` setter always sets it, and a `compete` one is raced both ways; see
+   * {@link Technique}.
    */
   sets?: Record<string, string>;
 }
@@ -91,10 +113,9 @@ export interface Replacement {
  *
  * A technique has to be known before the solve starts, so a setter cannot race inside the walk
  * like other units. A `force` setter sets it outright. A `compete` setter is raced as a whole
- * solve: once with it off and once with it forced, keeping the cheaper. `prefer` would need to
- * know in advance whether the unit finds a solution, so it is a {@link SettingsError}, as is
- * for two enabled setters to disagree, and for a step to lack a version for some value of its
- * key.
+ * solve: once with it off and once with it forced, keeping the cheaper. It is a
+ * {@link SettingsError} for two enabled setters to disagree, and for a step to lack a version
+ * for some value of its key.
  */
 export interface Technique {
   label?: string;
@@ -190,6 +211,8 @@ export interface Extra {
   steps: Step[];
   /** Author default, always caller-overridable via settings. See {@link UnitMode}. */
   mode: UnitMode;
+  /** As {@link Replacement.fallback}. A trigger that does not fire is never a failure. */
+  fallback?: boolean;
   trigger: ExtraTrigger;
 }
 
@@ -290,8 +313,8 @@ export interface UnitOptions {
    * {@link StepOptions.searchMaxDepth}, for every one of the unit's Steps (a Step's own
    * `stepOptions` entry wins for that Step). Lowering it is
    * the deterministic way to make a search give up sooner: one that finds nothing
-   * within the cap produces no candidate, and the next {@link Strategy.tier} (or, in
-   * `prefer` mode, the region's normal solving) takes over.
+   * within the cap produces no candidate, and the next {@link Strategy.tier} (or, for a
+   * forced unit that falls back, the region's normal solving) takes over.
    */
   searchMaxDepth?: Record<string, number>;
   /**
@@ -346,10 +369,11 @@ export interface SolveOptions {
 }
 
 /**
- * Thrown when settings are structurally invalid (e.g. two enabled `force`/`prefer`
- * units with overlapping regions, an unknown step id), or when a `force`-mode unit
- * cannot solve the state it was forced onto. A `prefer`-mode unit that finds nothing
- * is not an error: its region is solved normally.
+ * Thrown when settings are structurally invalid (e.g. two enabled `force` units with
+ * overlapping regions, an unknown step id), or when a `force`-mode unit that does not
+ * {@link Replacement.fallback | fall back} cannot solve the state it was forced onto. One
+ * that falls back (a search finding nothing within its caps) is not an error: its region is
+ * solved normally.
  *
  * The second case is a solve-time error rather than a silent fallback on purpose:
  * a forced unit replaces its region outright, so solving that region with the
@@ -438,7 +462,9 @@ interface RegionAlt {
   fromIdx: number;
   toIdx: number;
   steps: Step[];
-  mode: UnitMode;
+  mode: "compete" | "force";
+  /** Forced and finding nothing: solve the region normally (true), or throw. */
+  fallback: boolean;
   boundary?: BoundaryTrigger;
   /** Options for one of the unit's Steps: its `stepOptions` entry over the unit's own caps. */
   resolveStep: (stepId: string) => StepOptions;
@@ -733,9 +759,9 @@ function aheadScore(ahead: number): number {
  * core Steps: those Steps are a genuine alternative there (the region races core
  * vs replacement in `solveSpanDP`), so estimating with them is accurate — and it
  * keeps merely enabling a compete replacement from perturbing/pessimizing
- * upstream choices like the very first block. Peeks a **force** or **prefer**
- * region through the unit's own Steps, since its plain Steps never run (a `prefer`
- * region that produces nothing falls back to them, as the walk does) — all of them, as
+ * upstream choices like the very first block. Peeks a **force** region through the
+ * unit's own Steps, since its plain Steps never run (one that produces nothing and falls
+ * back runs them, as the walk does) — all of them, as
  * one level: see {@link peekUnit}. Returns 0 when nothing (more) to peek.
  */
 function peekCost(
@@ -746,7 +772,7 @@ function peekCost(
   ctx: RunCtx,
 ): number {
   if (depth <= 0 || fromIdx >= ctx.def.steps.length) return 0;
-  // A forced (or preferred) region replaces its plain Steps, so peek with what will
+  // A forced region replaces its plain Steps, so peek with what will
   // actually run there: the unit's own Steps.
   const carved = ctx.regionAlts.filter((a) =>
     a.fromIdx === fromIdx && a.mode !== "compete" &&
@@ -758,9 +784,9 @@ function peekCost(
       best = Math.min(best, peekUnit(alt, 0, state, prevMove, depth, ctx, true));
     }
     if (best < Infinity) return best;
-    // Nothing answered. A `prefer` region then falls back to its plain Steps (below);
-    // a `force` one throws when the walk reaches it, so this continuation is a dead end.
-    if (carved.some((a) => a.mode === "force")) return Infinity;
+    // Nothing answered. A unit that falls back leaves its plain Steps (below); one that does
+    // not throws when the walk reaches it, so this continuation is a dead end.
+    if (carved.some((a) => !a.fallback)) return Infinity;
   }
   const step = ctx.def.steps[fromIdx];
   const cands = stepCands(step, ctx.resolveStep(step.id), state, prevMove, ctx, depth > 1);
@@ -833,8 +859,8 @@ function chooseStepCand(
   const nextStep = ctx.def.steps[nextIdx];
   // Look ahead into the next step whatever covers it: through a *compete* region's
   // plain Steps (a real alternative there, and peeking them keeps merely enabling a
-  // replacement from changing this step's choice), and through a *force* or *prefer*
-  // region's own strategies (its plain Steps never run). See `peekCost`.
+  // replacement from changing this step's choice), and through a *force* region's own
+  // strategies (its plain Steps never run). See `peekCost`.
   const lookaheadActive = ctx.lookahead.depth > 0 && nextStep !== undefined &&
     ctx.scopeHas(step.id, nextStep.id);
 
@@ -1239,7 +1265,8 @@ export class Method {
         fromIdx,
         toIdx,
         steps: r.steps,
-        mode: o.mode ?? r.mode,
+        mode: normMode(o.mode ?? r.mode),
+        fallback: r.fallback ?? searches(r.steps),
         resolveStep,
       });
     }
@@ -1251,17 +1278,8 @@ export class Method {
         // A checkpoint extra is situational: it is used only where the step's routes pass
         // through one of its cases, never steered into. `compete` splices where that beats
         // finishing normally; `force` splices wherever a case comes up, dearer or not, and
-        // finishes normally where none does — a solver who always does BLE when they get
-        // it. There is no third meaning, so `prefer` (which would be `force` again) is
-        // rejected rather than accepted as a synonym.
-        const mode = o.mode ?? e.mode;
-        if (mode === "prefer") {
-          throw new SettingsError(
-            `checkpoint extra ${JSON.stringify(e.id)} cannot run in "prefer" mode: it only ` +
-              `ever fires when a case comes up, so "force" already means "use it whenever it ` +
-              `comes up" — and "compete" means "when it comes up and is cheaper"`,
-          );
-        }
+        // finishes normally where none does — a solver who always does BLE when they get it.
+        const mode = normMode(o.mode ?? e.mode);
         checkpointExtras.push({
           id: e.id,
           kind: "extra",
@@ -1269,6 +1287,7 @@ export class Method {
           toIdx,
           steps: e.steps,
           mode,
+          fallback: true,
           resolveStep,
           at: e.trigger.at ?? "move",
           ...(e.trigger.label !== undefined ? { label: e.trigger.label } : {}),
@@ -1280,7 +1299,8 @@ export class Method {
           fromIdx,
           toIdx,
           steps: e.steps,
-          mode: o.mode ?? e.mode,
+          mode: normMode(o.mode ?? e.mode),
+          fallback: e.fallback ?? searches(e.steps),
           boundary: e.trigger,
           resolveStep,
         });
@@ -1289,7 +1309,6 @@ export class Method {
 
     // Settings validation: two enabled force-mode *Replacements* whose regions
     // overlap are a hard conflict (see /DESIGN.md "Overlapping regions").
-    // `prefer` carves its region out the same way, so it conflicts the same way.
     const forceRepls = regionAlts.filter((a) => a.kind === "replacement" && a.mode !== "compete");
     for (let i = 0; i < forceRepls.length; i++) {
       for (let j = i + 1; j < forceRepls.length; j++) {
@@ -1460,9 +1479,9 @@ function walkOne(i: number, state: CubeState, prevMove: Move | null, ctx: RunCtx
         nextIdx: best.alt.toIdx + 1,
       };
     }
-    // Nothing answered. A `prefer` unit's promise is exactly this fallback: solve the
-    // region normally. A `force` unit's is the opposite.
-    const forced = forceHere.filter((a) => a.mode === "force");
+    // Nothing answered. A unit that falls back (a search that found nothing within its caps)
+    // solves the region normally. One that does not is an error.
+    const forced = forceHere.filter((a) => !a.fallback);
     if (forced.length > 0) {
       // Every active force block failed to produce a candidate. Falling through to
       // the region's normal solving would defeat the entire point of `force`: the
@@ -1481,7 +1500,7 @@ function walkOne(i: number, state: CubeState, prevMove: Move | null, ctx: RunCtx
           `produced no solution for the state at step ${JSON.stringify(ctx.def.steps[i].id)}. ` +
           `A forced unit replaces its region outright, so there is no fallback: either its case ` +
           `table does not cover this state (a data gap), or it should be enabled in "compete" ` +
-          `or "prefer" mode.`,
+          `mode.`,
       );
     }
   }
@@ -1534,8 +1553,8 @@ function walkOne(i: number, state: CubeState, prevMove: Move | null, ctx: RunCtx
 
 /**
  * Cost of finishing steps `[fromIdx, toIdx]` from `start` the normal way: the baseline a
- * checkpoint splice must beat. "Normal" is what the walk would do, so an enabled `force` or
- * `prefer` unit inside the span stands in for its region, as it would in the solve: a ZZ-OP
+ * checkpoint splice must beat. "Normal" is what the walk would do, so an enabled `force`
+ * unit inside the span stands in for its region, as it would in the solve: a ZZ-OP
  * solver's normal finish is OCLL + PLL, not the core ZBLL they do not know. Otherwise each core
  * Step is solved plainly.
  */
@@ -1567,7 +1586,7 @@ function regionTailCost(
       j = next;
       continue;
     }
-    if (forced.some((a) => a.mode === "force")) return null;
+    if (forced.some((a) => !a.fallback)) return null;
     const c = chooseStepCand(j, state, prev, ctx);
     if (!c) return null;
     cost += c.cost;
@@ -1747,14 +1766,7 @@ function resolveTechniques(
     if (!r.sets) continue;
     const o: UnitOptions = { ...rec.replacements?.[r.id], ...settings.replacements?.[r.id] };
     if (!o.enabled) continue;
-    const mode = o.mode ?? r.mode;
-    if (mode === "prefer") {
-      throw new SettingsError(
-        `replacement ${q(r.id)} sets a technique, so it cannot run in "prefer" mode: a ` +
-          `technique is fixed before the solve starts, so it is either forced or raced as a ` +
-          `whole solve against leaving it off ("compete")`,
-      );
-    }
+    const mode = normMode(o.mode ?? r.mode);
     for (const [key, value] of Object.entries(r.sets)) {
       checkValue(key, value, `replacement ${q(r.id)}`);
     }

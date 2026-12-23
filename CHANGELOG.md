@@ -7,9 +7,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 [semver](https://semver.org/). From 1.0 a **major** bump is the breaking one; on the `0.x` lines
 below, a minor bump was.
 
-## Unreleased
+## 2026-12-23 — `cubing-core@3.1.0` · `steps@3.1.0` · `apb@2.0.1` · `cfop@3.1.0` · `zb@2.1.0` · `zz@1.1.0`
 
 ### Changed
+
+- **Two modes: `compete` and `force`.** `prefer` is deprecated, accepted as an alias of `force`
+  until the next major. What a forced unit does when it comes up empty is now the unit's, as
+  `Replacement.fallback` / `Extra.fallback`, defaulting to whether it searches: a search finding
+  nothing within its caps solves the region normally (X-cross, XXcross, EOLine), and an alg table
+  with no alg throws `SettingsError`, a data gap. ZZ-C, ZZ-D and ZZ-CT set `fallback: false`, since
+  their blocks versions search but fall back to ZBLL. CFOP's and ZB's cross-pair units default to
+  `force`, which behaves as their `prefer` did. Every demo offers the same two modes for every unit,
+  and the methods reference marks a forced unit that falls back.
 
 - **BLE, EJLS and COLL + L5EP are situational.** They used to splice in after any move of the last
   insert, so an insert that put the corner in first and the edge second "became" BLE halfway. Now

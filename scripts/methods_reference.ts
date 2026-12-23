@@ -7,7 +7,7 @@
 // what this would write. What a unit IS (a Replacement standing in for a span of core Steps, an
 // Extra that does so only when its trigger fires) is in guides/api.md; this is the inventory.
 
-import type { MethodDefinition, Step } from "@moishy/cubing-core";
+import type { MethodDefinition, Replacement, Step } from "@moishy/cubing-core";
 import { apbDefinition } from "../packages/apb/mod.ts";
 import { cfopDefinition } from "../packages/cfop/mod.ts";
 import { zbDefinition } from "../packages/zb/mod.ts";
@@ -80,6 +80,18 @@ function region(def: MethodDefinition, r: readonly [string, string]): string {
   return span.map(code).join(" + ");
 }
 
+/**
+ * The unit's mode; for a forced unit that solves its region normally when it finds nothing
+ * (`fallback`, by default whether it searches), says so.
+ */
+function mode(u: Pick<Replacement, "mode" | "fallback" | "steps">): string {
+  if (u.mode === "compete") return "compete";
+  const searches = u.steps.some((s) =>
+    s.strategies.some((st) => st.phases.some((p) => p.kind === "search"))
+  );
+  return (u.fallback ?? searches) ? "force (falls back)" : "force";
+}
+
 function trigger(t: { kind: string; label?: string; at?: string }): string {
   if (t.kind === "checkpoint") {
     if (t.label) return `checkpoint ${code(t.label)}`;
@@ -133,9 +145,9 @@ export function render(): string {
         const steps = byId(r.steps).map((g) => code(g[0].id)).join(" → ");
         const sets = Object.entries(r.sets ?? {}).map(([k, v]) => `${code(k)}: ${v}`).join(", ");
         out.push(
-          `| ${code(r.id)} | ${cell(r.label ?? "")} | ${
-            region(def, r.region)
-          } | ${r.mode} | ${steps} | ${sets || "—"} |`,
+          `| ${code(r.id)} | ${cell(r.label ?? "")} | ${region(def, r.region)} | ${
+            mode(r)
+          } | ${steps} | ${sets || "—"} |`,
         );
       }
       out.push("");
@@ -146,7 +158,7 @@ export function render(): string {
       for (const e of def.extras) {
         const steps = byId(e.steps).map((g) => code(g[0].id)).join(" → ");
         out.push(
-          `| ${code(e.id)} | ${cell(e.label ?? "")} | ${region(def, e.region)} | ${e.mode} | ${
+          `| ${code(e.id)} | ${cell(e.label ?? "")} | ${region(def, e.region)} | ${mode(e)} | ${
             trigger(e.trigger as { kind: string; label?: string })
           } | ${steps} |`,
         );

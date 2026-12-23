@@ -258,25 +258,35 @@ Three selection modes, set by the method author but overridable per-solve in set
   if it helps" true rather than approximately true. Only paid when such a unit is enabled, and they
   are opt-in. Use this when the alternative is a genuine performance question (e.g. `BR Pair+EO` vs
   `EOPair`).
-- `"force"` - the Replacement's Steps entirely replace the region's when enabled, no comparison. If
-  any of them cannot solve its part the solve _errors_: falling back to the very Steps the caller
-  excluded would hand back a solution they cannot use. Use this when the alternative exists for a
-  knowledge/curriculum reason, not a speed one (e.g. `ZBLL` -> `OCLL+PLL` for someone who doesn't
-  know full ZBLL - ZBLL will ~always look cheaper by MCC, so racing it would defeat the point).
-- `"prefer"` - like `force`, used whenever it produces a solution, but when one of its Steps cannot,
-  the region is solved normally instead of erroring. For what a solver would _rather_ do rather than
-  what they _can_ do: CFOP's XXcross is the case - take one when the search finds it within its
-  caps, the ordinary route otherwise. Same carve-out and the same overlap conflict as `force`.
+- `"force"` - the Replacement's Steps entirely replace the region's when enabled, no comparison. Use
+  this when the alternative exists for a knowledge/curriculum reason, not a speed one (e.g. `ZBLL`
+  -> `OCLL+PLL` for someone who doesn't know full ZBLL - ZBLL will ~always look cheaper by MCC, so
+  racing it would defeat the point), or for what a solver would _rather_ do (CFOP's XXcross).
+
+What a forced unit does when one of its Steps produces nothing is **the unit's**, not the caller's:
+`Replacement.fallback`, defaulting to whether any of its Steps searches. A search that finds nothing
+within its caps is an ordinary outcome, and solving the region normally is what anyone wants then -
+an XXcross when there is one, the cross and pairs otherwise. An alg table with no alg is a data gap,
+and falling back would hand a solver the very Steps they excluded, so that _errors_ - which is how
+gaps in two shipped sets surfaced. A unit that searches but whose fallback is still unusable sets
+`fallback: false`: ZZ-C, ZZ-D and ZZ-CT search their F2L-1 when built as blocks, and their fallback
+ends on ZBLL.
+
+There used to be a third mode, `"prefer"`: a `force` that falls back. Each unit made only one of the
+two meaningful - forcing an XXcross that errors whenever the search comes up short is useless, and
+preferring OCLL + PLL only hides data gaps - so the choice moved from the caller to the unit.
+`"prefer"` is still accepted, as an alias of `force`, until the next major version.
 
 Within any Step, core or a unit's own, Strategies race by cost, but a Strategy may declare a `tier`:
 a higher tier is tried only when every Strategy of every lower tier produced nothing. That is for
 alternatives cost cannot rank because they do different amounts of work - an XXcross always costs
-more than an X-cross on its own, so a race would never pick it - and, with `prefer`, it gives a
-fallback chain (XXXcross -> XXcross -> X-cross -> plain cross) that is a preference, not a price.
-What makes a Strategy "produce nothing" is ordinary: a search that hits its depth cap, node cap or
-time budget, or a lookup with no case. The depth and time caps are overridable per solve for a
-unit's own searches (`UnitOptions.searchMaxDepth` / `searchTimeBudgetMs`, across all its Steps, or
-per Step under `UnitOptions.stepOptions`), as they already were for a core Step's.
+more than an X-cross on its own, so a race would never pick it - and, in a forced unit that falls
+back, it gives a fallback chain (XXXcross -> XXcross -> X-cross -> plain cross) that is a
+preference, not a price. What makes a Strategy "produce nothing" is ordinary: a search that hits its
+depth cap, node cap or time budget, or a lookup with no case. The depth and time caps are
+overridable per solve for a unit's own searches (`UnitOptions.searchMaxDepth` /
+`searchTimeBudgetMs`, across all its Steps, or per Step under `UnitOptions.stepOptions`), as they
+already were for a core Step's.
 
 ```ts
 interface UnitOptions {
@@ -284,7 +294,7 @@ interface UnitOptions {
   // a `compete` one on via `recommendedSettings.replacements`,
   // and the caller still overrides that - see the note below
   // for why `force` is different.
-  mode?: "compete" | "force" | "prefer"; // default per the Replacement's own definition,
+  mode?: "compete" | "force"; // default per the Replacement's own definition,
   // but always caller-overridable - a Method
   // author picks a sensible default mode, they
   // don't get to lock it.
@@ -316,8 +326,8 @@ ZZ was the method that asked for nesting. EOLine replaces EOCross, and after a l
 building, not pair inserts. ZZ-C replaces F2L and ZBLL. With both on, ZZ-C's F2L-1 has to be blocks
 too. Making EOLine cover `[eoCross, zzF2l]` and letting ZZ-C replace part of that would mean
 splitting one unit with another. The runner assumes a unit is used whole in three places: lookahead
-counts a unit as one level from outside, `compete` races the whole region, and `prefer` falls back
-to it.
+counts a unit as one level from outside, `compete` races the whole region, and a forced unit that
+comes up empty falls back to it.
 
 Two other routes were tried and rejected. A combined option per pairing (EOLine+ZZ-C, and so on)
 multiplies with every option added. Letting the cube decide, with block strategies in a fallback
@@ -334,9 +344,11 @@ active value per key and keeps each step's version for it, in the core list and 
 Everything after that pass sees plain Steps, so the runner, lookahead, scope pairs and `stepOptions`
 are untouched.
 
-- **Only `force` units may set one.** A `prefer` or `compete` unit does not always run, so the value
-  would only be known mid-solve. Carrying it through the solve and the compete race is the cost of
-  nesting all over again.
+- **A setter is forced or raced whole.** A `compete` unit does not always run, so the value would
+  only be known mid-solve, and carrying it through the solve is the cost of nesting all over again.
+  So a competing setter is raced as whole solves instead: once with it off, once with it forced,
+  keeping the cheaper. It costs both solves' time (ZZ with EOLine raced: 270 ms a solve against 42
+  and 233).
 - **Settings, never the cube.** The value depends on which units are enabled, nothing else.
 - **Step-level, not strategy-level.** Each value is a whole Step, because each is a whole different
   way of doing the step. The versions share an id, so scope pairs and options name the step once.
@@ -380,8 +392,8 @@ silent last-one-wins behavior).
 Lookahead crosses a region's boundary by the Step ids it covers. A scope pair `["eo", "lxs"]` holds
 whether `eo` was solved plainly, by `eoPair`, or by `EODR+LS`'s `eodr` step: a unit's last Step is
 chosen on its cost plus the peek past its region, the same score a plain Step is chosen on, and a
-peek that reaches a `force` or `prefer` region runs that region's own Steps rather than the plain
-Steps it replaces. Between a unit's own Steps the pairs are their own ids - `["ocll", "pll"]`.
+peek that reaches a `force` region runs that region's own Steps rather than the plain Steps it
+replaces. Between a unit's own Steps the pairs are their own ids - `["ocll", "pll"]`.
 
 Seen from outside, a unit is **one level** of lookahead depth, however many Steps it has: a peek
 into it runs all of them, then continues past the region with one level spent. Counting its Steps
@@ -413,12 +425,11 @@ trigger, which comes in two forms:
   Cases with no checkpoints just run straight through - this costs nothing for the common case.
   Mid-search (as opposed to mid-alg) checkpoint triggers are out of scope for v1.
 
-  A checkpoint Extra is always `compete`; `force` or `prefer` is a `SettingsError`. It is not a
-  choice between two routes made at its region's start, which is what those modes steer: it scans
-  the alg the step already chose and races each splice against finishing normally. `force` would
-  fail on the many solves with no splice point, and `prefer` would need the step to choose its alg
-  _for_ the splice. They used to be accepted and meant neither: they only skipped the whole-solve
-  race, so a splice won ties and lost the "never worse" guarantee.
+  A checkpoint Extra is situational: it is used only where a route the step raced passes through one
+  of its cases, never steered into. `compete` splices where that beats finishing normally; `force`
+  splices wherever a case comes up, dearer or not, and finishes normally where none does.
+  `at: "move"` (the default, WV/SV) may split after any move of an insert; `at: "phase"` (BLE, EJLS,
+  COLL + L5EP) only between a step's phases, so the case has to be handed over, not passed through.
 
 Multiple triggered Extras (and Replacements) with overlapping regions are resolved by the exact same
 region-covering mechanism described above - `enabled` and "trigger evaluates true for the current
@@ -688,8 +699,8 @@ Resolved:
 
 - **Lookahead across a Replacement/Extra's boundary** - by scope pairs of _Step_ ids, the static ids
   it always used. A region occupies its Steps, so a pair holds whatever covers them: a unit's own
-  run is chosen on its cost plus the peek past its last Step, and a peek into a `force` or `prefer`
-  region runs the region's own Steps, since its plain Steps never run. No new setting.
+  run is chosen on its cost plus the peek past its last Step, and a peek into a `force` region runs
+  the region's own Steps, since its plain Steps never run. No new setting.
 
 - **Recognition/Lookahead safety for real algset data** - safe by construction rather than by a
   per-Step audit: `runPhase` goal-checks every candidate alg against the phase's own goal predicate

@@ -265,7 +265,7 @@ Deno.test("two-look OLL, enabled, solves every scramble in two looks", async () 
   }
 });
 
-Deno.test("X-cross, XXcross and XXXcross are opt-in, prefer, and fall back through the sizes", async () => {
+Deno.test("X-cross, XXcross and XXXcross are opt-in, forced, and fall back through the sizes", async () => {
   const res = await cfop.solve(SCRAMBLES[0]);
   assertEquals(res.segments[0].unitId, "cross", "must not fire unless enabled");
   const unit = (id: string) => cfopDefinition.replacements!.find((r) => r.id === id)!;
@@ -274,7 +274,7 @@ Deno.test("X-cross, XXcross and XXXcross are opt-in, prefer, and fall back throu
   ) {
     const r = unit(id);
     assertEquals(r.region, ["cross", "cross"]);
-    assertEquals(r.mode, "prefer");
+    assertEquals(r.mode, "force");
     // Tier t holds the blocks of sizes[t] pairs: 4, 6 and 4 ways to choose 1, 2 and 3 slots.
     const ways = { 1: 4, 2: 6, 3: 4 };
     sizes.forEach((n, tier) => {
