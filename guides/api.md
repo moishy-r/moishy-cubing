@@ -34,21 +34,23 @@ writing this.
                                                           ↘  @moishy/cfop
                                                           ↘  @moishy/zb
                                                           ↘  @moishy/zz
+                                                          ↘  @moishy/roux
 ```
 
 | package               | what it is                                                                                                                                                               | exports |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `@moishy/cubing-core` | Cube state, notation, cost models, the search engines, and the runner that turns a method definition into a solve. Knows nothing about any method.                       | 99      |
-| `@moishy/algsets`     | Algorithm case data (24 sets, one subpath each), `defineAlgSet`, validation, and the adapters that turn a set into a recognizer.                                         | 20      |
-| `@moishy/steps`       | Reusable steps built from the two above: block searches (cross, X/XX/XXX-cross, 2x2x3), F2L, last slot, last layer. Takes case data as arguments; imports no set itself. | 108     |
+| `@moishy/cubing-core` | Cube state, notation, cost models, the search engines, and the runner that turns a method definition into a solve. Knows nothing about any method.                       | 104     |
+| `@moishy/algsets`     | Algorithm case data (26 sets, one subpath each), `defineAlgSet`, validation, and the adapters that turn a set into a recognizer.                                         | 19      |
+| `@moishy/steps`       | Reusable steps built from the two above: block searches (cross, X/XX/XXX-cross, 2x2x3), F2L, last slot, last layer. Takes case data as arguments; imports no set itself. | 144     |
 | `@moishy/apb`         | The APB method, as configuration.                                                                                                                                        | 7       |
 | `@moishy/cfop`        | The CFOP method, as configuration.                                                                                                                                       | 3       |
 | `@moishy/zb`          | The ZB method, as configuration.                                                                                                                                         | 3       |
 | `@moishy/zz`          | The ZZ method, as configuration.                                                                                                                                         | 3       |
+| `@moishy/roux`        | The Roux method, as configuration.                                                                                                                                       | 3       |
 
-Someone who only wants solutions needs `apb`, `cfop`, `zb` or `zz`, and occasionally a type from
-`cubing-core`. Someone building a method needs all of `cubing-core`'s composition types, `steps` for
-the pieces, and `algsets` for the data.
+Someone who only wants solutions needs `apb`, `cfop`, `zb`, `zz` or `roux`, and occasionally a type
+from `cubing-core`. Someone building a method needs all of `cubing-core`'s composition types,
+`steps` for the pieces, and `algsets` for the data.
 
 ---
 
@@ -62,7 +64,7 @@ res.solutionString; // the moves, as a string
 res.segments; // what each step did
 ```
 
-`apb`, `cfop`, `zb` and `zz` are all instances of `Method`:
+`apb`, `cfop`, `zb`, `zz` and `roux` are all instances of `Method`:
 
 ```ts
 class Method {
@@ -175,6 +177,7 @@ interface UnitOptions {
   searchMaxDepth?: Record<phaseId, number>; // caps for the unit's own searches
   searchTimeBudgetMs?: Record<phaseId, number>;
   stepOptions?: Record<stepId, StepOptions>; // the unit's own steps, like stepOptions above
+  variant?: string; // for a unit that offers variants, which one; default its first
 }
 ```
 
@@ -281,6 +284,21 @@ Steps: `eoCross` · `zzF2l` (four pair inserts from `zz-f2l`, every order raced)
 The last-slot sets are authored for the front-right slot. ZZ cannot rotate another slot round to it,
 because a `y` turns every `R` into a `B`, so the three pairs before them leave front-right open.
 Measured costs are in `packages/zz/README.md`.
+
+### `@moishy/roux`
+
+Steps: `fb` · `sb` (a square then the other pair, front and back raced) · `cmll` · `lse` (phases
+`lse4a`, `lse4b`, `lse4c`).
+
+| unit                | kind        | region     | default mode | what                                             | variants                      |
+| ------------------- | ----------- | ---------- | ------------ | ------------------------------------------------ | ----------------------------- |
+| `eolr`              | replacement | lse        | force        | LSE as two phases: EOLR (4a and 4b in one), 4c   | —                             |
+| `rouxFop`           | replacement | cmll … lse | force        | DF/DB by search, then a last layer               | `ollPll`, `twoLookOll`        |
+| `zbRoux`            | replacement | cmll … lse | force        | DF/DB and edge orientation by alg, then the rest | `zbll`, `ocllPll`, `collEpll` |
+| `lastLayer`         | extra       | cmll … lse | compete      | the last layer, when the blocks leave F2L done   | `ollPll`, `twoLookOll`        |
+| `orientedLastLayer` | extra       | cmll … lse | compete      | the same, when the edges are oriented too        | `zbll`, `ocllPll`, `collEpll` |
+
+Measured costs are in `packages/roux/README.md`.
 
 ---
 
@@ -396,6 +414,12 @@ by the other key. Before solving, each such step is resolved to its version for 
 so the choice depends on the settings alone, or on that race. `method.techniques(settings)` reports
 it, leaving out a competing setter. Two setters that disagree, a choice a setter contradicts,
 choosing a non-choosable technique, and a step lacking a version are `SettingsError`s.
+
+**Variants** are for a whole unit that can be done more than one way, when the ways differ in how
+many steps they take: a ZBLL, or OCLL then PLL. Spread `unitVariants([{ id, label, steps }, …])`
+into the Replacement or Extra; the first is the default, and the caller picks another with
+`UnitOptions.variant`. They are not raced against each other. An unknown variant is a
+`SettingsError`.
 
 The choosable techniques shipped are last-slot **mirroring**: ZZ's `oclsMirror`, `cplsMirror`,
 `tsleMirror`, and ZB's and CFOP's `zblsMirror`, `wvSvMirror`, each `off`, `left` or `all` (see
@@ -529,6 +553,12 @@ move-count-first `BLOCK_COST_MODEL`.
 `crossPairsStrategies(1 | 2 | 3, {
 fallback?, caps?, costModel?, maxDepth?, maxNodes?, timeBudgetMs? })`;
 `xcrossSearch`, `xcrossStrategies`; `XCROSS_MOVES` (outer faces only).
+
+**Roux** — `rouxFbStep`, `rouxSbStep`, `cmllStep(cmll)`, `lseStep`, `eolrStep`; `rouxDfdbStep` and
+`zblseStep(zblse)`, which finish F2L from the blocks; the goals `rouxBlocksSolved`, `cmllGoal`,
+`lseEdgesOriented`, `lseUlUrSolved`, `rouxF2lSolved`; the triggers `rouxF2lDone` and
+`rouxF2lDoneOriented`; `ROUX_SB`, `ROUX_BLOCKS`, `SB_MOVES`, `LSE_MOVES`. All read the raw frame,
+since `M` and `r` leave the centers drifted.
 
 **ZZ** — `eoCrossStep`, `eoArrowStep`, `eoLineStep` (searches for the cross edges named plus all
 twelve edges oriented, built on `eoSearch(id, region, opts)`), and `zzF2lStep(opts)`, F2L as left

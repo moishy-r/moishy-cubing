@@ -104,6 +104,15 @@ export interface SearchPhase {
    * depends on.
    */
   timeBudgetMs?: number;
+  /**
+   * Search from the *raw* input frame, without first homing it. Default (`false`/unset)
+   * rotates a cube whose centers are off home back to them before searching, and prepends that
+   * rotation. As {@link AlgorithmicPhase.frameRelative}, set `true` when the centers have
+   * *drifted* rather than the cube having turned: after Roux's first block the blocks stay
+   * at the bottom while M moves leave the U/F/D/B centers off, and a rotation would move the
+   * blocks instead. The phase's `goal`, `heuristic` and keys must then read the raw frame.
+   */
+  frameRelative?: boolean;
 }
 
 /**
@@ -512,9 +521,9 @@ export function runPhase(
   const prevMove = context.prevMove ?? null;
   // Reorient a rotated input to the home frame first; the phase runs against the
   // homed state and prepends the rotation to its solution (no-op when home). A
-  // `frameRelative` algorithmic phase opts out: it consumes the raw (possibly
+  // `frameRelative` phase of either kind opts out: it consumes the raw (possibly
   // center-drifted) frame directly (see AlgorithmicPhase.frameRelative).
-  const { homed, homeMoves } = phase.kind === "algorithmic" && phase.frameRelative
+  const { homed, homeMoves } = phase.frameRelative
     ? { homed: start, homeMoves: [] as Move[] }
     : homeStart(start);
   const innerPrev = homeMoves.length > 0 ? homeMoves[homeMoves.length - 1] : prevMove;
@@ -672,9 +681,9 @@ export function runPhaseCandidates(
   const prevMove = context.prevMove ?? null;
   // Reorient a rotated input to the home frame (no-op when already home); the
   // phase runs against `homed` and prepends `homeMoves` to every candidate. A
-  // `frameRelative` algorithmic phase opts out and consumes the raw frame (see
+  // `frameRelative` phase of either kind opts out and consumes the raw frame (see
   // AlgorithmicPhase.frameRelative).
-  const { homed, homeMoves } = phase.kind === "algorithmic" && phase.frameRelative
+  const { homed, homeMoves } = phase.frameRelative
     ? { homed: start, homeMoves: [] as Move[] }
     : homeStart(start);
   const innerPrev = homeMoves.length > 0 ? homeMoves[homeMoves.length - 1] : prevMove;

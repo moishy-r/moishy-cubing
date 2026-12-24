@@ -30,7 +30,7 @@
  */
 
 /** This package's version; kept equal to `deno.json` by a test. */
-export const VERSION = "3.1.0";
+export const VERSION = "3.2.0";
 
 export {
   BACK_222,
@@ -174,6 +174,30 @@ export {
   type ZzF2lOptions,
   zzF2lStep,
 } from "./src/zz.ts";
+
+export {
+  cmllGoal,
+  cmllLookup,
+  cmllStep,
+  eolrStep,
+  LSE_MOVES,
+  lseEdgesOriented,
+  type LseOptions,
+  lseStep,
+  lseUlUrSolved,
+  ROUX_BLOCKS,
+  ROUX_SB,
+  rouxBlocksSolved,
+  rouxDfdbStep,
+  rouxF2lDone,
+  rouxF2lDoneOriented,
+  rouxF2lSolved,
+  rouxFbStep,
+  rouxSbStep,
+  type RouxSearchOptions,
+  SB_MOVES,
+  zblseStep,
+} from "./src/roux.ts";
 
 export {
   block223Step,

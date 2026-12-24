@@ -7,6 +7,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 [semver](https://semver.org/). From 1.0 a **major** bump is the breaking one; on the `0.x` lines
 below, a minor bump was.
 
+## Unreleased — `cubing-core@3.2.0` · `algsets@1.2.0` · `steps@3.2.0` · `roux@1.0.0`
+
+### Added
+
+- **`@moishy/roux`**, the Roux method: first block, second block, CMLL, and LSE, one step whose
+  phases are 4a, 4b and 4c. `eolr` does 4a and 4b in one search. `rouxFop` and `zbRoux` finish F2L
+  from the blocks and do a CFOP or ZB last layer. Two extras take the last layer when the blocks
+  happen to leave F2L done. A demo is at `/roux-demo`.
+- **Units may offer variants.** `Replacement.variants` / `Extra.variants` list several ways of doing
+  a unit, each with its own Steps, and `UnitOptions.variant` picks one (`unitVariants` builds them).
+  `rouxFop` ends on OLL + PLL or 2-look OLL + PLL, `zbRoux` on ZBLL, OCLL + PLL or COLL + EPLL. The
+  demos show a menu for any unit that has them.
+- **`SearchPhase.frameRelative`**, as `AlgorithmicPhase` already had: search from drifted centers
+  rather than rotating the cube to home them first. `blockSearch` takes it too, and its
+  `heuristicGroups` now work with `lrHome`.
+- **`cmll`** (42 cases) and **`zblse`** (247) algsets.
+
 ## 2026-12-23 — `cubing-core@3.1.0` · `steps@3.1.0` · `apb@2.0.1` · `cfop@3.1.0` · `zb@2.1.0` · `zz@1.1.0`
 
 ### Changed

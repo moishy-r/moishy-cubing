@@ -32,8 +32,8 @@ const res = await apb.solve(scramble, {
 
 The objective function. `MethodSettings` falls back to the built-in two-handed MCC model, but both
 shipped methods recommend `createAlgSpeedCostModel()` — trangium's algSpeed finger simulation plus
-1.0 per `u` turn — and that is what `apb.solve()`, `cfop.solve()`, `zb.solve()` and `zz.solve()` use
-unless you pass another.
+1.0 per `u` turn — and that is what `apb.solve()`, `cfop.solve()`, `zb.solve()`, `zz.solve()` and
+`roux.solve()` use unless you pass another.
 
 algSpeed scores a whole sequence at once, so searches can't expand on it: they run on the model's
 per-move `searchModel` (MCC by default) and their results are re-priced by algSpeed.
@@ -199,6 +199,18 @@ await apb.solve(scramble, { replacements: { eoPair: { enabled: true, mode: "comp
   `fallback`; ZZ-C, ZZ-D and ZZ-CT search their F2L-1 as blocks but still never fall back.)
 - **`prefer`**: deprecated, the same as `force`. It used to be the falling-back kind of `force`,
   which is now the replacement's to say.
+
+Some replacements and extras offer **variants**, whole alternative lists of steps for you to pick
+from by what you know. Roux's `zbRoux` ends on ZBLL unless told otherwise:
+
+```ts
+await roux.solve(scramble, {
+  replacements: { zbRoux: { enabled: true, variant: "ocllPll" } }, // or "collEpll"
+});
+```
+
+One variant is used per solve; they are not raced. `unit.variants` in the method's definition lists
+them, the default first, and naming one that is not there throws `SettingsError`.
 
 A replacement's own searches take the same caps a step's do, per solve, keyed by search id. Lowering
 a depth cap is the deterministic way to make a search give up sooner; in a forced replacement that

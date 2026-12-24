@@ -105,6 +105,15 @@ brings that slot's corner there (`adjustedToSlot`). `zblsStep` and `wvSvExtra` t
 technique. Where the slot is already full, each one falls through to the last-layer set its source
 defers to. `zz-last-slot_test.ts` runs every step over its whole state space.
 
+**Roux** (`roux.ts`) — `rouxFbStep` and `rouxSbStep` search the blocks, the second over `R r M U` as
+a square and then the other pair, front and back raced (`whole` searches it in one go and is off by
+default). `cmllStep` looks the corners up. `lseStep` is LSE with 4a, 4b and 4c as its phases, and
+`eolrStep` is LSE with the first two in one. They search over `M U`, guided by exact tables over the
+184,320 states those moves reach. `rouxDfdbStep` (a search) and `zblseStep` (algs) finish F2L from
+the blocks instead, for a CFOP or ZB last layer. The centers drift about the L–R axis from the first
+block to the end, so every phase is `frameRelative`: homing them would rotate the cube and carry the
+blocks off the bottom.
+
 **Last-slot and mid-insert variants** — `zblsReplacement` (two steps: three pairs in a searched
 order, then an alg that inserts the fourth and orients the last-layer edges) and `wvSvExtra`
 (Winter/Summer Variation, spliced part-way through the last insert). `bleExtra`, `ejlsExtra` and

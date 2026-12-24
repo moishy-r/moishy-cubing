@@ -58,6 +58,33 @@ const searches = (steps: Step[]) =>
 export type Region = [fromStepId: string, toStepId: string];
 
 /**
+ * One way of carrying out a {@link Replacement} or {@link Extra} that offers several: its own
+ * list of Steps, under an id the caller picks by ({@link UnitOptions.variant}). The variants
+ * may differ in how many Steps they have, which a technique's versions of one Step cannot:
+ * an edge-oriented last layer is one ZBLL, or OCLL then PLL.
+ */
+export interface UnitVariant {
+  /** Identifier-safe key, e.g. `ocllPll`. */
+  id: string;
+  /** Human-facing display label (e.g. `"OCLL + PLL"`). */
+  label?: string;
+  /** The Steps solved in the region's place under this variant. */
+  steps: Step[];
+  /** Overrides the unit's own {@link Replacement.fallback} under this variant. */
+  fallback?: boolean;
+}
+
+/**
+ * The `steps` and `variants` of a unit that offers several, the first being the default,
+ * ready to spread into its definition: `{ id, region, mode, ...unitVariants([a, b]) }`.
+ */
+export function unitVariants(
+  variants: [UnitVariant, ...UnitVariant[]],
+): { steps: Step[]; variants: UnitVariant[] } {
+  return { steps: variants[0].steps, variants };
+}
+
+/**
  * Steps of its own that stand in for a contiguous range of the method's core steps (its
  * `region`): raced against the region's normal solving, or replacing it outright, by
  * {@link UnitMode}. See /DESIGN.md "Replacements".
@@ -75,6 +102,12 @@ export interface Replacement {
   region: Region;
   /** The Steps solved in the region's place, in order: at least one, ids distinct. */
   steps: Step[];
+  /**
+   * The ways of doing this unit the caller may pick between, the default first and holding
+   * the same `steps` as the unit (use {@link unitVariants}). The caller picks one with
+   * {@link UnitOptions.variant}, before the solve; they are not raced against each other.
+   */
+  variants?: UnitVariant[];
   /**
    * Author default, always caller-overridable via settings. See {@link UnitMode}.
    */
@@ -209,6 +242,8 @@ export interface Extra {
   region: Region;
   /** The Steps solved in place of (the rest of) the region, in order. See {@link Replacement}. */
   steps: Step[];
+  /** As {@link Replacement.variants}. */
+  variants?: UnitVariant[];
   /** Author default, always caller-overridable via settings. See {@link UnitMode}. */
   mode: UnitMode;
   /** As {@link Replacement.fallback}. A trigger that does not fire is never a failure. */
@@ -302,6 +337,8 @@ export interface UnitOptions {
   enabled?: boolean;
   /** Overrides the unit's own {@link UnitMode}. */
   mode?: UnitMode;
+  /** Which of the unit's {@link Replacement.variants} to use, by id. Defaults to the first. */
+  variant?: string;
   /**
    * Options for the unit's own Steps, keyed by their ids — the same shape as
    * {@link SolverSettings.stepOptions}, which keys core Steps only. A unit Step may share
@@ -1718,15 +1755,53 @@ function spliceCheckpointExtras(
 }
 
 /**
+ * Replaces the Steps of every unit that offers {@link Replacement.variants} with those of the
+ * variant the settings pick. What is returned has one list of Steps per unit, so nothing
+ * downstream knows variants exist. Checked for units that are off too, as techniques are.
+ */
+function resolveVariants(def: MethodDefinition, settings: SolverSettings): MethodDefinition {
+  const q = JSON.stringify;
+  const pick = <U extends Replacement | Extra>(kind: "replacements" | "extras", u: U): U => {
+    const name = `${kind.slice(0, -1)} ${q(u.id)}`;
+    const wanted = settings[kind]?.[u.id]?.variant ??
+      def.recommendedSettings?.[kind]?.[u.id]?.variant;
+    if (!u.variants) {
+      if (wanted !== undefined) {
+        throw new SettingsError(`${name} has no variants, but settings pick ${q(wanted)}`);
+      }
+      return u;
+    }
+    const ids = u.variants.map((v) => v.id);
+    if (ids.length === 0 || new Set(ids).size !== ids.length) {
+      throw new SettingsError(`${name} needs variants with distinct ids, and has ${q(ids)}`);
+    }
+    if (u.variants[0].steps !== u.steps) {
+      throw new SettingsError(`${name}: its steps are not those of its first variant`);
+    }
+    const v = wanted === undefined ? u.variants[0] : u.variants.find((x) => x.id === wanted);
+    if (!v) throw new SettingsError(`${name} has no variant ${q(wanted)}; it offers ${q(ids)}`);
+    return { ...u, steps: v.steps, fallback: v.fallback ?? u.fallback };
+  };
+  return {
+    ...def,
+    ...(def.replacements
+      ? { replacements: def.replacements.map((r) => pick("replacements", r)) }
+      : {}),
+    ...(def.extras ? { extras: def.extras.map((e) => pick("extras", e)) } : {}),
+  };
+}
+
+/**
  * Works out the active technique per key and keeps, of each step listed once per value, the
  * version for that value: in the core steps and in every Replacement's and Extra's. What is
  * returned has only plain Steps, so nothing downstream knows techniques exist. See
  * {@link Technique} for the rules this enforces.
  */
 function resolveTechniques(
-  def: MethodDefinition,
+  definition: MethodDefinition,
   settings: SolverSettings,
 ): { def: MethodDefinition; active: Record<string, string> } {
+  const def = resolveVariants(definition, settings);
   const declared = def.techniques ?? {};
   const q = JSON.stringify;
   const active: Record<string, string> = {};

@@ -14,7 +14,8 @@ is one more segment, under the extra's `unitId` and the cut step's `stepId`. A p
 search; the rest are alg lookups.
 
 A step listed under **versions by technique** appears in the definition once per value; a solve
-keeps the version the settings select (`Method.techniques(settings)`).
+keeps the version the settings select (`Method.techniques(settings)`). A unit with **variants** runs
+the steps of the one the caller picks (`UnitOptions.variant`).
 
 ## APB
 
@@ -304,3 +305,60 @@ keeps the version the settings select (`Method.techniques(settings)`).
 | **COLL + L5EP**             |          |                                                                                                   |                                                    |
 | `coll`                      | COLL     | coll                                                                                              | `l5epMirror`: off, left, all                       |
 | `l5ep`                      | L5EP     | l5ep                                                                                              | `l5epMirror`: off, left, all                       |
+
+## Roux
+
+**Core steps**
+
+| Step   | Label        | Phases (its segments)                                                                         | Versions by technique |
+| ------ | ------------ | --------------------------------------------------------------------------------------------- | --------------------- |
+| `fb`   | First block  | fb\*                                                                                          | —                     |
+| `sb`   | Second block | 3 strategies; 3 phase sequences, e.g. squareBack\* → pairFront\* / squareFront\* → pairBack\* | —                     |
+| `cmll` | CMLL         | cmll                                                                                          | —                     |
+| `lse`  | LSE          | lse4a\* → lse4b\* → lse4c\*                                                                   | —                     |
+
+**Replacements**
+
+| Unit      | Label   | Replaces       | Mode               | Its steps                                                                                                          | Sets |
+| --------- | ------- | -------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------ | ---- |
+| `eolr`    | EOLR    | `lse`          | force (falls back) | `eolr`                                                                                                             | —    |
+| `rouxFop` | RouxFOP | `cmll` + `lse` | force              | `ollPll` (default): `rouxDfdb` → `oll` → `pll`<br>`twoLookOll`: `rouxDfdb` → `eoll` → `ocll` → `pll`               | —    |
+| `zbRoux`  | ZBRoux  | `cmll` + `lse` | force              | `zbll` (default): `zblse` → `zbll`<br>`ocllPll`: `zblse` → `ocll` → `pll`<br>`collEpll`: `zblse` → `coll` → `epll` | —    |
+
+**Extras**
+
+| Unit                | Label                                            | Covers         | Mode    | Trigger                                                | Its steps                                                                            |
+| ------------------- | ------------------------------------------------ | -------------- | ------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `lastLayer`         | Last layer (F2L already done)                    | `cmll` + `lse` | compete | boundary (a test of the state where the region starts) | `ollPll` (default): `oll` → `pll`<br>`twoLookOll`: `eoll` → `ocll` → `pll`           |
+| `orientedLastLayer` | Oriented last layer (F2L and edges already done) | `cmll` + `lse` | compete | boundary (a test of the state where the region starts) | `zbll` (default): `zbll`<br>`ocllPll`: `ocll` → `pll`<br>`collEpll`: `coll` → `epll` |
+
+**The units' steps**
+
+| Step                                                 | Label         | Phases (its segments) | Versions by technique |
+| ---------------------------------------------------- | ------------- | --------------------- | --------------------- |
+| **EOLR**                                             |               |                       |                       |
+| `eolr`                                               | LSE with EOLR | eolr\* → lse4c\*      | —                     |
+| **RouxFOP**                                          |               |                       |                       |
+| `rouxDfdb`                                           | DF/DB         | rouxDfdb\*            | —                     |
+| `oll`                                                | OLL           | oll                   | —                     |
+| `pll`                                                | PLL           | pll                   | —                     |
+| `eoll`                                               | EOLL          | eoll                  | —                     |
+| `ocll`                                               | OCLL          | ocll                  | —                     |
+| **ZBRoux**                                           |               |                       |                       |
+| `zblse`                                              | ZBLSE         | zblse                 | —                     |
+| `zbll`                                               | ZBLL          | zbll                  | —                     |
+| `ocll`                                               | OCLL          | ocll                  | —                     |
+| `pll`                                                | PLL           | pll                   | —                     |
+| `coll`                                               | COLL          | coll                  | —                     |
+| `epll`                                               | EPLL          | epll                  | —                     |
+| **Last layer (F2L already done)**                    |               |                       |                       |
+| `oll`                                                | OLL           | oll                   | —                     |
+| `pll`                                                | PLL           | pll                   | —                     |
+| `eoll`                                               | EOLL          | eoll                  | —                     |
+| `ocll`                                               | OCLL          | ocll                  | —                     |
+| **Oriented last layer (F2L and edges already done)** |               |                       |                       |
+| `zbll`                                               | ZBLL          | zbll                  | —                     |
+| `ocll`                                               | OCLL          | ocll                  | —                     |
+| `pll`                                                | PLL           | pll                   | —                     |
+| `coll`                                               | COLL          | coll                  | —                     |
+| `epll`                                               | EPLL          | epll                  | —                     |

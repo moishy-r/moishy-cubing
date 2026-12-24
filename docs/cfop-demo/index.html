@@ -578,7 +578,20 @@
         mode.value = u.mode === "prefer" ? "force" : (u.mode ?? "compete");
         const region = Array.isArray(u.region) ? `${u.region[0]} … ${u.region[1]}` : "";
         const trig = u.trigger?.kind ? `, trigger: ${u.trigger.kind}` : "";
-        const steps = [...new Map(u.steps.map((s) => [s.id, s.label ?? s.id])).values()].join(" → ");
+        const stepsOf = (list) =>
+          [...new Map(list.map((s) => [s.id, s.label ?? s.id])).values()].join(" → ");
+        const steps = stepsOf(u.steps);
+        // A unit that offers variants (UnitOptions.variant) gets a select of them, the default
+        // first, and says the steps of the one picked.
+        const stepsText = el("span", {}, steps);
+        const variant = u.variants && el(
+          "select",
+          { class: `${cls}-variant`, "data-id": u.id },
+          ...u.variants.map((v) => el("option", { value: v.id }, v.label ?? v.id)),
+        );
+        variant?.addEventListener("change", () => {
+          stepsText.textContent = stepsOf(u.variants.find((v) => v.id === variant.value).steps);
+        });
         const sets = u.sets
           ? ` · sets ${Object.entries(u.sets).map(([k, v]) => `${k}: ${v}`).join(", ")}`
           : "";
@@ -615,10 +628,13 @@
             el(
               "span",
               { class: "unit-meta" },
-              `[${u.id}] steps ${steps} · region ${region}${trig}${sets}`,
+              `[${u.id}] steps `,
+              stepsText,
+              ` · region ${region}${trig}${sets}`,
             ),
             el("label", {}, "mode"),
             mode,
+            ...(variant ? [el("label", {}, "variant"), variant] : []),
             ...picks,
           ),
         );
@@ -695,6 +711,10 @@
       document.querySelectorAll(".st-slack").forEach((i) => (i.value = "2"));
       document.querySelectorAll(".rep-en,.ext-en").forEach((c) => (c.checked = false));
       document.querySelectorAll(".rep-force,.ext-force").forEach((s) => (s.value = ""));
+      document.querySelectorAll(".rep-variant,.ext-variant").forEach((s) => {
+        s.selectedIndex = 0;
+        s.dispatchEvent(new Event("change"));
+      });
       document.querySelectorAll(".tech-choose").forEach((s) => {
         s.value = DEF.techniques[s.dataset.key].default;
       });
@@ -769,6 +789,8 @@
           const en = document.querySelector(`.${cls}-en[data-id="${u.id}"]`).checked;
           const mode = document.querySelector(`.${cls}-mode[data-id="${u.id}"]`).value;
           out[u.id] = { enabled: en, mode };
+          const variant = document.querySelector(`.${cls}-variant[data-id="${u.id}"]`);
+          if (variant) out[u.id].variant = variant.value;
           const stepOptions = {};
           for (const s of document.querySelectorAll(`.${cls}-force[data-id="${u.id}"]`)) {
             if (!matches(s.dataset.tech, activeTechniques().active)) continue;

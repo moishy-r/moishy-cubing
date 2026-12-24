@@ -7,17 +7,19 @@
 // what this would write. What a unit IS (a Replacement standing in for a span of core Steps, an
 // Extra that does so only when its trigger fires) is in guides/api.md; this is the inventory.
 
-import type { MethodDefinition, Replacement, Step } from "@moishy/cubing-core";
+import type { Extra, MethodDefinition, Replacement, Step } from "@moishy/cubing-core";
 import { apbDefinition } from "../packages/apb/mod.ts";
 import { cfopDefinition } from "../packages/cfop/mod.ts";
 import { zbDefinition } from "../packages/zb/mod.ts";
 import { zzDefinition } from "../packages/zz/mod.ts";
+import { rouxDefinition } from "../packages/roux/mod.ts";
 
 export const METHODS: MethodDefinition[] = [
   apbDefinition,
   cfopDefinition,
   zbDefinition,
   zzDefinition,
+  rouxDefinition,
 ];
 export const OUT = new URL("../guides/methods-reference.md", import.meta.url);
 
@@ -92,6 +94,19 @@ function mode(u: Pick<Replacement, "mode" | "fallback" | "steps">): string {
   return (u.fallback ?? searches) ? "force (falls back)" : "force";
 }
 
+/** A unit's steps in order, one line per variant when it offers several. */
+function unitSteps(u: Replacement | Extra): string {
+  const list = (steps: Step[]) => byId(steps).map((g) => code(g[0].id)).join(" → ");
+  if (!u.variants) return list(u.steps);
+  return u.variants.map((v, i) => `${code(v.id)}${i === 0 ? " (default)" : ""}: ${list(v.steps)}`)
+    .join("<br>");
+}
+
+/** Every step of a unit across its variants, each once. */
+function allSteps(u: Replacement | Extra): Step[] {
+  return [...new Set([...u.steps, ...(u.variants ?? []).flatMap((v) => v.steps)])];
+}
+
 function trigger(t: { kind: string; label?: string; at?: string }): string {
   if (t.kind === "checkpoint") {
     if (t.label) return `checkpoint ${code(t.label)}`;
@@ -120,7 +135,8 @@ export function render(): string {
     "step's `stepId`. A phase marked \\* is a search; the rest are alg lookups.",
     "",
     "A step listed under **versions by technique** appears in the definition once per value; a",
-    "solve keeps the version the settings select (`Method.techniques(settings)`).",
+    "solve keeps the version the settings select (`Method.techniques(settings)`). A unit with",
+    "**variants** runs the steps of the one the caller picks (`UnitOptions.variant`).",
   ];
   for (const def of METHODS) {
     out.push("", `## ${def.label ?? def.id}`, "");
@@ -142,7 +158,7 @@ export function render(): string {
       out.push("**Replacements**", "", "| Unit | Label | Replaces | Mode | Its steps | Sets |");
       out.push("|---|---|---|---|---|---|");
       for (const r of def.replacements) {
-        const steps = byId(r.steps).map((g) => code(g[0].id)).join(" → ");
+        const steps = unitSteps(r);
         const sets = Object.entries(r.sets ?? {}).map(([k, v]) => `${code(k)}: ${v}`).join(", ");
         out.push(
           `| ${code(r.id)} | ${cell(r.label ?? "")} | ${region(def, r.region)} | ${
@@ -156,7 +172,7 @@ export function render(): string {
       out.push("**Extras**", "", "| Unit | Label | Covers | Mode | Trigger | Its steps |");
       out.push("|---|---|---|---|---|---|");
       for (const e of def.extras) {
-        const steps = byId(e.steps).map((g) => code(g[0].id)).join(" → ");
+        const steps = unitSteps(e);
         out.push(
           `| ${code(e.id)} | ${cell(e.label ?? "")} | ${region(def, e.region)} | ${mode(e)} | ${
             trigger(e.trigger as { kind: string; label?: string })
@@ -165,11 +181,11 @@ export function render(): string {
       }
       out.push("");
     }
-    const unitSteps = [...(def.replacements ?? []), ...(def.extras ?? [])];
-    if (unitSteps.length) {
+    const units = [...(def.replacements ?? []), ...(def.extras ?? [])];
+    if (units.length) {
       out.push("**The units' steps**", "", ...STEP_HEAD);
-      for (const u of unitSteps) {
-        out.push(`| **${cell(u.label ?? u.id)}** | | | |`, ...stepRows(u.steps));
+      for (const u of units) {
+        out.push(`| **${cell(u.label ?? u.id)}** | | | |`, ...stepRows(allSteps(u)));
       }
       out.push("");
     }

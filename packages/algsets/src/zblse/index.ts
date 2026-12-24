@@ -1,0 +1,552 @@
+/**
+ * ZBLSE — algorithm case data for `@moishy/algsets`.
+ *
+ * With both Roux blocks built, places DF and DB while orienting every last-layer edge, leaving a
+ * ZBLL. 247 cases, every one there is with the centers home (up to a U turn, and leaving out the
+ * one with nothing to do). The source sheet covers 242; the other five are M/U algs found by
+ * search, as short as any, and marked `source: "generated"`.
+ *
+ * Every alg starts and ends with the centers home. A state whose centers have drifted takes an
+ * M turn first, which the step adds as it would an AUF. Variants of a case carry the U turn that
+ * lines them up with its first alg.
+ *
+ * ```ts
+ * import { zblse } from "@moishy/algsets/zblse";
+ * zblse.cases.length; // 247
+ * ```
+ *
+ * @module
+ */
+
+import type { CubeState } from "@moishy/cubing-core";
+import { type AlgSet, defineAlgSet } from "../define.ts";
+
+/**
+ * What a ZBLSE case is recognized by: which slots hold a misoriented edge, where DF and DB are,
+ * and the centers. Raw, not normalized: the centers are part of the case.
+ */
+export const zblseSignature = (s: CubeState): string =>
+  `${s.eo.join("")}|${s.ep.indexOf(5)},${s.ep.indexOf(7)}|${s.cn.join("")}`;
+
+/** ZBLSE. Recognized by {@link zblseSignature}. */
+export const zblse: AlgSet = defineAlgSet({
+  id: "zblse",
+  name: "ZBLSE",
+  signature: zblseSignature,
+  cases: [
+    {
+      id: "zblse-1",
+      algs: ["M U M U M U M2 U' M'", "U' M U M U2 M' U M U' M2", "U M U' M U2 M' U M U' M2"],
+    },
+    { id: "zblse-2", algs: ["M U M U M U M2 U2 M'", "U' M U2 M2 U M' U M' U M'"] },
+    {
+      id: "zblse-3",
+      algs: [
+        "M U M U M U' M U2 M U' M'",
+        "U M U M U2 M U M U M U2 M'",
+        "U2 M U2 M U M' U' M' U' M U M'",
+        "U' M U2 M U R U2 r' U' R U' r'",
+      ],
+    },
+    {
+      id: "zblse-4",
+      algs: [
+        "M U M U M U' M' U' M U' M",
+        "U M U M U M' U' M' U' M U M'",
+        "U2 M U2 M U2 M U M U M U2 M'",
+        "U' M U2 M' U M' U' M U' M U M'",
+      ],
+    },
+    { id: "zblse-5", algs: ["M U M U M U' M' U2 M U M", "U2 R U2 r' U' R U' r' U' M U2 M"] },
+    {
+      id: "zblse-6",
+      algs: ["M U M U M U' M2 U M'", "U' M2 U r' U' R U' r' U2 R", "U2 M2 U' M' U' M' U2 M U M'"],
+    },
+    {
+      id: "zblse-7",
+      algs: ["M U M U M U2 M2 U M'", "U' M U M U2 M' U' M U' M2", "U M U' M U2 M' U' M U' M2"],
+    },
+    { id: "zblse-8", algs: ["M U M U M' U M'", "U M U' M U2 M' U M'"] },
+    { id: "zblse-9", algs: ["M U M U M' U' M U M' U M'", "U R U' R' U M U' R U r' U2 M2"] },
+    { id: "zblse-10", algs: ["M U M U M' U' M U2 M' U M'", "U2 M U2 M U2 M' U' M U M' U2 M'"] },
+    { id: "zblse-11", algs: ["M U M U M' U' M'"] },
+    {
+      id: "zblse-12",
+      algs: [
+        "M U M U M' U' M' U2 M' U' M",
+        "U2 M U2 M' U2 M' U' M U' M U2 M'",
+        "U' R' U r U' M' U r' U M U2 R",
+      ],
+    },
+    { id: "zblse-13", algs: ["M U M U M' U2 M'", "U' M' U' M U' M U M'"] },
+    {
+      id: "zblse-14",
+      algs: ["M U M U M2 U M' U' M", "U M U2 M U M' U M U' M2", "U2 M2 U M' U' M U' M' U2 M'"],
+    },
+    {
+      id: "zblse-15",
+      algs: [
+        "M U M U M2 U' M U2 M'",
+        "U2 M2 U M U2 M' U' M U' M",
+        "U' M2 U M' U2 M U' M U' M",
+        "U M2 U' M' U2 M U M U M",
+      ],
+    },
+    { id: "zblse-16", algs: ["M U M U M2 U' M' U M"] },
+    {
+      id: "zblse-17",
+      algs: ["M U M U M2 U' M' U' M", "U M2 U' M U M' U2 M U' M", "U' M2 U' M' U' M' U2 M' U' M"],
+    },
+    { id: "zblse-18", algs: ["M U M U' M U M2 U M'", "U M U M2 U' M U M U M'"] },
+    {
+      id: "zblse-19",
+      algs: ["M U M U' M U M2 U' M'", "U2 M U M U' M' U' M U' M2", "U' M U M2 U2 M U' M U M'"],
+    },
+    { id: "zblse-20", algs: ["M U M U' M U' M"] },
+    { id: "zblse-21", algs: ["M U M U' M U' M' U2 M' U' M'", "U' M U' M U' M' U' M' U2 M' U' M"] },
+    { id: "zblse-22", algs: ["M U M U' M U2 M"] },
+    { id: "zblse-23", algs: ["M U M U' M U2 M2 U M'", "U' M U' M U M U' M2 U M'"] },
+    {
+      id: "zblse-24",
+      algs: [
+        "M U M U' M' U' M U' M U2 M",
+        "U2 M U M' U' M' U2 M' U' M U' M",
+        "U' R U2 r' U' R U' r' U M' U M'",
+        "U R' U2 r U R' U r U' M U' M",
+      ],
+    },
+    {
+      id: "zblse-25",
+      algs: [
+        "M U M U' M' U' M U' M' U' M'",
+        "U' R U2 r' U' R U' r' U M U2 M",
+        "U R' U R U' M' U2 M2 U' R' U' r",
+      ],
+    },
+    { id: "zblse-26", algs: ["M U M U' M' U' M'", "U2 M U' M U M' U M'"] },
+    { id: "zblse-27", algs: ["M U M U' M' U' M' U2 M U M'", "U2 M U M' U2 M' U M U M' U' M"] },
+    {
+      id: "zblse-28",
+      algs: [
+        "M U M U' M' U' M' U2 M' U' M",
+        "U R U' R' U M U2 M2 U R U r'",
+        "U' R' U2 r U R' U r U' M' U2 M'",
+      ],
+    },
+    { id: "zblse-29", algs: ["M U M U' M' U2 M'"] },
+    { id: "zblse-30", algs: ["M U M U' M2"] },
+    { id: "zblse-31", algs: ["M U M U' M2 U M U M'", "U' M2 U' M U M U M U2 M'"] },
+    {
+      id: "zblse-32",
+      algs: [
+        "M U M U' M2 U M U2 M'",
+        "U M U2 M U2 M2 U M' U M",
+        "U' M U2 M U2 M2 U' M' U' M",
+        "U2 M2 U2 M U M U' M' U2 M",
+      ],
+    },
+    { id: "zblse-33", algs: ["M U M U' M2 U M' U M", "U2 M U2 M2 U M' U M U M"] },
+    {
+      id: "zblse-34",
+      algs: ["M U M U' M2 U' M U M'", "U M2 U' M U M U2 M U M'", "U' M2 U' M' U' M U2 M' U M'"],
+    },
+    { id: "zblse-35", algs: ["M U M U2 M U M"] },
+    {
+      id: "zblse-36",
+      algs: [
+        "M U M U2 M U M U' M U2 M'",
+        "U M U M' U M' U2 M U2 M' U M",
+        "U2 R' U M' U' r U' r' U' M2 U r",
+      ],
+    },
+    {
+      id: "zblse-37",
+      algs: [
+        "M U M U2 M U M U2 M U M'",
+        "U' M2 U r U R' U r U2 r' U M'",
+        "U M2 U' r U R' U r U2 r' U M'",
+      ],
+    },
+    {
+      id: "zblse-38",
+      algs: [
+        "M U M U2 M U M' U M U M",
+        "U2 R U' r' U M2 U2 M U r U r'",
+        "U R' U r U M U' r' U M' U2 R",
+      ],
+    },
+    { id: "zblse-39", algs: ["M U M U2 M U M' U' M2", "U M U M2 U2 M' U2 M' U M'"] },
+    { id: "zblse-40", algs: ["M U M U2 M U M2 U' M'", "U M2 U M U' M' U2 M' U M'"] },
+    {
+      id: "zblse-41",
+      algs: ["M U M U2 M U M2 U2 M'", "U' M' U' M U2 M' U' M' U' M2", "U R U2 r' U' R U' r' U M2"],
+    },
+    { id: "zblse-42", algs: ["M U M U2 M U' M", "U M U' M U2 M U M", "U' M' U' M' U2 M' U M'"] },
+    {
+      id: "zblse-43",
+      algs: ["M U M U2 M U' M2 U M'", "U M U' M U' M' U M U' M2", "U' M2 U2 M' U' M' U' M U M'"],
+    },
+    { id: "zblse-44", algs: ["M U M U2 M' U M'", "U2 M U' M U2 M' U' M'"] },
+    { id: "zblse-45", algs: ["M U M U2 M' U' M'", "U M U' M U' M' U' M'"] },
+    { id: "zblse-46", algs: ["M U M U2 M' U' M' U' M U M'", "U' R U' r' U M U' R U2 M U' r'"] },
+    {
+      id: "zblse-47",
+      algs: [
+        "M U M U2 M' U' M2 U M",
+        "U2 M U M2 U' M' U2 M' U' M'",
+        "U' M2 U' M U' M U' M' U' M",
+        "U R U2 r' U' R U' r' U' M2",
+      ],
+    },
+    { id: "zblse-48", algs: ["M U M U2 M' U2 M'"] },
+    { id: "zblse-49", algs: ["M U M U2 M2 U M U M'", "U M2 U2 M' U M U M' U2 M'"] },
+    {
+      id: "zblse-50",
+      algs: ["M U M U2 M2 U' M U2 M'", "U M U2 M' U M U M U' M2", "U2 M2 U2 M U' M U M U2 M'"],
+    },
+    {
+      id: "zblse-51",
+      algs: [
+        "M U M U2 M2 U' M' U M",
+        "U' M2 U M' U' M U M' U M'",
+        "U M2 U' M' U M U' M' U' M'",
+        "U2 M2 U2 M U M U' M' U' M",
+      ],
+    },
+    { id: "zblse-52", algs: ["M U M U2 M2 U' M' U' M", "U2 M U' M U2 M2 U M' U M"] },
+    { id: "zblse-53", algs: ["M U M'"] },
+    { id: "zblse-54", algs: ["M U M' U M U M U' M2"] },
+    {
+      id: "zblse-55",
+      algs: ["M U M' U M U' M U' M2", "U2 M2 U M U M U2 M' U' M", "U M2 U R' U2 r U R' U r"],
+    },
+    { id: "zblse-56", algs: ["M U M' U M U' M'"] },
+    { id: "zblse-57", algs: ["M U M' U M' U M", "U2 M U' M' U' M' U' M"] },
+    { id: "zblse-58", algs: ["M U M' U M' U' M", "U' M' U M U' M U2 M'"] },
+    {
+      id: "zblse-59",
+      algs: [
+        "M U M' U M' U2 M' U2 M U' M",
+        "U M U2 M' U M U' M' U' M' U M",
+        "U' M U2 M' U2 M' U M U' M U2 M'",
+      ],
+    },
+    { id: "zblse-60", algs: ["M U M' U' M U M'", "U2 M U' M' U M U' M'"] },
+    { id: "zblse-61", algs: ["M U M' U' M U' M'"] },
+    { id: "zblse-62", algs: ["M U M' U' M' U' M"] },
+    {
+      id: "zblse-63",
+      algs: [
+        "M U M' U' M' U' M' U2 M' U' M'",
+        "U' M U r2 U R2 U' M' U R2 U' r2",
+        "U M U2 M' U2 M U M U' M' U2 M'",
+      ],
+    },
+    { id: "zblse-64", algs: ["M U M' U2 M U M U M' U' M'", "U M' U M' U' M U' M U2 M' U M"] },
+    { id: "zblse-65", algs: ["M U M' U2 M U' M'"] },
+    {
+      id: "zblse-66",
+      algs: [
+        "M U M' U2 M U' M' U' M U M'",
+        "U R U M U R' U' r U' r' U2 M'",
+        "U2 R' U2 M2 U' R U M' U' R' U' r",
+      ],
+    },
+    { id: "zblse-67", algs: ["M U M' U2 M' U M"] },
+    { id: "zblse-68", algs: ["M U M' U2 M' U' M", "U2 M U' M' U2 M' U M"] },
+    { id: "zblse-69", algs: ["M U M' U2 M' U' M U' M' U2 M", "U2 M U R' U2 r U R' U r U M"] },
+    { id: "zblse-70", algs: ["M U M2 U M U M U' M'"] },
+    { id: "zblse-71", algs: ["M U M2 U M U M U2 M'"] },
+    { id: "zblse-72", algs: ["M U M2 U M U' M U2 M'", "U M2 U' M U2 M' U M' U M'"] },
+    {
+      id: "zblse-73",
+      algs: ["M U M2 U M U' M' U M", "U2 M2 U M U M' U' M' U' M'", "U' M2 U2 M U M U' M U2 M'"],
+    },
+    { id: "zblse-74", algs: ["M U M2 U M' U M' U M'", "U2 M U' M2 U' M' U' M' U' M'"] },
+    {
+      id: "zblse-75",
+      algs: ["M U M2 U M' U' M U' M", "U2 M U' M U M2 U2 M U M'", "U' M U' M2 U' M' U M U M"],
+    },
+    { id: "zblse-76", algs: ["M U M2 U' M"] },
+    { id: "zblse-77", algs: ["M U M2 U' M U' M U M'", "U2 M2 U' M U' M U2 M' U M"] },
+    {
+      id: "zblse-78",
+      algs: [
+        "M U M2 U' M U' M U2 M'",
+        "U M U2 M U M2 U2 M U M'",
+        "U' M U2 M U' M2 U2 M U' M'",
+        "U2 M2 U2 M' U' M U' M U2 M",
+      ],
+    },
+    { id: "zblse-79", algs: ["M U M2 U' M U' M' U2 M", "U2 M2 U2 M' U' M U' M' U2 M'"] },
+    { id: "zblse-80", algs: ["M U M2 U' M' U M U M", "U' M2 U' M' U' M U M' U2 M'"] },
+    { id: "zblse-81", algs: ["M U M2 U' M' U M' U M'"] },
+    {
+      id: "zblse-82",
+      algs: [
+        "M U M2 U' M' U' M' U' M'",
+        "U' M2 U' M U' M U2 M U' M'",
+        "U M2 U' M' U M U2 M' U' M'",
+      ],
+    },
+    { id: "zblse-83", algs: ["M U M2 U2 M U M U' M'"] },
+    { id: "zblse-84", algs: ["M U M2 U2 M U2 M' U M", "U' M2 U M U' M' U' M U' M"] },
+    {
+      id: "zblse-85",
+      algs: ["M U M2 U2 M' U M' U M'", "U' M2 U M U' M U2 M U' M'", "U M2 U M' U M U2 M' U' M'"],
+    },
+    { id: "zblse-86", algs: ["M U M2 U2 M' U' M' U' M'", "U2 M U' M2 U M' U' M' U' M'"] },
+    {
+      id: "zblse-87",
+      algs: ["M U M2 U2 M' U2 M U' M", "U' M2 U M U' M U2 M' U' M", "U M2 U M' U M U2 M U' M"],
+    },
+    {
+      id: "zblse-88",
+      algs: ["M U M2 U2 M' U2 M' U' M'", "U M2 U M' U M U M' U M'", "U2 r' U' R U' r' U2 r U2 M'"],
+    },
+    {
+      id: "zblse-89",
+      algs: ["M U R' U' R U' R' U2 r", "U' M2 U' M U' M' U' M U' M", "U2 r U R' U r U2 r' U2 M"],
+    },
+    { id: "zblse-90", algs: ["M U' M U M U M"] },
+    {
+      id: "zblse-91",
+      algs: [
+        "M U' M U M' U M' U2 M' U M",
+        "U M U2 M U' M U M U2 M U M'",
+        "U' R U' M U r' U r U M2 U' r'",
+      ],
+    },
+    { id: "zblse-92", algs: ["M U' M U M' U2 M'"] },
+    { id: "zblse-93", algs: ["M U' M U M2 U' M' U' M", "U2 M U2 M2 U' M' U' M U' M"] },
+    { id: "zblse-94", algs: ["M U' M U' M U' M", "U2 M' U' M' U' M' U' M'"] },
+    { id: "zblse-95", algs: ["M U' M U' M' U2 M'"] },
+    { id: "zblse-96", algs: ["M U' M U' M2"] },
+    { id: "zblse-97", algs: ["M U' M U' M2 U M' U M", "U' M2 U M U' M' U2 M U M"] },
+    { id: "zblse-98", algs: ["M U' M U2 M U' M"] },
+    { id: "zblse-99", algs: ["M U' M U2 M U2 M"] },
+    { id: "zblse-100", algs: ["M U' M U2 M' U2 M'"] },
+    {
+      id: "zblse-101",
+      algs: ["M U' M U2 M2 U' M' U' M", "U M U2 M2 U' M' U2 M' U M'", "U2 M2 U2 M U M U M' U' M"],
+    },
+    { id: "zblse-102", algs: ["M U' M'"] },
+    {
+      id: "zblse-103",
+      algs: ["M U' M' U M' U' M", "U' M2 U M' U M U' M2", "U2 M2 U' M' U' M U' M2"],
+    },
+    { id: "zblse-104", algs: ["M U' M' U' M U M'"] },
+    {
+      id: "zblse-105",
+      algs: ["M U' M' U' M U' M'", "U' M' U M' U2 M U M", "U M' U' M' U2 M U' M"],
+    },
+    { id: "zblse-106", algs: ["M U' M' U' M U2 M'"] },
+    { id: "zblse-107", algs: ["M U' M' U' M' U M", "U M' U' M U M U2 M'"] },
+    { id: "zblse-108", algs: ["M U' M' U2 M U M'"] },
+    { id: "zblse-109", algs: ["M U' M' U2 M U' M'", "U2 M' U' M U2 M' U' M"] },
+    { id: "zblse-110", algs: ["M U' M' U2 M U2 M'"] },
+    { id: "zblse-111", algs: ["M U' M' U2 M' U' M"] },
+    { id: "zblse-112", algs: ["M U' M2 U M"] },
+    {
+      id: "zblse-113",
+      algs: ["M U' M2 U M' U' M U' M", "U' M U2 M' U M' U M' U' M2", "U M2 U M' U M U' M' U2 M'"],
+    },
+    { id: "zblse-114", algs: ["M U2 M U M U M"] },
+    { id: "zblse-115", algs: ["M U2 M U M' U M'"] },
+    { id: "zblse-116", algs: ["M U2 M U' M' U M U' M2"] },
+    { id: "zblse-117", algs: ["M U2 M U' M' U' M U' M2", "U2 M2 U M U' M U' M U2 M'"] },
+    { id: "zblse-118", algs: ["M U2 M U' M' U' M'"] },
+    { id: "zblse-119", algs: ["M U2 M U' M2 U M' U M", "U' M2 U2 M U' M' U' M' U2 M'"] },
+    { id: "zblse-120", algs: ["M U2 M U2 M U M", "U2 M U2 M U2 M U' M"] },
+    { id: "zblse-121", algs: ["M U2 M U2 M U M' U' M2"] },
+    { id: "zblse-122", algs: ["M U2 M U2 M' U M U M' U2 M'", "U R U' r' U M U' r U' M' U2 R'"] },
+    { id: "zblse-123", algs: ["M U2 M U2 M' U M U' M2"] },
+    { id: "zblse-124", algs: ["M U2 M U2 M' U M'", "U2 M' U2 M U2 M U' M'"] },
+    { id: "zblse-125", algs: ["M U2 M U2 M' U' M U' M2"] },
+    { id: "zblse-126", algs: ["M U2 M U2 M2", "U2 M2 U2 M U2 M"] },
+    { id: "zblse-127", algs: ["M U2 M'"] },
+    {
+      id: "zblse-128",
+      algs: [
+        "M U2 M' U M' U M U' M' U M",
+        "U R U' M U2 r' U M U' R U' r'",
+        "U' R' U M' U2 r U' M' U R' U r",
+      ],
+    },
+    { id: "zblse-129", algs: ["M U2 M' U M' U' M", "U M' U' M U M U M'"] },
+    { id: "zblse-130", algs: ["M U2 M' U' M U M'"] },
+    { id: "zblse-131", algs: ["M U2 M' U2 M U M'", "U2 M U2 M' U2 M U' M'"] },
+    { id: "zblse-132", algs: ["M U2 M' U2 M' U M", "U2 M' U2 M' U2 M U' M"] },
+    { id: "zblse-133", algs: ["M U2 M' U2 M' U' M", "U2 M' U2 M' U2 M U M"] },
+    { id: "zblse-134", algs: ["M U2 M2 U M U' M' U' M", "U M2 U M' U M U2 M' U M'"] },
+    { id: "zblse-135", algs: ["M U2 M2 U' M' U M U M", "U M2 U M U M' U2 M U' M"] },
+    { id: "zblse-136", algs: ["M U2 M2 U' M' U' M' U' M'", "U2 M2 U' M U' M U M U2 M'"] },
+    { id: "zblse-137", algs: ["M U2 M2 U' M' U2 M U M"] },
+    { id: "zblse-138", algs: ["M' U M"] },
+    { id: "zblse-139", algs: ["M' U M U M U M'", "U2 M' U' M U' M U' M'"] },
+    { id: "zblse-140", algs: ["M' U M U M U2 M'"] },
+    { id: "zblse-141", algs: ["M' U M U M' U' M"] },
+    { id: "zblse-142", algs: ["M' U M U' M U' M'"] },
+    { id: "zblse-143", algs: ["M' U M U' M' U M", "U2 M' U' M U M' U' M"] },
+    { id: "zblse-144", algs: ["M' U M U' M' U' M"] },
+    { id: "zblse-145", algs: ["M' U M U2 M U M'"] },
+    { id: "zblse-146", algs: ["M' U M U2 M U' M'"] },
+    { id: "zblse-147", algs: ["M' U M U2 M U2 M'"] },
+    { id: "zblse-148", algs: ["M' U M U2 M' U' M"] },
+    { id: "zblse-149", algs: ["M' U M' U M U M", "U M' U' M' U2 M U M"] },
+    { id: "zblse-150", algs: ["M' U M' U M U' M"] },
+    { id: "zblse-151", algs: ["M' U M' U' M U' M", "U2 M' U' M' U M U M"] },
+    { id: "zblse-152", algs: ["M' U M' U' M U' M' U2 M' U' M'"] },
+    { id: "zblse-153", algs: ["M' U M' U' M' U' M'"] },
+    { id: "zblse-154", algs: ["M' U M' U' M' U2 M'"] },
+    { id: "zblse-155", algs: ["M' U M' U' M2"] },
+    { id: "zblse-156", algs: ["M' U M' U2 M U' M", "U M' U' M' U' M U' M"] },
+    { id: "zblse-157", algs: ["M' U M' U2 M' U M'"] },
+    { id: "zblse-158", algs: ["M' U M' U2 M2", "U2 M2 U2 M' U' M'"] },
+    { id: "zblse-159", algs: ["M' U M2 U M'", "U2 M2 U2 M U M"] },
+    { id: "zblse-160", algs: ["M' U M2 U' M'"] },
+    { id: "zblse-161", algs: ["M' U M2 U2 M'"] },
+    { id: "zblse-162", algs: ["M' U' M"] },
+    { id: "zblse-163", algs: ["M' U' M U' M U2 M'"] },
+    { id: "zblse-164", algs: ["M' U' M U' M' U M"] },
+    { id: "zblse-165", algs: ["M' U' M U' M' U2 M"] },
+    { id: "zblse-166", algs: ["M' U' M U2 M U' M'"] },
+    { id: "zblse-167", algs: ["M' U' M U2 M U2 M'"] },
+    { id: "zblse-168", algs: ["M' U' M U2 M' U M"] },
+    { id: "zblse-169", algs: ["M' U' M U2 M' U2 M"] },
+    { id: "zblse-170", algs: ["M' U' M' U M' U M'"] },
+    { id: "zblse-171", algs: ["M' U' M' U' M2"] },
+    { id: "zblse-172", algs: ["M' U' M' U2 M' U' M'"] },
+    { id: "zblse-173", algs: ["M' U' M' U2 M' U2 M'"] },
+    { id: "zblse-174", algs: ["M' U' M' U2 M2", "U2 M2 U2 M' U M'"] },
+    { id: "zblse-175", algs: ["M' U' M2 U M'"] },
+    { id: "zblse-176", algs: ["M' U' M2 U' M'"] },
+    { id: "zblse-177", algs: ["M' U' M2 U2 M'"] },
+    { id: "zblse-178", algs: ["M' U' r U2 r' U' R U' r'", "U R U' r' U M' U' r U r'"] },
+    { id: "zblse-179", algs: ["M' U2 M"] },
+    { id: "zblse-180", algs: ["M' U2 M U M U' M'"] },
+    { id: "zblse-181", algs: ["M' U2 M U M' U' M", "U2 M' U2 M U' M' U M"] },
+    { id: "zblse-182", algs: ["M' U2 M U2 M U M'"] },
+    { id: "zblse-183", algs: ["M' U2 M U2 M' U M", "U2 M' U2 M U2 M' U' M"] },
+    { id: "zblse-184", algs: ["M' U2 M' U M U M"] },
+    { id: "zblse-185", algs: ["M' U2 M' U M' U M'"] },
+    { id: "zblse-186", algs: ["M' U2 M' U' M U' M"] },
+    { id: "zblse-187", algs: ["M' U2 M' U2 M' U M'", "U2 M' U2 M' U2 M' U' M'"] },
+    { id: "zblse-188", algs: ["M' U2 M' U2 M2", "U2 M2 U2 M' U2 M'"] },
+    { id: "zblse-189", algs: ["M' U2 M2 U M'"] },
+    { id: "zblse-190", algs: ["M' U2 M2 U' M'"] },
+    { id: "zblse-191", algs: ["M2 U M U M"] },
+    { id: "zblse-192", algs: ["M2 U M U M U2 M U M'", "U2 M2 U M' U' M U2 M' U M'"] },
+    { id: "zblse-193", algs: ["M2 U M U' M"] },
+    { id: "zblse-194", algs: ["M2 U M U' M' U2 M U' M"] },
+    {
+      id: "zblse-195",
+      algs: [
+        "M2 U M U' M' U2 M' U2 M'",
+        "U2 M2 U M' U' M' U2 M U2 M'",
+        "U' M2 U' M U' M U2 M' U2 M",
+        "U M2 U' M' U' M U2 M U2 M",
+      ],
+    },
+    { id: "zblse-196", algs: ["M2 U M U2 M", "U' M2 U' M' U2 M'"] },
+    { id: "zblse-197", algs: ["M2 U M U2 M U2 M U M'", "U2 M2 U M' U2 M U2 M' U M'"] },
+    {
+      id: "zblse-198",
+      algs: ["M2 U M U2 M U2 M' U M", "U M2 U M U2 M' U2 M U M", "U2 M2 U M' U2 M U2 M U M"],
+    },
+    {
+      id: "zblse-199",
+      algs: ["M2 U M U2 M U2 M' U' M", "U M2 U M U2 M' U2 M U' M", "U' M2 U M' U2 M' U2 M' U' M"],
+    },
+    { id: "zblse-200", algs: ["M2 U M' U M'"] },
+    { id: "zblse-201", algs: ["M2 U M' U M' U2 M U' M'"] },
+    {
+      id: "zblse-202",
+      algs: ["M2 U M' U' M U' M2", "U M2 U' M U' M' U' M2", "U' M2 U' M' U M U' M2"],
+    },
+    { id: "zblse-203", algs: ["M2 U M' U' M U2 M U M", "U R2 r U2 R' r2 U R' U r"] },
+    { id: "zblse-204", algs: ["M2 U M' U' M U2 M U2 M", "U' M2 U' M' U' M' U2 M U2 M'"] },
+    { id: "zblse-205", algs: ["M2 U M' U' M'"] },
+    { id: "zblse-206", algs: ["M2 U M' U' M' U2 M U' M'", "U' R M U R' U R' r2 U2 r'"] },
+    { id: "zblse-207", algs: ["M2 U M' U2 M'"] },
+    { id: "zblse-208", algs: ["M2 U M' U2 M' U2 M U' M'"] },
+    { id: "zblse-209", algs: ["M2 U M2"] },
+    { id: "zblse-210", algs: ["M2 U r U R' U r U2 R'"] },
+    { id: "zblse-211", algs: ["M2 U' M U M"] },
+    { id: "zblse-212", algs: ["M2 U' M U M' U M U' M"] },
+    { id: "zblse-213", algs: ["M2 U' M U M' U' M U' M", "U M2 U2 M' U M' U' M U' M'"] },
+    { id: "zblse-214", algs: ["M2 U' M U' M"] },
+    { id: "zblse-215", algs: ["M2 U' M U' M' U M U' M"] },
+    { id: "zblse-216", algs: ["M2 U' M U' M' U2 M U M", "U2 M2 U' M' U M' U2 M' U M"] },
+    { id: "zblse-217", algs: ["M2 U' M U' M' U2 M' U' M'"] },
+    { id: "zblse-218", algs: ["M2 U' M' U M U M' U M'"] },
+    { id: "zblse-219", algs: ["M2 U' M' U M U M' U' M'"] },
+    { id: "zblse-220", algs: ["M2 U' M' U M'"] },
+    { id: "zblse-221", algs: ["M2 U' M' U' M'"] },
+    { id: "zblse-222", algs: ["M2 U2 M U M' U M U' M"] },
+    { id: "zblse-223", algs: ["M2 U2 R U' R' U' M U R U r'", "U2 R U2 M2 U R' U' M U R U r'"] },
+    { id: "zblse-224", algs: ["R M2 U2 r' U' R U' r'"] },
+    {
+      id: "zblse-225",
+      algs: [
+        "R U M' U2 M' U' r' U' R U' r'",
+        "U R' U' R U' r' U R U' R' U2 r",
+        "U' R' U2 R U r' U M' U M U' r",
+      ],
+    },
+    { id: "zblse-226", algs: ["R U R' U' M' U R U' r'"] },
+    { id: "zblse-227", algs: ["R U' M U' M U' r' U R U2 r'"] },
+    { id: "zblse-228", algs: ["R U' r' U' M' U r U r'", "U' R' U r U M U' r' U' r"] },
+    { id: "zblse-229", algs: ["R U' r' U' M' U2 M2 U' r U R' M'"] },
+    { id: "zblse-230", algs: ["R U2 r' U M U2 R2 r' U' r'"] },
+    { id: "zblse-231", algs: ["R r U' R2 U' M' U R2 U r2", "U' R r2 U R U M' U' R' U' r"] },
+    { id: "zblse-232", algs: ["R r2 U2 r U R' U r"] },
+    { id: "zblse-233", algs: ["R' U r U M' U' r' U' r U M2"] },
+    { id: "zblse-234", algs: ["R' U2 r U R' U R2 r'", "U2 r U R' U R2 r' U2 R'"] },
+    { id: "zblse-235", algs: ["R2 M U R2 U M U' R2 U' r2"] },
+    { id: "zblse-236", algs: ["r U R r2 U M' U' r U' r'"] },
+    { id: "zblse-237", algs: ["r U R r2 U' M' U r U' r'"] },
+    { id: "zblse-238", algs: ["r U R' U r U2 R' M2"] },
+    { id: "zblse-239", algs: ["r' U' R M2 U M U' r' U r"] },
+    { id: "zblse-240", algs: ["r' U' R M2 U' M U r' U r"] },
+    { id: "zblse-241", algs: ["r' U' R U' R' M' U2 R"] },
+    { id: "zblse-242", algs: ["r' U' R U' r' U2 R' r2"] },
+    { id: "zblse-243", algs: [{ alg: "M2 U2 M2", source: "generated" }] },
+    {
+      id: "zblse-244",
+      algs: [
+        { alg: "M' U' M' U M U' M", source: "generated" },
+        { alg: "M' U M' U' M U M", source: "generated" },
+        { alg: "M U' M U M' U' M'", source: "generated" },
+        { alg: "M U M U' M' U M'", source: "generated" },
+      ],
+    },
+    {
+      id: "zblse-245",
+      algs: [
+        { alg: "M U M2 U M' U M' U' M'", source: "generated" },
+        { alg: "M U M U' M' U M U2 M2", source: "generated" },
+        { alg: "M U M U M2 U2 M' U' M", source: "generated" },
+        { alg: "M U M' U2 M2 U' M U' M", source: "generated" },
+      ],
+    },
+    {
+      id: "zblse-246",
+      algs: [
+        { alg: "M' U M U2 M U' M' U' M U M'", source: "generated" },
+        { alg: "M U' M' U M U M' U2 M' U' M", source: "generated" },
+        { alg: "M U' M U2 M' U M' U M U M'", source: "generated" },
+        { alg: "M' U' M' U' M U' M U2 M' U M", source: "generated" },
+      ],
+    },
+    {
+      id: "zblse-247",
+      algs: [
+        { alg: "M' U2 M U2 M' U' M U2 M' U2 M", source: "generated" },
+        { alg: "M' U2 M U2 M' U M U2 M' U2 M", source: "generated" },
+        { alg: "M U2 M' U2 M U' M' U2 M U2 M'", source: "generated" },
+        { alg: "M U2 M' U2 M U M' U2 M U2 M'", source: "generated" },
+      ],
+    },
+  ],
+});

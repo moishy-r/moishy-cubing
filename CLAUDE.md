@@ -5,8 +5,8 @@ Conventions and traps that aren't obvious from the code. For what the project _i
 
 ## Packages and What Belongs Where
 
-Dependency order is **`cubing-core` → `algsets` → `steps` → `apb`, `cfop`, `zb`, `zz`**; nothing may
-point back up.
+Dependency order is **`cubing-core` → `algsets` → `steps` → `apb`, `cfop`, `zb`, `zz`, `roux`**;
+nothing may point back up.
 
 - **`@moishy/cubing-core`** — cube state, notation, MCC cost models, the search engines, the
   Step/Strategy/Phase runner, plus the generic geometry every method needs: piece regions, goal
@@ -21,8 +21,8 @@ point back up.
   solving side. Note `CROSS` is the four D-layer edges; APB's 2x2x3 uses the three-edge `CROSS3`.
   Depends on algsets for the `AlgSet` type and its lookup adapters: every alg-solved step takes its
   case data as an argument, so steps itself imports no set.
-- **`@moishy/apb`**, **`@moishy/cfop`**, **`@moishy/zb`**, **`@moishy/zz`** — the methods. Pure
-  configuration on top of the other three, and independent of each other.
+- **`@moishy/apb`**, **`@moishy/cfop`**, **`@moishy/zb`**, **`@moishy/zz`**, **`@moishy/roux`** —
+  the methods. Pure configuration on top of the other three, and independent of each other.
 
 Before writing a search in a method package, check whether `steps` already has it — a first block, a
 2x2x2, a cross are the same search whoever is calling them. A method package should be _wiring_:
@@ -46,8 +46,9 @@ Two things that look like bugs when sweeping the settings space and are not:
 - **Two enabled `force`-mode Replacements with overlapping regions throw `SettingsError`** — by
   design. `ocllPll` and `collEpll` both cover `[zbll]`, so enabling both in force mode is a hard
   conflict, and CFOP's `xcross`, `xxcross` and `xxxcross` all cover `[cross]`. ZZ's `zzC`, `zzD` and
-  `zzCT` all cover `[zzF2l, zbll]`. Sweep them one at a time, or use `compete`. (ZZ's `eoLine`
-  covers only `[eoCross]` and combines with any of them.)
+  `zzCT` all cover `[zzF2l, zbll]`. Sweep them one at a time, or use `compete`. Roux's `rouxFop` and
+  `zbRoux` both cover `[cmll, lse]`, and `eolr` covers `[lse]`. (ZZ's `eoLine` covers only
+  `[eoCross]` and combines with any of them.)
 - **A definition lists some steps several times**, once per value of each technique they follow:
   ZZ's `zzF2l` per `f2l` technique (`pairs`, `blocks`), each last-slot unit's F2L-1 per pairing of
   `f2l` and its set's mirroring (six versions), ZB's `f2l` and `zbls` per `zblsMirror` value. That
@@ -66,6 +67,9 @@ Two things that look like bugs when sweeping the settings space and are not:
   a forced unit that comes up empty falls back or throws is the unit's `fallback`, defaulting to
   whether it searches: X-cross falls back, OCLL + PLL throws (a data gap). ZZ-C/D/CT set it `false`
   explicitly: their blocks versions search, but their fallback is a ZBLL.
+- **Roux's last-layer extras fire on ~0 random scrambles.** The second block leaves DF, DB and the
+  centers solved 1 time in 480, and 1 in 3,840 with the edges oriented too. Their test starts from a
+  finished F2L.
 - **The `oll` extra fires on ~0 random scrambles.** Its boundary trigger wants F2L already solved,
   which in APB only happens for last-layer-only inputs. There is a test covering that case.
 
@@ -204,6 +208,16 @@ alg for all 384 placements of a pair in every slot (`f2l_test.ts` proves it), so
 finds nothing is a data or goal bug, not a state needing a setup. The old setup search hid exactly
 that: it never recognized a pair that was already in, so it ran to exhaustion, and CFOP's X-cross
 took 11 s a solve instead of 0.25.
+
+## Roux's Centers Drift
+
+From Roux's first block to its last move the U/F/D/B centers may be turned about the L–R axis while
+the blocks sit still. That is not a rotated cube, but `homingRotation` cannot tell the difference:
+any phase that homes its input would emit an `x` and carry the blocks off the bottom. So every Roux
+phase, search or alg, sets `frameRelative`, and its goal and keys read raw state. A lookup built
+with `regionLookup` or `aufInvariantLookup` normalizes and is wrong there; use `regionLookupRaw`, or
+key on the corners as `cmllLookup` does. The last-layer steps are safe after `rouxDfdb` or `zblse`,
+which bring the centers home.
 
 ## Wall-Clock Budgets Make Tests Machine-Dependent
 

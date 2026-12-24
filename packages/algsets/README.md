@@ -55,6 +55,8 @@ lookahead worth having.
 | `@moishy/algsets/oll`           | 57    | OLL                          |
 | `@moishy/algsets/eodr`          | 55    | EODR                         |
 | `@moishy/algsets/coll-epll`     | 40    | COLL + EPLL                  |
+| `@moishy/algsets/cmll`          | 42    | CMLL (Roux)                  |
+| `@moishy/algsets/zblse`         | 247   | ZBLSE (Roux to ZBLL)         |
 | `@moishy/algsets/ble`           | 27    | BLE (last-slot edge + OCLL)  |
 | `@moishy/algsets/ejls`          | 16    | EJLS (twisted corner + OCLL) |
 | `@moishy/algsets/l5ep`          | 12    | L5EP (last five edges)       |
@@ -95,6 +97,11 @@ Notes:
   elsewhere must rotate to bring it there. It covers every last-slot state: 302 cases, all from the
   community spreadsheet except the algs of `f2l-34-2`, whose sheet alg solves `f2l-33-2`.
 
+- **`cmll`** and **`zblse`** start from both Roux blocks. `cmll` is recognized by the last-layer
+  corners alone. `zblse` places DF and DB and orients the last-layer edges, and starts with the
+  centers home, so the step adds an `M` turn when they have drifted. Its source sheet has 242 of the
+  247 cases; the other five are marked `source: "generated"`. Each set's test covers its whole state
+  space.
 - **`ble`**, **`ejls`** and **`l5ep`** are front-right sets, transcribed from the ZZ community's
   last-slot and ZZ-Zipper sheets. A brute force over each one's whole state space finds every state
   covered (`zz-last-slot_fixture_test.ts`): BLE's 27 are the corner in, the edge anywhere on top and

@@ -183,4 +183,4 @@ it committed, rather than throwing.
 
 - [Solver Settings](./solver-settings.md) — every knob: color neutrality, strategy selection,
   lookahead, replacements, extras
-- [Adding a Method](./adding-a-method.md) — build a Roux/ZZ/… plugin on the same engine
+- [Adding a Method](./adding-a-method.md) — build a method plugin on the same engine

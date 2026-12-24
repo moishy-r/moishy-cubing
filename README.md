@@ -48,6 +48,7 @@ for (const seg of res.segments) {
 | [`@moishy/cfop`](./packages/cfop)<br>[jsr](https://jsr.io/@moishy/cfop) · [npm](https://www.npmjs.com/package/@moishy/cfop)                             | `deno add jsr:@moishy/cfop`<br>`npm install @moishy/cfop`               | The CFOP method — cross, F2L as an exhaustive pair-order search, OLL, PLL                                                 |
 | [`@moishy/zb`](./packages/zb)<br>[jsr](https://jsr.io/@moishy/zb) · [npm](https://www.npmjs.com/package/@moishy/zb)                                     | `deno add jsr:@moishy/zb`<br>`npm install @moishy/zb`                   | The ZB method — cross, three pairs, ZBLS, ZBLL                                                                            |
 | [`@moishy/zz`](./packages/zz)<br>[jsr](https://jsr.io/@moishy/zz) · [npm](https://www.npmjs.com/package/@moishy/zz)                                     | `deno add jsr:@moishy/zz`<br>`npm install @moishy/zz`                   | The ZZ method — EOCross, ZZ F2L with `R U L`, ZBLL                                                                        |
+| [`@moishy/roux`](./packages/roux)<br>[jsr](https://jsr.io/@moishy/roux) · [npm](https://www.npmjs.com/package/@moishy/roux)                             | `deno add jsr:@moishy/roux`<br>`npm install @moishy/roux`               | The Roux method — two blocks, CMLL, LSE, with EOLR, RouxFOP and ZBRoux as options                                         |
 
 Every package ships to both registries; the npm build is dual ESM/CJS, so `import` and `require`
 both work. To pull the JSR build on Node instead, `npx jsr add @moishy/apb` (see
@@ -62,7 +63,7 @@ both work. To pull the JSR build on Node instead, `npx jsr add @moishy/apb` (see
   replacements and extras
 - [Methods Reference](./guides/methods-reference.md) — every method's steps, replacements, extras
   and techniques, and how each comes back in a solve
-- [Adding a Method](./guides/adding-a-method.md) — build your own Roux/ZZ/… plugin
+- [Adding a Method](./guides/adding-a-method.md) — build your own method plugin
 
 **Internals** — design notes for people working _on_ the library, not with it:
 

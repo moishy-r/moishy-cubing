@@ -28,7 +28,7 @@
  */
 
 /** This package's version; kept equal to `deno.json` by a test. */
-export const VERSION = "3.1.0";
+export const VERSION = "3.2.0";
 
 export {
   type AxisSigns,
@@ -157,4 +157,6 @@ export {
   techniqueSteps,
   type UnitMode,
   type UnitOptions,
+  type UnitVariant,
+  unitVariants,
 } from "./src/method.ts";

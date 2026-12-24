@@ -22,7 +22,8 @@ it's the source of truth for "why does it work this way," not the chat history t
 - `@moishy/apb` - the APB method plugin. Reference implementation for "how to add a new method" -
   copy this package's shape for `@moishy/cfop`, `@moishy/roux`, etc. A method package should be
   mostly wiring: which algset backs each step, what its recognition keys on, how steps sequence.
-- `@moishy/cfop`, `@moishy/zb`, `@moishy/zz` - the CFOP, ZB and ZZ methods, built the same way.
+- `@moishy/cfop`, `@moishy/zb`, `@moishy/zz`, `@moishy/roux` - the CFOP, ZB, ZZ and Roux methods,
+  built the same way.
 
 Deno workspace, one repo. Each package publishes independently to JSR (native) and npm (via `dnt`,
 see `scripts/build_npm.ts`), triggered by pushing a tag `<package-dir>-v<version>`, or by running
@@ -271,6 +272,14 @@ and falling back would hand a solver the very Steps they excluded, so that _erro
 gaps in two shipped sets surfaced. A unit that searches but whose fallback is still unusable sets
 `fallback: false`: ZZ-C, ZZ-D and ZZ-CT search their F2L-1 when built as blocks, and their fallback
 ends on ZBLL.
+
+A unit may offer **variants**: several lists of Steps, the first the default, one of which the
+caller picks (`UnitOptions.variant`) before the solve. Roux's `zbRoux` places DF and DB with the
+edges oriented and then does whichever last layer the solver knows: ZBLL, OCLL + PLL or COLL + EPLL.
+A technique cannot say that, since it swaps one version of a Step for another and these differ in
+how many Steps there are; nesting a Replacement in a Replacement would, at the price described under
+"Techniques". Variants are not raced against each other, because which one applies is what the
+solver knows. They are resolved where techniques are, so the runner never sees one.
 
 There used to be a third mode, `"prefer"`: a `force` that falls back. Each unit made only one of the
 two meaningful - forcing an XXcross that errors whenever the search comes up short is useless, and

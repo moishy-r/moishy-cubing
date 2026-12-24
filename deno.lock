@@ -159,10 +159,17 @@
           "jsr:@moishy/steps@^3.1.0"
         ]
       },
+      "packages/roux": {
+        "dependencies": [
+          "jsr:@moishy/algsets@^1.2.0",
+          "jsr:@moishy/cubing-core@^3.2.0",
+          "jsr:@moishy/steps@^3.2.0"
+        ]
+      },
       "packages/steps": {
         "dependencies": [
           "jsr:@moishy/algsets@^1.1.0",
-          "jsr:@moishy/cubing-core@^3.1.0"
+          "jsr:@moishy/cubing-core@^3.2.0"
         ]
       },
       "packages/zb": {

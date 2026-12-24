@@ -140,6 +140,13 @@ export const DIRECT_GROUPS: PieceRegion[] = [
   { corners: [5, 6], edges: [7, 10] },
 ];
 
+/** The largest of several admissible bounds, which is one too. */
+const maxOf = (bounds: ((s: CubeState) => number)[]) => (s: CubeState): number => {
+  let best = 0;
+  for (const h of bounds) best = Math.max(best, h(s));
+  return best;
+};
+
 /**
  * A block-building search phase. The `goal` is always the full sub-block the
  * phase must reach; `heuristicRegion` (defaulting to `goal`) is what the pruning
@@ -161,8 +168,8 @@ export const blockSearch = (
     // sub-region tables (`regionHeuristicMulti`). This is what a single-phase
     // whole-block search needs: no single combined table fits the full 7-piece
     // 2x2x3, but several overlapping smaller ones do, and their max sees the
-    // corner<->edge interaction the corners-vs-edges split cannot. Strict goals
-    // only (there is no L-R fold for the multi-table form).
+    // corner<->edge interaction the corners-vs-edges split cannot. With `lrHome`
+    // each table is folded over the L-R center drift, as the single one is.
     heuristicGroups?: readonly PieceRegion[];
     moves?: MoveFamily[];
     // `lrHome`: use the drift-allowing Roux FB goal (`regionSolvedLRHome`) — block
@@ -198,6 +205,9 @@ export const blockSearch = (
     // block, the whole goal block, so the pool offers genuinely different
     // completions rather than near-duplicate first blocks. See SearchPhase.poolStateKey.
     poolStateKey?: (s: CubeState, last: Move | null) => string | number;
+    // Search from the cube as it stands, centers drifted or not. For an `lrHome` search that
+    // follows one, as Roux's second block does. See SearchPhase.frameRelative.
+    frameRelative?: boolean;
   } = {},
 ): SearchPhase => {
   const heuristicRegion = opts.heuristicRegion ?? goal;
@@ -205,7 +215,13 @@ export const blockSearch = (
   // block223 is optimized by move count across all strategies (see `costModel` doc).
   const costModel = opts.costModel ?? BLOCK_COST_MODEL;
   const tight = opts.heuristicGroups
-    ? regionHeuristicMulti(opts.heuristicGroups, moves, costModel)
+    ? opts.lrHome
+      ? maxOf(
+        opts.heuristicGroups.map((g) =>
+          regionHeuristic([...g.corners], [...g.edges], moves, costModel, { foldLR: true })
+        ),
+      )
+      : regionHeuristicMulti(opts.heuristicGroups, moves, costModel)
     : regionHeuristic(
       [...heuristicRegion.corners],
       [...heuristicRegion.edges],
@@ -242,5 +258,6 @@ export const blockSearch = (
     maxDepth: opts.maxDepth,
     maxNodes: opts.maxNodes,
     timeBudgetMs: opts.timeBudgetMs,
+    frameRelative: opts.frameRelative,
   };
 };
