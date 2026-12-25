@@ -128,7 +128,9 @@ version disagrees with the manifest.
   ```
 
   (`npm trust` needs npm >= 11.15.0 and account-level 2FA; the npm website's package settings page
-  does the same thing.) Every later release then goes through the workflow with no token involved.
+  does the same thing.) **The workflow must then publish a version within 2 days**, or npm expires
+  the trust and it has to be deleted and made again. The manual version does not count, so bump the
+  package and release it. Every later release then goes through the workflow with no token involved.
 
 JSR and npm are separate jobs, npm gated on JSR succeeding — so an npm-side problem leaves a
 completed JSR release rather than a half-finished one, and you can re-run just the failed job.

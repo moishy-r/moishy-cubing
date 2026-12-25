@@ -7,7 +7,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 [semver](https://semver.org/). From 1.0 a **major** bump is the breaking one; on the `0.x` lines
 below, a minor bump was.
 
-## Unreleased — `cubing-core@3.2.0` · `algsets@1.2.0` · `steps@3.2.0` · `roux@1.0.0`
+## 2026-12-25 — `roux@1.0.1`
+
+No code changes. The first version published by the Release workflow, which npm needs before its
+trusted publisher for the package takes effect.
+
+## 2026-12-25 — `cubing-core@3.2.0` · `algsets@1.2.0` · `steps@3.2.0` · `roux@1.0.0`
 
 ### Added
 

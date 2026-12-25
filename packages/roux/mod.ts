@@ -23,7 +23,7 @@ import { Method } from "@moishy/cubing-core";
 import { rouxDefinition } from "./src/roux.ts";
 
 /** This package's version; kept equal to `deno.json` by a test. */
-export const VERSION = "1.0.0";
+export const VERSION = "1.0.1";
 
 export { rouxDefinition } from "./src/roux.ts";
 
