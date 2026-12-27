@@ -172,7 +172,7 @@ const alg = (
   goal: (s: CubeState) => boolean,
   cases: AlgorithmicPhase["cases"],
   auf: MoveFamily[] = LL_AUF,
-  opts: { frameRelative?: boolean; costModel?: MoveCostModel } = {},
+  opts: { label?: string; frameRelative?: boolean; costModel?: MoveCostModel } = {},
 ): AlgorithmicPhase => ({ kind: "algorithmic", id, goal, cases, auf, ...opts });
 
 // A plain search phase (no pruning table) — for the short pair-forming searches
@@ -329,7 +329,9 @@ const eoPairInsertLookup = regionLookup(
 // (e.g. "R2", "U' R"), exactly what you'd expect: with EO already clean,
 // there's nothing left to fix, just a plain insert.
 const formPairRULookup = regionLookup(formPairSet, pieceSignature([7], [11]));
-const formPairRU: AlgorithmicPhase = alg("formPair", eoPairFormed, formPairRULookup);
+const formPairRU: AlgorithmicPhase = alg("formPair", eoPairFormed, formPairRULookup, LL_AUF, {
+  label: "Form pair",
+});
 
 // Outer faces only: forming the BR pair while keeping the block intact is an
 // R/U-area manipulation (a slice used to form it would just have to be
@@ -342,6 +344,7 @@ const formPairRU: AlgorithmicPhase = alg("formPair", eoPairFormed, formPairRULoo
 // opt-in `compete` replacement, so a slightly long formPair only costs it
 // the race, never correctness.
 export const formPairSearch: SearchPhase = searchPhase("formPair", eoPairFormed, {
+  label: "Form pair",
   moves: ["U", "D", "L", "R", "F", "B"],
   useAStar: true,
   canFollow: axisCanonical,
@@ -369,7 +372,9 @@ const eoPair: Replacement = {
       id: "eoPair",
       phases: [
         formPairRU,
-        alg("eoPairInsert", regionSolvedAndEO(AFTER_BR), eoPairInsertLookup),
+        alg("eoPairInsert", regionSolvedAndEO(AFTER_BR), eoPairInsertLookup, LL_AUF, {
+          label: "Insert + EO",
+        }),
       ],
     }],
   }],

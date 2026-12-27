@@ -145,6 +145,7 @@ export function alignOpenSlotToFront(id = "align"): AlgorithmicPhase {
   return {
     kind: "algorithmic",
     id,
+    label: "Align slot",
     goal: (s) => {
       const open = openSlots(s);
       return open.length === 1 && slotAt(s, open[0]) === "fr";
@@ -163,6 +164,7 @@ export function alignSlotToFront(
   return {
     kind: "algorithmic",
     id,
+    label: "Align slot",
     goal: (s) => slotAt(s, slot) === "fr",
     cases: Y_TURNS,
     auf: [],
@@ -174,6 +176,7 @@ function zblsPhase(set: AlgSet, id = "zbls"): AlgorithmicPhase {
   return {
     kind: "algorithmic",
     id,
+    label: "ZBLS",
     goal: regionSolvedAndEO(F2L),
     cases: aufInvariantLookup(set, lastSlotSignature()),
     auf: ["U"],
@@ -446,6 +449,7 @@ export function wvSvExtra(
           {
             kind: "algorithmic",
             id: "wvSv",
+            label: "WV/SV",
             // The pair goes in AND the last layer ends fully oriented, so the next
             // thing is PLL.
             goal,

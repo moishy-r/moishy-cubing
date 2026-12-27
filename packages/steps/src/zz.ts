@@ -212,6 +212,7 @@ function union(a: PieceRegion, b: PieceRegion): PieceRegion {
  */
 function addSearch(
   id: string,
+  label: string,
   done: PieceRegion,
   add: PieceRegion,
   opts: ZzF2lOptions,
@@ -227,6 +228,7 @@ function addSearch(
     }
   }
   return blockSearch(id, goal, {
+    label,
     moves: ZZ_F2L_MOVES,
     heuristicGroups: groups,
     costModel: opts.costModel,
@@ -278,18 +280,23 @@ export function zzF2lStep(opts: ZzF2lOptions = {}): Step {
           for (const [side, half] of [[first, h1], [second, h2]] as const) {
             const s = SIDE[side];
             const other = otherOf(half);
+            const label = (h: Half) => slotOf(side, h).toUpperCase();
             const square: PieceRegion = {
               corners: [s.pairs[half].corner],
               edges: [s.edge, s.pairs[half].edge],
             };
-            phases.push(addSearch(`${sid}-${side}-${half}`, done, square, opts));
+            phases.push(
+              addSearch(`${sid}-${side}-${half}`, `${label(half)} square`, done, square, opts),
+            );
             done = union(done, square);
             if (side === open) continue;
             const pair: PieceRegion = {
               corners: [s.pairs[other].corner],
               edges: [s.pairs[other].edge],
             };
-            phases.push(addSearch(`${sid}-${side}-${other}`, done, pair, opts));
+            phases.push(
+              addSearch(`${sid}-${side}-${other}`, `${label(other)} pair`, done, pair, opts),
+            );
             done = union(done, pair);
           }
           strategies.push({

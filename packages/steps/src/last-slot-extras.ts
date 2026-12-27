@@ -89,6 +89,7 @@ const f2lAndLlOriented = (s: CubeState) => regionSolved(F2L)(s) && llOriented(s)
  */
 function slotPhases(
   id: string,
+  label: string,
   set: AlgSet,
   goal: (s: CubeState) => boolean,
   sigAt: (slot: F2lSlot) => (t: CubeState) => string,
@@ -99,6 +100,7 @@ function slotPhases(
   const main: AlgorithmicPhase = {
     kind: "algorithmic",
     id,
+    label,
     goal,
     cases: mirroredLookup(set, aligned ? ["fr"] : MIRROR_SLOTS[mirror], sigAt),
     auf: ["U"],
@@ -142,7 +144,12 @@ export function bleExtra(ble: AlgSet, opts: LastSlotExtraOptions): Extra {
       opts,
       "ble",
       "BLE",
-      (m) => oneStep("ble", "BLE", slotPhases("ble", ble, f2lAndLlOriented, orientedAt, m, rotate)),
+      (m) =>
+        oneStep(
+          "ble",
+          "BLE",
+          slotPhases("ble", "BLE", ble, f2lAndLlOriented, orientedAt, m, rotate),
+        ),
     ),
     ...(opts.pll ? [pllStep(opts.pll)] : []),
   ]);
@@ -157,7 +164,11 @@ export function ejlsExtra(ejls: AlgSet, opts: LastSlotExtraOptions): Extra {
       "ejls",
       "EJLS",
       (m) =>
-        oneStep("ejls", "EJLS", slotPhases("ejls", ejls, f2lAndLlOriented, orientedAt, m, rotate)),
+        oneStep(
+          "ejls",
+          "EJLS",
+          slotPhases("ejls", "EJLS", ejls, f2lAndLlOriented, orientedAt, m, rotate),
+        ),
     ),
     ...(opts.pll ? [pllStep(opts.pll)] : []),
   ]);
@@ -210,7 +221,7 @@ export function collL5epExtra(
       opts,
       "l5ep",
       "L5EP",
-      (m) => oneStep("l5ep", "L5EP", slotPhases("l5ep", l5ep, isSolved, l5epAt, m, rotate)),
+      (m) => oneStep("l5ep", "L5EP", slotPhases("l5ep", "L5EP", l5ep, isSolved, l5epAt, m, rotate)),
     ),
   ]);
 }

@@ -1679,3 +1679,12 @@ for (const [id, { steps, scrambles }] of Object.entries(HALF_DONE_SLOT)) {
     assert(fired >= 1, `${id} fired on ${fired} of ${scrambles.length}`);
   });
 }
+
+Deno.test("every phase of a step with several has a label", () => {
+  const { steps, replacements = [], extras = [] } = apbDefinition;
+  const units = [...replacements, ...extras].flatMap((unit) => unit.variants ?? unit);
+  const unlabelled = [{ steps }, ...units]
+    .flatMap(({ steps }) => steps.flatMap(({ strategies }) => strategies))
+    .flatMap(({ phases }) => phases.length > 1 ? phases.filter(({ label }) => !label) : []);
+  assertEquals(unlabelled.map(({ id }) => id), []);
+});

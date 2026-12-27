@@ -233,8 +233,9 @@ export function rouxFbStep(opts: RouxSearchOptions = {}): Step {
  * would see.
  */
 export function rouxSbStep(opts: RouxSearchOptions = {}): Step {
-  const search = (id: string, goal: PieceRegion, final: boolean): SearchPhase =>
+  const search = (id: string, label: string, goal: PieceRegion, final: boolean): SearchPhase =>
     blockSearch(id, goal, {
+      label,
       lrHome: true,
       frameRelative: true,
       moves: SB_MOVES,
@@ -247,10 +248,14 @@ export function rouxSbStep(opts: RouxSearchOptions = {}): Step {
     label: side === "front" ? "Front square, back pair" : "Back square, front pair",
     phases: [
       {
-        ...search(side === "front" ? "squareFront" : "squareBack", SB_SQUARES[side], false),
+        ...(side === "front"
+          ? search("squareFront", "Front square", SB_SQUARES.front, false)
+          : search("squareBack", "Back square", SB_SQUARES.back, false)),
         poolStateKey: regionCoordinate(ROUX_SB),
       },
-      search(side === "front" ? "pairBack" : "pairFront", ROUX_SB, true),
+      side === "front"
+        ? search("pairBack", "Back pair", ROUX_SB, true)
+        : search("pairFront", "Front pair", ROUX_SB, true),
     ],
   });
   return {
@@ -262,7 +267,7 @@ export function rouxSbStep(opts: RouxSearchOptions = {}): Step {
       {
         id: "whole",
         label: "Whole block in one search",
-        phases: [search("sbWhole", ROUX_SB, true)],
+        phases: [search("sbWhole", "Second block", ROUX_SB, true)],
         enabledByDefault: false,
       },
     ],
@@ -302,6 +307,7 @@ export function cmllStep(cmll: AlgSet): Step {
 /** One search over `M` and `U`. Its bound is the largest of one table per key. */
 function lsePhase(
   id: string,
+  label: string,
   goal: (s: CubeState) => boolean,
   keys: ((s: CubeState) => number)[],
   maxDepth: number,
@@ -311,6 +317,7 @@ function lsePhase(
   return {
     kind: "search",
     id,
+    label,
     goal,
     moves: LSE_MOVES,
     heuristic: (s) => Math.max(...tables.map((t) => t(s))),
@@ -325,7 +332,14 @@ function lsePhase(
 
 /** 4c: permute the M slice, which finishes the solve. */
 const mSlicePhase = (costModel: MoveCostModel): SearchPhase =>
-  lsePhase("lse4c", isSolved, [eoPairKey(0, 2), eoPairKey(1, 3), eoPairKey(5, 7)], 22, costModel);
+  lsePhase(
+    "lse4c",
+    "M slice (4c)",
+    isSolved,
+    [eoPairKey(0, 2), eoPairKey(1, 3), eoPairKey(5, 7)],
+    22,
+    costModel,
+  );
 
 /** What the LSE steps take. To cap a phase's depth, use `StepOptions.searchMaxDepth`. */
 export type LseOptions = Omit<RouxSearchOptions, "maxDepth"> & { id?: string; label?: string };
@@ -343,8 +357,8 @@ export function lseStep(opts: LseOptions = {}): Step {
     strategies: [{
       id,
       phases: [
-        lsePhase("lse4a", lseEdgesOriented, [eoKey], 14, costModel),
-        lsePhase("lse4b", lseUlUrSolved, [eoPairKey(0, 2)], 18, costModel),
+        lsePhase("lse4a", "EO (4a)", lseEdgesOriented, [eoKey], 14, costModel),
+        lsePhase("lse4b", "UL/UR (4b)", lseUlUrSolved, [eoPairKey(0, 2)], 18, costModel),
         mSlicePhase(costModel),
       ],
     }],
@@ -364,7 +378,7 @@ export function eolrStep(opts: LseOptions = {}): Step {
     strategies: [{
       id,
       phases: [
-        lsePhase("eolr", lseUlUrSolved, [eoPairKey(0, 2)], 18, costModel),
+        lsePhase("eolr", "EOLR", lseUlUrSolved, [eoPairKey(0, 2)], 18, costModel),
         mSlicePhase(costModel),
       ],
     }],

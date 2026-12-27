@@ -71,12 +71,12 @@ export function rouxFbDfdb(dfdbSet: AlgSet): Strategy {
         // the drift distinct, so phase-chaining races them and keeps the
         // cheapest combined FB+DFDB.
         ...blockSearch("rouxFB", ROUX_FB, {
+          label: "FB",
           lrHome: true,
           maxDepth: 9,
           moves: FB_MOVES,
           costModel: BLOCK_COST_MODEL,
         }),
-        label: "FB",
         poolStateKey: regionCoordinate({
           corners: [5, 6],
           edges: [6, 9, 10, 5, 7],
@@ -162,10 +162,12 @@ export const cornerFirstFront: Strategy = {
     // duplicate 2x2x2s) — that is what makes phase-chaining pick a shorter
     // combined block (~1 move, measured) at negligible cost.
     blockSearch("front222", FRONT_222, {
+      label: "Front 2x2x2",
       maxDepth: 8,
       poolStateKey: regionCoordinate(BLOCK223),
     }),
     blockSearch("rest", BLOCK223, {
+      label: "Rest of block",
       heuristicRegion: { corners: [6], edges: [7, 10] },
       guardGoal: true,
     }),
@@ -180,10 +182,12 @@ export const cornerFirstBack: Strategy = {
   phaseChaining: false,
   phases: [
     blockSearch("back222", BACK_222, {
+      label: "Back 2x2x2",
       maxDepth: 8,
       poolStateKey: regionCoordinate(BLOCK223),
     }),
     blockSearch("rest", BLOCK223, {
+      label: "Rest of block",
       heuristicRegion: { corners: [5], edges: [5, 9] },
       guardGoal: true,
     }),
@@ -208,13 +212,15 @@ export const cross1Front: Strategy = {
   enabledByDefault: false,
   phaseChaining: false,
   phases: [
-    blockSearch("cross", CROSS3, { maxDepth: 8 }),
+    blockSearch("cross", CROSS3, { label: "Cross", maxDepth: 8 }),
     blockSearch("crossPairFront", CROSS_PAIR_FRONT, {
+      label: "Front pair",
       heuristicRegion: { corners: [5], edges: [9] },
       guardGoal: true,
       maxDepth: 11,
     }),
     blockSearch("crossPairBack", BLOCK223, {
+      label: "Back pair",
       heuristicRegion: { corners: [6], edges: [10] },
       guardGoal: true,
     }),
@@ -228,13 +234,15 @@ export const cross1Back: Strategy = {
   enabledByDefault: false,
   phaseChaining: false,
   phases: [
-    blockSearch("cross", CROSS3, { maxDepth: 8 }),
+    blockSearch("cross", CROSS3, { label: "Cross", maxDepth: 8 }),
     blockSearch("crossPairBack", CROSS_PAIR_BACK, {
+      label: "Back pair",
       heuristicRegion: { corners: [6], edges: [10] },
       guardGoal: true,
       maxDepth: 11,
     }),
     blockSearch("crossPairFront", BLOCK223, {
+      label: "Front pair",
       heuristicRegion: { corners: [5], edges: [9] },
       guardGoal: true,
     }),

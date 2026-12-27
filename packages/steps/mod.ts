@@ -30,7 +30,7 @@
  */
 
 /** This package's version; kept equal to `deno.json` by a test. */
-export const VERSION = "3.2.1";
+export const VERSION = "3.2.2";
 
 export {
   BACK_222,

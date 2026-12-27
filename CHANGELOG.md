@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 [semver](https://semver.org/). From 1.0 a **major** bump is the breaking one; on the `0.x` lines
 below, a minor bump was.
 
+## 2026-12-27 — `steps@3.2.2` · `apb@2.0.2`
+
+### Added
+
+- **Display labels for the remaining phases** of every step that has more than one: the 2x2x3's
+  other strategies, Roux's second block and LSE, ZZ's F2L blocks, the last-slot sets and APB's
+  EOPair. `blockSearch` takes a `label`. Ids are unchanged.
+
 ## 2026-12-26 — `steps@3.2.1`
 
 ### Added

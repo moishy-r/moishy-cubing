@@ -183,3 +183,12 @@ Deno.test("the last-layer extras fire when the blocks leave F2L done, and only t
     assertEquals(stepIds(res), ["fb", "sb", ...steps], scramble);
   }
 });
+
+Deno.test("every phase of a step with several has a label", () => {
+  const { steps, replacements = [], extras = [] } = rouxDefinition;
+  const units = [...replacements, ...extras].flatMap((unit) => unit.variants ?? unit);
+  const unlabelled = [{ steps }, ...units]
+    .flatMap(({ steps }) => steps.flatMap(({ strategies }) => strategies))
+    .flatMap(({ phases }) => phases.length > 1 ? phases.filter(({ label }) => !label) : []);
+  assertEquals(unlabelled.map(({ id }) => id), []);
+});

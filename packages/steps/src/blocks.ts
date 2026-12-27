@@ -161,6 +161,7 @@ export const blockSearch = (
   id: string,
   goal: PieceRegion,
   opts: {
+    label?: string;
     // Pieces the pruning table tracks (defaults to `goal`). A second phase should
     // pass just the pieces it *adds* — a tight, combinable table (see doc above).
     heuristicRegion?: PieceRegion;
@@ -244,6 +245,7 @@ export const blockSearch = (
     goal: opts.lrHome ? regionSolvedLRHome(goal) : regionSolvedStrict(goal),
     moves,
     id,
+    label: opts.label,
     heuristic,
     costModel,
     // A* + the pruning table: cost-optimal without IDA*'s real-cost thrashing.
