@@ -334,7 +334,7 @@ function lsePhase(
 const mSlicePhase = (costModel: MoveCostModel): SearchPhase =>
   lsePhase(
     "lse4c",
-    "M slice (4c)",
+    "4c",
     isSolved,
     [eoPairKey(0, 2), eoPairKey(1, 3), eoPairKey(5, 7)],
     22,
@@ -357,8 +357,8 @@ export function lseStep(opts: LseOptions = {}): Step {
     strategies: [{
       id,
       phases: [
-        lsePhase("lse4a", "EO (4a)", lseEdgesOriented, [eoKey], 14, costModel),
-        lsePhase("lse4b", "UL/UR (4b)", lseUlUrSolved, [eoPairKey(0, 2)], 18, costModel),
+        lsePhase("lse4a", "4a", lseEdgesOriented, [eoKey], 14, costModel),
+        lsePhase("lse4b", "4b", lseUlUrSolved, [eoPairKey(0, 2)], 18, costModel),
         mSlicePhase(costModel),
       ],
     }],

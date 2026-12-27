@@ -373,7 +373,7 @@ const eoPair: Replacement = {
       phases: [
         formPairRU,
         alg("eoPairInsert", regionSolvedAndEO(AFTER_BR), eoPairInsertLookup, LL_AUF, {
-          label: "Insert + EO",
+          label: "EOPair",
         }),
       ],
     }],

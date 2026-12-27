@@ -106,7 +106,7 @@ function slotPhases(
     auf: ["U"],
     frameRelative: true,
   };
-  return aligned ? [alignOpenSlotToFront(`${id}Align`), main] : [main];
+  return aligned ? [alignOpenSlotToFront(`${id}Align`, label), main] : [main];
 }
 
 /** One Step, or one per mirror value under `opts.technique`. */

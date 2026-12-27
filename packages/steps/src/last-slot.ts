@@ -140,12 +140,14 @@ const Y_TURNS: CaseLookup = {
  * `runPhase` tries the zero-move option first, so this costs nothing when the slot is
  * already there. It yields no candidate at all when the slot is diagonally opposite,
  * dropping its strategy from the race rather than spending a `y2`.
+ *
+ * `label` is the set's own, since the rotation is part of doing its alg.
  */
-export function alignOpenSlotToFront(id = "align"): AlgorithmicPhase {
+export function alignOpenSlotToFront(id = "align", label?: string): AlgorithmicPhase {
   return {
     kind: "algorithmic",
     id,
-    label: "Align slot",
+    label,
     goal: (s) => {
       const open = openSlots(s);
       return open.length === 1 && slotAt(s, open[0]) === "fr";
@@ -164,7 +166,6 @@ export function alignSlotToFront(
   return {
     kind: "algorithmic",
     id,
-    label: "Align slot",
     goal: (s) => slotAt(s, slot) === "fr",
     cases: Y_TURNS,
     auf: [],
@@ -348,7 +349,11 @@ export function zblsStep(
             frameRelative: true,
           }],
         }
-        : { id: "zbls", label: "ZBLS", phases: [alignOpenSlotToFront(), zblsPhase(zbls)] },
+        : {
+          id: "zbls",
+          label: "ZBLS",
+          phases: [alignOpenSlotToFront("align", "ZBLS"), zblsPhase(zbls)],
+        },
       {
         id: "eoll",
         label: "EOLL (last pair already in)",
@@ -445,7 +450,7 @@ export function wvSvExtra(
       id: "wvSv",
       phases: mirror === "off" && opts.rotate !== false
         ? [
-          alignOpenSlotToFront("wvSvAlign"),
+          alignOpenSlotToFront("wvSvAlign", "WV/SV"),
           {
             kind: "algorithmic",
             id: "wvSv",

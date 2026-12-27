@@ -212,7 +212,7 @@ export const cross1Front: Strategy = {
   enabledByDefault: false,
   phaseChaining: false,
   phases: [
-    blockSearch("cross", CROSS3, { label: "Cross", maxDepth: 8 }),
+    blockSearch("cross", CROSS3, { label: "Cross-1", maxDepth: 8 }),
     blockSearch("crossPairFront", CROSS_PAIR_FRONT, {
       label: "Front pair",
       heuristicRegion: { corners: [5], edges: [9] },
@@ -234,7 +234,7 @@ export const cross1Back: Strategy = {
   enabledByDefault: false,
   phaseChaining: false,
   phases: [
-    blockSearch("cross", CROSS3, { label: "Cross", maxDepth: 8 }),
+    blockSearch("cross", CROSS3, { label: "Cross-1", maxDepth: 8 }),
     blockSearch("crossPairBack", CROSS_PAIR_BACK, {
       label: "Back pair",
       heuristicRegion: { corners: [6], edges: [10] },
