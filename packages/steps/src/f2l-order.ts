@@ -149,6 +149,7 @@ export function insertSequencePhases(
     phases.push({
       kind: "algorithmic",
       id: `${prefix}${k + 1}`,
+      label: `Pair ${k + 1}`,
       goal,
       cases: cases[order[k]],
       auf,
@@ -282,6 +283,7 @@ export function greedyInsertStrategy(
     phases.push({
       kind: "algorithmic",
       id: `${idPrefix}${n}`,
+      label: `Pair ${n}`,
       goal,
       cases,
       auf: ["U"],

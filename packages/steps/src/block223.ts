@@ -76,6 +76,7 @@ export function rouxFbDfdb(dfdbSet: AlgSet): Strategy {
           moves: FB_MOVES,
           costModel: BLOCK_COST_MODEL,
         }),
+        label: "FB",
         poolStateKey: regionCoordinate({
           corners: [5, 6],
           edges: [6, 9, 10, 5, 7],
@@ -88,6 +89,7 @@ export function rouxFbDfdb(dfdbSet: AlgSet): Strategy {
       {
         kind: "algorithmic" as const,
         id: "dfdb",
+        label: "DFDB",
         goal: regionSolved(BLOCK223),
         cases: dfdbLookup,
         auf: ["U" as const],

@@ -97,6 +97,7 @@ Deno.test("an insert sequence's goals are monotone and end at the whole F2L", ()
   const order: F2lSlot[] = ["bl", "fr", "br", "fl"];
   const inserts = insertSequencePhases(order, CASES);
   assertEquals(inserts.map((p) => p.id), ["insert1", "insert2", "insert3", "insert4"]);
+  assertEquals(inserts.map((p) => p.label), ["Pair 1", "Pair 2", "Pair 3", "Pair 4"]);
 
   // A state with the first two of this order's slots filled and the rest scrambled meets
   // goal 2 but not goal 3 — and meeting goal 4 implies the whole F2L is solved.

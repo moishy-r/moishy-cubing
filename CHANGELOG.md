@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 [semver](https://semver.org/). From 1.0 a **major** bump is the breaking one; on the `0.x` lines
 below, a minor bump was.
 
+## 2026-12-26 — `steps@3.2.1`
+
+### Added
+
+- **Display labels for phases.** The 2x2x3's Roux first block and DF/DB alg are "FB" and "DFDB", and
+  each F2L insert is "Pair 1" to "Pair 4". Ids are unchanged.
+
 ## 2026-12-25 — `roux@1.0.1`
 
 No code changes. The first version published by the Release workflow, which npm needs before its

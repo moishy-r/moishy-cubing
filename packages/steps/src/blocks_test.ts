@@ -140,6 +140,7 @@ Deno.test("block223Step assembles the six strategies, and is renameable", () => 
   const step = block223Step(dfdbSet);
   assertEquals(step.id, "block223");
   assertEquals(step.strategies.length, 6);
+  assertEquals(step.strategies[0].phases.map((p) => p.label), ["FB", "DFDB"]);
   const renamed = block223Step(dfdbSet, { id: "firstBlock", label: "First Block" });
   assertEquals(renamed.id, "firstBlock");
   assertEquals(renamed.label, "First Block");
