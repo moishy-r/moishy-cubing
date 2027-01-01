@@ -29,6 +29,7 @@ import {
   type AlgVariant,
   applyMoves,
   type CaseLookup,
+  compose,
   type CubeState,
   homingRotation,
   invert,
@@ -198,6 +199,11 @@ export function f2lGoal(n: number): (s: CubeState) => boolean {
  * should see both. Chaining would let the first-listed set shadow the other. See
  * {@link slotSignature}.
  *
+ * A pair is looked up as the cube is *held*. After an insert that turned the cube by a `y`, the
+ * pair needs the algs of the slot it now sits at ({@link slotAt}), on a state named from that
+ * hold. Looking it up by its home slot would give algs that only work once the cube is turned
+ * back, so every pair after a rotation would cost another one.
+ *
  * A step that does not care which pair it takes wants {@link f2lLookup}, the merge of
  * all four. A step that has *named* its slot — the exhaustive pair-order search — wants
  * the one lookup, which is both more meaningful and about four times less work per
@@ -206,11 +212,11 @@ export function f2lGoal(n: number): (s: CubeState) => boolean {
 export function f2lSlotLookups(
   sets: readonly Readonly<Record<F2lSlot, AlgSet>>[],
 ): Record<F2lSlot, CaseLookup> {
-  const bySlot: Partial<Record<F2lSlot, CaseLookup>> = {};
+  const byPosition: Partial<Record<F2lSlot, CaseLookup>> = {};
   for (const slot of F2L_SLOTS) {
     const sig = slotSignature(slot);
     const lookups = sets.map((bySet) => regionLookup(bySet[slot], sig));
-    bySlot[slot] = lookups.length === 1 ? lookups[0] : {
+    byPosition[slot] = lookups.length === 1 ? lookups[0] : {
       find(s) {
         const algs: AlgVariant[] = [];
         let id = "";
@@ -224,7 +230,14 @@ export function f2lSlotLookups(
       },
     };
   }
-  return bySlot as Record<F2lSlot, CaseLookup>;
+  return Object.fromEntries(F2L_SLOTS.map((slot) => [slot, {
+    find: (s: CubeState) => byPosition[slotAt(s, slot)]!.find(asHeld(s)),
+  }])) as Record<F2lSlot, CaseLookup>;
+}
+
+/** The same cube with its pieces named from how it is held, so that its centers are home. */
+function asHeld(s: CubeState): CubeState {
+  return compose(applyMoves(solvedCube(), homingRotation(s)), s);
 }
 
 /**

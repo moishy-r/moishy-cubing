@@ -1,7 +1,8 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertAlmostEquals, assertEquals } from "@std/assert";
 import {
   applyMoves,
   type CubeState,
+  invert,
   parseAlg,
   regionSolved,
   runPhase,
@@ -79,6 +80,28 @@ Deno.test("every pair has an alg wherever its pieces are, in every slot", () => 
     }
     assertEquals(placements, 384);
     assertEquals(missed, [], `${slot} pairs with no alg`);
+  }
+});
+
+// An insert can leave the cube turned by a `y`. The next pair has the same algs as it would at the
+// same place on a cube that was never turned, so it never has to be turned back first.
+Deno.test("a pair costs the same however the cube is held", () => {
+  const phase = {
+    kind: "algorithmic" as const,
+    id: "insert",
+    goal: f2lGoal(4),
+    cases: LOOKUP,
+    auf: ["U" as const],
+  };
+  for (const slot of F2L_SLOTS) {
+    for (const { id, algs } of f2lBySlot[slot].cases) {
+      const setup = invert(algs[0].moves);
+      const home = runPhase(phase, applyMoves(solvedCube(), setup))!;
+      for (const turn of ["y", "y'", "y2"]) {
+        const held = runPhase(phase, applyMoves(solvedCube(), [...parseAlg(turn), ...setup]))!;
+        assertAlmostEquals(held.cost, home.cost, 1e-9, `${slot} ${id} after ${turn}`);
+      }
+    }
   }
 });
 

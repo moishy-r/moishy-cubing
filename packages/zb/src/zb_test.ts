@@ -50,7 +50,7 @@ const SCRAMBLES = [
 ];
 
 // A scramble where Winter/Summer Variation fires and wins.
-const WV_SCRAMBLE = "B2 U2 D' B U B' R D U2 R L B L B2 D F U' B2 R U'";
+const WV_SCRAMBLE = "L' D' L' U2 D2 R D F2 R' U2 R' D' B' D F U2 R' B' L2 D";
 
 const crossSolved = regionSolved(CROSS);
 const zblsDone = regionSolvedAndEO(F2L);

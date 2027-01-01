@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 [semver](https://semver.org/). From 1.0 a **major** bump is the breaking one; on the `0.x` lines
 below, a minor bump was.
 
+## 2027-01-01 — `steps@3.2.3`
+
+### Fixed
+
+- **F2L no longer turns the cube back after a rotation.** Once an insert had turned the cube by a
+  `y`, `f2lSlotLookups` and `f2lLookup` still gave the algs for each pair's home slot, which only
+  work with the cube turned back. They now give the algs for where the pair is held, so a pair like
+  `U2 L U' L'` is no longer done as `y U2 f R' f'`.
+
 ## 2026-12-27 — `steps@3.2.2` · `apb@2.0.2`
 
 ### Added
