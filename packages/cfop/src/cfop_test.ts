@@ -749,6 +749,23 @@ for (const [id, { steps, scrambles }] of Object.entries(HALF_DONE_SLOT)) {
   });
 }
 
+Deno.test("comparing whole solves is never longer, and saves moves", async () => {
+  const moveCostModel = { cost: () => 1 };
+  let saved = 0;
+  for (const scramble of SCRAMBLES.slice(0, 3)) {
+    const byStep = await cfop.solve(scramble, { colorNeutrality: "fixed", moveCostModel });
+    const whole = await cfop.solve(scramble, {
+      colorNeutrality: "fixed",
+      moveCostModel,
+      beamWidth: 300,
+    });
+    assert(whole.solved && isSolved(whole.finalState), scramble);
+    assert(whole.solution.length <= byStep.solution.length, scramble);
+    saved += byStep.solution.length - whole.solution.length;
+  }
+  assert(saved >= 15, `saved ${saved}`);
+});
+
 Deno.test("every phase of a step with several has a label", () => {
   const { steps, replacements = [], extras = [] } = cfopDefinition;
   const units = [...replacements, ...extras].flatMap((unit) => unit.variants ?? unit);

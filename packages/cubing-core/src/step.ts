@@ -330,7 +330,7 @@ export interface PhaseSegment {
  * before it *win* its race, instead of an adjacency nobody would turn being free (a
  * whole-sequence model like algSpeed sees no `prevMove` at all) or merely penalized.
  */
-function segmentCost(moves: Move[], prevMove: Move | null, model: MoveCostModel): number {
+export function segmentCost(moves: Move[], prevMove: Move | null, model: MoveCostModel): number {
   if (prevMove !== null && moves.length > 0 && moves[0].family === prevMove.family) {
     const merged = mergeAdjacent([prevMove, ...moves]);
     return rawSegmentCost(merged, null, model) - rawSegmentCost([prevMove], null, model);

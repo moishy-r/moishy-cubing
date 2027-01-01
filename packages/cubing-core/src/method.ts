@@ -25,6 +25,7 @@ import {
   type Phase,
   type PhaseSegment,
   runPhaseCandidates,
+  segmentCost,
   type Step,
   type Strategy,
 } from "./step.ts";
@@ -380,6 +381,14 @@ export interface SolverSettings {
   /** Lookahead. Defaults to disabled unless the Method recommends otherwise. */
   lookahead?: LookaheadOptions;
   /**
+   * Chooses between whole solves instead of step by step: every phase's alternatives are
+   * carried on side by side, in every orientation of `colorNeutrality`, and the cheapest
+   * finished solve is kept. This is how many of them are carried. The more there are, the
+   * shorter the solve and the longer it takes. Never dearer than without it. Checkpoint
+   * {@link Extra}s are not carried. Off by default.
+   */
+  beamWidth?: number;
+  /**
    * The value of each `choosable` technique the method declares, by key, e.g.
    * `{ cpls: "left" }`. Unset keys keep the method's default.
    */
@@ -476,6 +485,7 @@ export interface SolveResult {
 
 const DEFAULT_SLACK = 2;
 const BRANCH_CAP = 12; // cap on candidates kept per phase/step, bounds branching
+const BEAM_POOL = 30; // cap on a search phase's candidates when whole solves are compared
 
 // --- Internal run context & helpers ---
 
@@ -551,6 +561,26 @@ const phaseCtx = (ctx: RunCtx, prev: Move | null) => ({
   maxDepth: ctx.maxDepth,
 });
 
+/** A search phase with the solve's own depth cap and time budget for it, if it has any. */
+function withOverrides(
+  phase: Phase,
+  { searchMaxDepth, searchTimeBudgetMs }: Pick<
+    StepOptions,
+    "searchMaxDepth" | "searchTimeBudgetMs"
+  >,
+): Phase {
+  const maxDepth = searchMaxDepth?.[phase.id];
+  const timeBudgetMs = searchTimeBudgetMs?.[phase.id];
+  if (phase.kind !== "search" || (maxDepth === undefined && timeBudgetMs === undefined)) {
+    return phase;
+  }
+  return {
+    ...phase,
+    ...(maxDepth !== undefined ? { maxDepth } : {}),
+    ...(timeBudgetMs !== undefined ? { timeBudgetMs } : {}),
+  };
+}
+
 /**
  * Candidate runs of one Strategy from `start`, jointly minimizing across its
  * phases. Each phase either commits its single cheapest segment or *branches*
@@ -584,16 +614,10 @@ function strategyCands(
 
   for (let i = 0; i < phases.length; i++) {
     const phase0 = phases[i];
-    // Per-solve overrides (search phases only): depth cap and time budget.
-    const overrides = phase0.kind === "search"
-      ? {
-        ...(phaseMaxDepth?.[phase0.id] !== undefined ? { maxDepth: phaseMaxDepth[phase0.id] } : {}),
-        ...(phaseTimeBudgetMs?.[phase0.id] !== undefined
-          ? { timeBudgetMs: phaseTimeBudgetMs[phase0.id] }
-          : {}),
-      }
-      : {};
-    const phase: Phase = Object.keys(overrides).length > 0 ? { ...phase0, ...overrides } : phase0;
+    const phase = withOverrides(phase0, {
+      searchMaxDepth: phaseMaxDepth,
+      searchTimeBudgetMs: phaseTimeBudgetMs,
+    });
     const isLast = i === phases.length - 1;
     // Decide whether this phase branches into a pool.
     let branch: "search-pool" | "all-variants" | "best" = "best";
@@ -880,6 +904,164 @@ function peekUnit(
     best = Math.min(best, c.cost + aheadScore(rest));
   }
   return best;
+}
+
+/** A solve up to some step, one of those that {@link solveBeam} carries. */
+interface PartialSolve {
+  orientation: Move[];
+  state: CubeState;
+  lastMove: Move | null;
+  cost: number;
+  segments: SolveSegment[];
+}
+
+/** A {@link PartialSolve} and a candidate for its next step, as far as its phases are done. */
+interface Branch {
+  from: PartialSolve;
+  cand: Cand;
+  /** Of the whole solve so far. A phase can rank its own candidates by another cost model. */
+  cost: number;
+}
+
+/** The cheapest of `items`, with only the cheapest of those that have the same key. */
+function keepCheapest<Item>(
+  items: Item[],
+  width: number,
+  costFor: (item: Item) => number,
+  keyOf: (item: Item) => string,
+): Item[] {
+  const seen = new Set<string>();
+  const kept: Item[] = [];
+  for (const item of items.sort((a, b) => costFor(a) - costFor(b))) {
+    const key = keyOf(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    kept.push(item);
+    if (kept.length === width) break;
+  }
+  return kept;
+}
+
+const stateKey = ({ cp, co, ep, eo, cn }: CubeState): string =>
+  String.fromCharCode(...cp, ...co, ...ep, ...eo, ...cn);
+
+/** Carries partial solves through one Step, by every strategy of the lowest tier that works. */
+function beamStep(
+  partials: PartialSolve[],
+  step: Step,
+  opts: StepOptions,
+  ctx: RunCtx,
+  width: number,
+  toSeg: (cand: Cand) => SolveSegment,
+): PartialSolve[] {
+  const slack = opts.phaseChaining?.slack ?? DEFAULT_SLACK;
+  const byTier = Map.groupBy(enabledStrategies(step, opts), ({ tier = 0 }) => tier);
+  const done: Branch[] = [];
+  let left = partials;
+  for (const [, strategies] of [...byTier].sort(([a], [b]) => a - b)) {
+    // Only strategies with as many phases are as far along after each of them, to compare.
+    for (const alike of Map.groupBy(strategies, ({ phases }) => phases.length).values()) {
+      let branches = alike.flatMap(({ id }) =>
+        left.map((from): Branch => ({
+          from,
+          cand: {
+            strategyId: id,
+            moves: [],
+            cost: 0,
+            endState: from.state,
+            lastMove: from.lastMove,
+            phaseSegs: [],
+          },
+          cost: from.cost,
+        }))
+      );
+      const phasesOf = new Map(alike.map(({ id, phases }) => [id, phases]));
+      for (let i = 0; i < alike[0].phases.length; i++) {
+        const next = branches.flatMap(({ from, cand, cost }) => {
+          const phase = withOverrides(phasesOf.get(cand.strategyId)![i], opts);
+          const pool = phase.kind === "search" ? { searchSlack: slack, max: BEAM_POOL } : {};
+          return runPhaseCandidates(phase, cand.endState, phaseCtx(ctx, cand.lastMove), pool)
+            .map((seg): Branch => ({
+              from,
+              cand: {
+                strategyId: cand.strategyId,
+                moves: [...cand.moves, ...seg.moves],
+                cost: cand.cost + seg.cost,
+                endState: seg.endState,
+                lastMove: seg.moves.at(-1) ?? cand.lastMove,
+                phaseSegs: [...cand.phaseSegs, seg],
+              },
+              cost: cost + segmentCost(seg.moves, cand.lastMove, ctx.costModel),
+            }));
+        });
+        branches = keepCheapest(
+          next,
+          width,
+          ({ cost }) => cost,
+          ({ cand }) => cand.strategyId + stateKey(cand.endState),
+        );
+      }
+      done.push(...branches);
+    }
+    const answered = new Set(done.map(({ from }) => from));
+    left = left.filter((from) => !answered.has(from));
+    if (left.length === 0) break;
+  }
+  return done.map(({ from, cand, cost }) => ({
+    orientation: from.orientation,
+    state: cand.endState,
+    lastMove: cand.lastMove,
+    cost,
+    segments: [...from.segments, toSeg(cand)],
+  }));
+}
+
+/** The cheapest whole solve that carrying `width` partial ones finds. See `beamWidth`. */
+function solveBeam(starts: PartialSolve[], ctx: RunCtx, width: number): PartialSolve | undefined {
+  const { steps } = ctx.def;
+  const trim = (partials: PartialSolve[]) =>
+    keepCheapest(partials, width, ({ cost }) => cost, ({ state }) => stateKey(state));
+  const waiting: PartialSolve[][] = steps.map(() => []);
+  waiting[0] = starts;
+  waiting.push([]);
+  const runAlt = (alt: RegionAlt, partials: PartialSolve[]) =>
+    alt.steps.reduce(
+      (carried, step) =>
+        trim(beamStep(
+          carried,
+          step,
+          alt.resolveStep(step.id),
+          ctx,
+          width,
+          (cand) => toSegment(alt.id, alt.kind, cand, undefined, step.id),
+        )),
+      partials,
+    );
+  for (const [i, step] of steps.entries()) {
+    const here = trim(waiting[i]);
+    let plain = here;
+    for (const alt of ctx.regionAlts.filter(({ fromIdx }) => fromIdx === i)) {
+      const fits = here.filter(({ state, lastMove }) =>
+        alt.boundary?.test(state, { prevMove: lastMove }) ?? true
+      );
+      const carried = runAlt(alt, fits);
+      waiting[alt.toIdx + 1].push(...carried);
+      if (alt.mode !== "compete" && !(alt.fallback && carried.length === 0)) {
+        plain = plain.filter((partial) => !fits.includes(partial));
+      }
+    }
+    waiting[i + 1].push(
+      ...beamStep(
+        plain,
+        step,
+        ctx.resolveStep(step.id),
+        ctx,
+        width,
+        (cand) => toSegment(step.id, "step", cand),
+      ),
+    );
+  }
+  return trim(waiting[steps.length])[0];
 }
 
 /** Picks the cheapest candidate for a plain Step, adjusted by lookahead if in scope. */
@@ -1382,6 +1564,34 @@ export class Method {
   }
 
   private solveSync(scramble: string, settings: SolverSettings, opts: SolveOptions): SolveResult {
+    const byStep = this.solveByStep(scramble, settings, opts);
+    if (!settings.beamWidth) return byStep;
+    const ctx = this.buildCtx(settings, opts);
+    const moves = parseAlg(scramble);
+    const neutrality = settings.colorNeutrality ??
+      this.definition.recommendedSettings?.colorNeutrality;
+    const starts = resolveOrientations(neutrality).map((orientation): PartialSolve => ({
+      orientation,
+      state: applyMoves(solvedCube(), [...invert(orientation), ...moves, ...orientation]),
+      lastMove: null,
+      cost: 0,
+      segments: [],
+    }));
+    const best = solveBeam(starts, ctx, settings.beamWidth);
+    if (!best || !isSolved(best.state)) return byStep;
+    const priced = byStep.segments.reduce((cost, { moves }, i) => {
+      const before = byStep.segments.slice(0, i).flatMap((segment) => segment.moves).at(-1);
+      return cost + segmentCost(moves, before ?? null, ctx.costModel);
+    }, 0);
+    if (byStep.solved && priced <= best.cost) return byStep;
+    return this.assemble(scramble, best.orientation, best.segments, best.state, true);
+  }
+
+  private solveByStep(
+    scramble: string,
+    settings: SolverSettings,
+    opts: SolveOptions,
+  ): SolveResult {
     opts.signal?.throwIfAborted();
     const ctx = this.buildCtx(settings, opts);
     const scrambleMoves = parseAlg(scramble);

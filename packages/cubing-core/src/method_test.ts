@@ -281,6 +281,60 @@ Deno.test("lookahead: picks the upstream variant with the cheaper continuation",
   assertEquals(on.segments[1].phases[0].caseId, "fromY");
 });
 
+Deno.test("beamWidth: whole solves are compared, past what one step of lookahead sees", async () => {
+  // `b` costs the same from X and Y. Only `c`, two steps after the choice, tells them apart.
+  const [a] = lookaheadMethod().definition.steps;
+  const afterX = st("R D");
+  const afterY = st("R2 D");
+  const b: Step = {
+    id: "b",
+    strategies: [{
+      id: "sb",
+      phases: [algPhase("pb", oneOf(afterX, afterY), [
+        { state: st("R"), case: { id: "x", algs: [{ moves: parseAlg("D") }] } },
+        { state: st("R2"), case: { id: "y", algs: [{ moves: parseAlg("D") }] } },
+      ])],
+    }],
+  };
+  const c: Step = {
+    id: "c",
+    strategies: [{
+      id: "sc",
+      phases: [algPhase("pc", isSolved, [
+        { state: afterX, case: { id: "x", algs: [{ moves: parseAlg("D' R' U D U' D'") }] } },
+        { state: afterY, case: { id: "y", algs: [{ moves: parseAlg("D' R2") }] } },
+      ])],
+    }],
+  };
+  const m = new Method({ id: "demo", steps: [a, b, c] });
+  const near = await m.solve("", { lookahead: { depth: 1 } });
+  const whole = await m.solve("", { lookahead: { depth: 1 }, beamWidth: 10 });
+  assert(near.solved && whole.solved);
+  assertEquals(near.segments[0].phases[0].variantIndex, 0);
+  assertEquals(whole.segments[0].phases[0].variantIndex, 1);
+  assert(whole.cost < near.cost);
+  assert(isSolved(applyMoves(solvedCube(), whole.solution)));
+});
+
+Deno.test("beamWidth: a forced unit replaces its region, and a competing one only if it helps", async () => {
+  const unit = (mode: "force" | "compete", strategy: Strategy): Replacement => ({
+    id: "r",
+    region: ["ll", "ll"],
+    mode,
+    steps: [{ id: "own", strategies: [strategy] }],
+  });
+  const solve = (core: Strategy, replacement: Replacement) =>
+    new Method({
+      id: "demo",
+      steps: [{ id: "ll", strategies: [core] }],
+      replacements: [replacement],
+    }).solve(SEXY, { beamWidth: 10, replacements: { r: { enabled: true } } });
+  const unitOf = async (result: ReturnType<typeof solve>) => (await result).segments[0].unitId;
+  assertEquals(await unitOf(solve(searchStrategy, unit("force", algStrategy))), "r");
+  assertEquals(await unitOf(solve(searchStrategy, unit("compete", algStrategy))), "ll");
+  assertEquals(await unitOf(solve(algStrategy, unit("compete", searchStrategy))), "r");
+});
+
 // --- A unit's own Steps ------------------------------------------------------------
 // The same a -> b pair as above, as the two Steps of one forced Replacement standing in for
 // a single core step. They must behave exactly like core Steps: a segment each, settings of

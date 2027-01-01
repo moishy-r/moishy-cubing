@@ -28,7 +28,7 @@
  */
 
 /** This package's version; kept equal to `deno.json` by a test. */
-export const VERSION = "3.2.0";
+export const VERSION = "3.3.0";
 
 export {
   type AxisSigns,

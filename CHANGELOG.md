@@ -7,6 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 [semver](https://semver.org/). From 1.0 a **major** bump is the breaking one; on the `0.x` lines
 below, a minor bump was.
 
+## 2027-01-01 — `cubing-core@3.3.0`
+
+### Added
+
+- **`beamWidth`, to compare whole solves.** With it, `Method.solve` carries many partial solves side
+  by side through every step, and keeps the cheapest one that finishes, instead of committing to one
+  way at each step. By move count with a fixed color, CFOP went from 48 to 35 moves and Roux from 39
+  to 30, over four scrambles at a width of 8000. That takes 2 to 4 seconds. Off by default.
+
 ## 2027-01-01 — `steps@3.2.3`
 
 ### Fixed

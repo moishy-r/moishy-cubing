@@ -130,9 +130,11 @@ The pipeline runner walks the step list one _unit_ at a time (a unit is a single
 Replacement/Extra region, which is itself a short list of Steps) and commits greedily: it races each
 Step's candidate Strategies by cost and keeps the cheapest before moving on. Lookahead (see Solver
 settings below) makes this greedy choice smarter by peeking ahead, but it is still fundamentally a
-greedy walk, not a global optimization across the whole solve. `prevMove` threads continuously
-across units so cross-boundary MCC costs (destabilization, overwork) are real, not reset at unit
-boundaries.
+greedy walk, not a global optimization across the whole solve. The `beamWidth` setting is the
+alternative: it carries that many partial solves through every phase, in every orientation, prices
+them all with the solve's own cost model, and keeps the cheapest that finishes. `prevMove` threads
+continuously across units so cross-boundary MCC costs (destabilization, overwork) are real, not
+reset at unit boundaries.
 
 Implementation caveat: the search engine's default pruning forbids two moves of the same family in a
 row, and this applies across phase/step boundaries too - so a unit that must _begin_ with the same
